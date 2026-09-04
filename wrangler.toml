@@ -1,0 +1,13 @@
+name = "skuffle"
+compatibility_date = "2024-09-01"
+pages_build_output_dir = "./dist"
+
+# Configurações futuras para Cloudflare Workers, R2 (vídeos) e D1 (banco de dados)
+# [[r2_buckets]]
+# binding = "SKUFFLE_VIDEOS"
+# bucket_name = "skuffle-trick-videos"
+
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "skuffle-db"
+# database_id = "your-d1-id-here"

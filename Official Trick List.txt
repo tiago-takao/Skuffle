@@ -1,0 +1,482 @@
+[v] Ollie
+1
+[v] Fakie ollie
+2
+[v] Nollie
+3
+[v] Switch ollie
+4
+[v] Fs ollies
+8
+[v] Bs ollies
+12
+[v] Bs shove its
+16
+[v] Fs shove its
+20
+[v] Kickflips
+24
+[v] Heelflips
+28
+[v] Varial flips
+32
+[v] Varial heels
+36
+[v] Hardflips
+40
+[v] Inward heelflips
+44
+[v] Fs flips
+48
+[v] Bs flips
+52
+[v] Fs heels
+56
+[v] Bs heels
+60 
+[v] Bs bigspins
+64
+[v] Impossibles (regular n fakie)
+66
+[v] Bs shove it reverts
+70
+[v] Fs shove it reverts
+74
+[v] Impossibles (nollie n switch)
+76
+[v] 360 flips
+80
+[v] Hospital flips
+84
+[v] Bubble flips
+88
+[v] Fs bigspins 
+92
+[v] Dolphin flips (Regular n Switch) 
+94
+[v] Ollie fs body varials (Regular)
+95
+[v] Bs 360 shove its 
+99
+[v] Double flips
+103
+[v] Dolphin flips (Fakie n Nollie)
+105
+[v] Bs shove it body varials (Regular n Switch)
+107
+[v] Double heels
+111
+[v] Bs bigflips
+115
+[v] Fs 360 shove its
+119
+[v] Bs shove it body varials (Fakie n Nollie)
+121
+[v] Ollie late fs shove its (Regular n Fakie)
+123
+[v] Pressure flips
+127
+[v] Ollie late fs shove it (Nollie)
+128
+[v] Fs shove it body varials
+132
+[v] Bs double flips (Regular n Fakie)
+134
+[v] Bs biggerspins (Regular n Fakie)
+136
+[v] Bs 360 (Fakie)
+137
+[v] Fs 360 (Fakie)
+138
+[v] Kickflip fs body varials
+142
+[v] Heelflip bs body varials
+146
+[v] Bs 360 (Nollie)
+147
+[v] Ollie late bs shove its (Regular n Fakie)
+149
+[v] Ollie late flips (Nollie n Switch)
+151
+[v] Fs bigheels (Fakie n Nollie)
+153
+[v] Ollie bs body varials (Regular n Fakie)
+155
+[v] Ollie fs body varials (Fakie)
+156
+[v] Varial flip body varials
+160
+[v] Lazers (Nollie)
+161
+[v] Nollie back foot impossible
+162
+[v] Toe flip (Regular)
+163
+[v] Toe flip (Switch)
+164
+[v] Switch front foot impossible
+165
+[v] Alpha flips (Regular n Fakie)
+167
+[v] 540 bs shove its (Regular n Fakie)
+169
+[v] 360 double flip (Regular)
+170
+[v] Kickflip crossfoots (Regular n Fakie)
+172
+[v] Heelflip fs body varials
+176
+[v] Fs double flip (Regular)
+177
+[v] Ollie north (Regular)
+178
+[v] Half impossible (Regular)
+179
+[v] Pressure bs heels (Regular)
+180
+[v] Ollie norths (Fakie, Nollie n Switch)
+183
+[v] 360 flip revert (Regular)
+184
+[v] Impossible revert (Regular)
+185
+[v] Half impossible body varial
+186
+[v] Pressure flip revert (Regular)
+187
+[v] Varial flip revert (Regular)
+188
+[v] 360 flip revert (Switch)
+189
+[v] Impossible revert (Switch)
+190
+[v] Varial flip revert (Switch)
+191
+[v] Pressure flip revert (Switch)
+192
+[v] Fs 360 (Nollie)
+193
+[v] Bs 360 shove it revert (Regular)
+194
+[v] Ghetto bird (Regular)
+195
+[v] 540 flip (Regular)
+196
+[v] Lazer flip (Regular)
+197
+[v] Fs biggerspin (Nollie)
+198
+[v] Bs Biggerflip (Fakie)
+199
+[v] 540 flip (Switch)
+200
+[v] Pressure kickflip (Regular)
+201
+[v] Heelflip crossfoot (Regular n Switch)
+203
+[v] Kickflip crossfoots (Switch)
+204
+[v] Heelflip crossfoots (Nollie)
+205
+[v] Kickflip crossfoots (Nollie)
+206
+[v] Heelflip crossfoots (Fakie)
+207
+[v] Bigspin inward heel (Regular, Fakie n Nollie)
+210
+[v] Double flip crossfoot (Regular)
+211
+[v] Nightmare flips
+215
+[v] Bubble flip crossfoot (Regular)
+216
+[v] Lazer (Fakie) 
+217
+[v] Lazer (Switch)
+218
+[v] Cancel flips
+222
+[v] Cancel heels (Switch n Nollie)
+224
+[v] Toe flip (Fakie)
+225
+[v] Bubble flip crossfoot (Fakie)
+226
+[v] Toe flip (Nollie)
+227
+[v] Feather flip (Regular n Fakie)
+229
+[v] Half flip late varial half flip (Regular)
+230
+[v] 540 flips (Fakie n Nollie)
+232
+[v] 360 flip late flip (Regular)
+233
+[v] Kickflip fs body varial revert (R)
+234
+[v] Bs shove it late flips (R)
+235
+[v] Alpha flip (N)
+236
+[v] Fs shove it crossfoots (R)
+237
+[v] Dolphin double flips (R n S)
+239
+[v] Dragon flip (R)
+240
+[v] Monster flip (R)
+241
+[v] 360 flip body varial (R)
+242
+[v] Impossible crossfoot (R)
+243
+[v] 360 flip body varial (F)
+244
+[v] Impossible crossfoot (F)
+245
+[v] 360 hospital flip (R)
+246
+[v] Pressure kickback (R n S) / Pressure Half Flip
+248
+[v] Hospital heelflip (S)
+249
+[v] Impossible Late flips (R n F)
+251
+[v] Kickflip bs body varials
+255
+[v] Ollie crossfoots (R n F)
+257
+[v] Bs 360 (R)
+258
+[v] Fs bubble flip
+259
+[v] Bs shove it crossfoot (R n F)
+261
+[v] Bs shove it late flip (S)
+262
+[v] Ollie late half impossible (R)
+263
+[v] Hospital heelflip (R)
+264
+[v] Ollie bs body varials (N)
+265
+[v] Fs shove it late flip (R)
+266
+[v] Ollie fs body varials (Nollie n Switch)
+268
+[v] Ollie bs body varials (S)
+269
+[v] Ollie crossfoots (N)
+270
+[v] Ollie late bs bigspin (R n F)
+272
+[v] 360 Bs heelflip (F)
+273
+[v] Fs shove it crossfoot (N)
+274
+[v] Fs 360 (R)
+275
+[v] Hardflip late flip (R)
+276
+[v] Ollie late flip crossfoot (S)
+277
+[v] Bs shove it crossfoot (N)
+278
+[v] Ollie crossfoot (S)
+279
+[v] Pressure Half Flip (F)
+280
+[v] Fs shove it crossfoot (F)
+281
+[v] Bs shove it crossfoot (S)
+282
+[v] Fs shove it crossfoots (S)
+283
+[v] Bs double heelflip (F n R)
+285
+[v] 360 pressure flip (R)
+286
+[v] Pressure flip revert (F)
+287
+[v] Pressure heelflip(R)
+288
+[v] Pressure hardflip (R)
+289
+[v] Kickflip late flip (N)
+290
+[v] Fs flip late flip (S)
+291
+[v] Bs gazelle spin (F)
+292
+[v] Bs 180 Impossible (F)
+293
+[v] Impossible late flip (S)
+294
+[v] Ollie South (R)
+295
+[v] Ollie Late Under Varial Heel (R)
+296
+[v] Bs Cancel Heel (S)
+297
+[v] Fs 360s (S)
+298
+[v] Fs Double Flip (F)
+299
+[v] 540 Impossible (Regular)
+300
+[v] Bs Biggerflip (Regular)
+301
+[v] Pressure Hardflip (S)
+302
+[v] Pressure Fs Flip (R)
+303
+[v] Pressure hardflip (F)
+304
+[v] Pressure Hardflip Body Varial (N)
+305
+[v] Plasma Spin (R)
+306
+[v] Bs Ollie North (R n F)
+308
+[v] Bs Anti Bigspin (N n F)
+310
+[v] Fs Anti Bigspin (N n F)
+312
+[v] Fs Double Flip (S)
+313
+[v] Bs 360 Flip (F)
+314
+[v] Fs 360 Flip (N)
+315
+[v] 360 flip body varial (S)
+316
+[v] Pressure Hardflip (N)
+317
+[v] Ollie South (N, S n F)(Nollie was north)
+320
+[v] 360 Hospital Flip (N n S)
+322
+[v] Plasma Spin (F)
+323
+[v] Hospital Heelflip (N)
+324
+[v] Fs Impossible (R)
+325
+[v] Bs 360 Flip (N)
+326
+[v] Pressure Heelflip (N n S)
+328
+[v] Kickflip Late Kickflip (S)
+329
+[v] Hardflip Late Fs Shove It (N)
+330
+[v] Fs Shove It Late Front Foot Flip (N)
+331
+[v] 360 hospital flip (F)
+332
+[v] Ollie Late Heelflip (R n F)
+334
+[v] Front Foot Impossible (R)
+335
+[v] Hospital heelflips (F)
+336
+[v] Half Fs impossible (R)
+337
+[v] Fs 360 Heelflip (F)
+338
+[v] Fs Bubble Flip (S)
+339
+[v] Fs Shove It Late Flip (F)
+340
+[v] Bs 360 Heelflip (N)
+341
+[v] 360 Flip Body Varial (N)
+342
+[v] Ollie Late Flip (R n F)
+344
+[v] Half Flip (R n F)
+346
+[v] Bs Shove It Late Flip (F)
+347
+[v] Fs Shove It Late Flip (N)
+348
+[v] Hardflip Revert (N n S)
+350
+[v] Fs Bigspin Heelflip (R)
+351
+[v] Alpha Flip (S)
+352
+[v] Varial Flip Crossfoots
+356
+[v] Pressure Fs Flip (F n S)
+358
+[v] Pressure Bs Flip (N)
+359
+[v] Fs Bigspin Heelflip (S)
+360
+[v] Crossfoot Heelflip (R)
+361
+[v] Cancel heels (R n F)
+363
+[v] Varial Heelflip Crossfoot (R)
+364
+[v] Bs 360 (S)
+365
+[v] Fs Cancel Heelflip (N)
+366
+[v] Pressure Half Flip (N)
+367
+[v] Pressure heelflip (F)
+368
+[v] Fs anti bigspins (R n S)
+370
+[v] Pressure flip reverts (Nollie)
+371
+[v] Bs anti bigspins (R n S)
+373
+[v] Fs 180 Late Flip (S)
+374
+[v] Late Flip Crossfoot (N)
+375
+[v] Bs 180 Late Flip (N)
+376
+[v] Pressure Flip Body Varial (N)
+377
+[v] 540 Impossible (F)
+378
+[v] Ollie Late Fs 360 Shove It (R)
+379
+[v] Bs Bigspin Half Impossible (R n F)
+381
+[v] Impossible body varial (R n F)
+383
+[v] Pressure Flip Body Varial (F, R n S)
+386
+[v] Hard Half Flip Cancel Flip (R)
+387
+[v] Half Impossible (N)
+388
+[v] Hard Half Flip Cancel Flip (F)
+389
+[v] Half impossible (S)
+390
+[v] Fs 360 Flip (F)
+391
+[v] Half Flip (S n N)
+393
+[v] Hard Double Flip (R)
+394
+[v] Fs double flip (N)
+395
+[v] Bs Double Flip (S)
+396
+[v] Hardflip Late Flip (F)
+397
+[v] 360 Bubble Flip (R)
+398
+[v] Fs Anti Bigspin Flip (R)
+399
+[v] Hard Double Flip (S)
+400
+[v] Kickflip Fs 360 Body Varial (R)
+401
