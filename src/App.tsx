@@ -6,36 +6,29 @@ import {
   FAMILIES,
   STANCES,
   LEVELS,
-  STATUSES,
   FAMILY_LABELS,
   STANCE_LABELS,
   LEVEL_NAMES,
   LEVEL_STYLES,
-  STATUS_LABELS,
   createDefaultFilters,
   getPool,
   type TrickItem,
   type TrickFamily,
   type TrickStance,
   type TrickLevel,
-  type TrickStatus,
   type TrickFilters,
+  type DeckFilterMode,
 } from "./data/tricks";
-import { useTrickStatuses } from "./data/trickStatus";
+import { useUserDeck } from "./data/userDeck";
 import InstallPrompt from "./components/InstallPrompt";
 import Donate from "./pages/Donate";
 import { AuthModal } from "./components/AuthModal";
 import { Friends } from "./components/Friends";
+import { DeckView } from "./components/DeckView";
 
 interface HistoryItem {
   trick: TrickItem;
 }
-
-const STATUS_BADGE_STYLES: Record<TrickStatus, string> = {
-  new: "border-border text-muted-foreground bg-surface2",
-  planned: "border-amateur3 text-amateur3 bg-[rgba(245,158,11,0.1)]",
-  landed: "border-hit text-hit bg-[rgba(34,197,94,0.12)]",
-};
 
 const LogoIcon = ({ size = 48 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" className="shrink-0 flex items-center">
@@ -61,9 +54,17 @@ interface FilterPanelProps {
   filters: TrickFilters;
   onChange: (next: TrickFilters) => void;
   locked?: boolean;
+  isLoggedIn: boolean;
+  landedCount: number;
 }
 
-const FilterPanel = ({ filters, onChange, locked = false }: FilterPanelProps) => {
+const FilterPanel = ({
+  filters,
+  onChange,
+  locked = false,
+  isLoggedIn,
+  landedCount,
+}: FilterPanelProps) => {
   const [showFamilies, setShowFamilies] = useState(false);
 
   const stanceCounts = useMemo(() => {
@@ -128,8 +129,53 @@ const FilterPanel = ({ filters, onChange, locked = false }: FilterPanelProps) =>
     onChange({ ...filters, families: new Set<TrickFamily>(["ollie"]) });
   };
 
+  const setDeckMode = (mode: DeckFilterMode) => {
+    if (locked) return;
+    if (!isLoggedIn && mode !== "all") return;
+    onChange({ ...filters, deckMode: mode });
+  };
+
   return (
     <div className={`bg-card border border-border rounded-[14px] p-[18px_20px] flex flex-col gap-4 ${locked ? "opacity-45 pointer-events-none" : ""}`}>
+      {/* Meu Deck filter */}
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <div className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            Meu Deck
+          </div>
+          {!isLoggedIn && (
+            <span className="text-[0.7rem] text-muted-foreground">
+              Entre na conta para filtrar por Meu Deck
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { id: "all" as const, label: "Todas" },
+            { id: "landed" as const, label: `Só que eu mando (${landedCount})` },
+            { id: "not_landed" as const, label: "Só que não mando" },
+          ].map((opt) => {
+            const disabled = !isLoggedIn && opt.id !== "all";
+            const active = filters.deckMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={disabled}
+                onClick={() => setDeckMode(opt.id)}
+                className={`px-2.5 py-2 rounded-lg border-[1.5px] bg-surface2 text-[0.75rem] font-semibold transition-all truncate ${
+                  active
+                    ? "border-hit text-hit"
+                    : "border-border text-muted-foreground hover:border-[#444] hover:text-foreground"
+                } disabled:opacity-40 disabled:cursor-not-allowed`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* 10 Levels */}
       <div>
         <div className="flex items-center justify-between mb-2.5 gap-2 flex-wrap">
@@ -264,15 +310,72 @@ const FilterPanel = ({ filters, onChange, locked = false }: FilterPanelProps) =>
   );
 };
 
-interface TrickScreenProps {
-  onBack: () => void;
-  getStatus: (id: number) => TrickStatus;
-  setStatus: (id: number, status: TrickStatus) => void;
-  cycleStatus: (id: number) => void;
-  counts: { new: number; planned: number; landed: number };
+interface TrickDeckToggleProps {
+  trickId: number;
+  isLoggedIn: boolean;
+  isLanded: (id: number) => boolean;
+  busyTrickId: number | null;
+  onToggleTrick: (id: number) => void;
+  onOpenAuth: () => void;
 }
 
-const ClassicScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }: TrickScreenProps) => {
+const TrickDeckToggle = ({
+  trickId,
+  isLoggedIn,
+  isLanded,
+  busyTrickId,
+  onToggleTrick,
+  onOpenAuth,
+}: TrickDeckToggleProps) => {
+  if (!isLoggedIn) {
+    return (
+      <button
+        type="button"
+        onClick={onOpenAuth}
+        className="text-[0.72rem] font-semibold px-3 py-1 rounded-full border border-border bg-surface2 text-muted-foreground hover:border-primary hover:text-primary transition-all"
+      >
+        🔒 Entre para marcar no Meu Deck
+      </button>
+    );
+  }
+  const landed = isLanded(trickId);
+  return (
+    <button
+      type="button"
+      disabled={busyTrickId === trickId}
+      onClick={() => onToggleTrick(trickId)}
+      className={`text-[0.74rem] font-bold px-3.5 py-1 rounded-full border transition-all disabled:opacity-50 ${
+        landed
+          ? "border-hit text-hit bg-[rgba(34,197,94,0.12)] hover:bg-[rgba(34,197,94,0.2)]"
+          : "border-border text-muted-foreground bg-surface2 hover:border-primary hover:text-foreground"
+      }`}
+    >
+      {busyTrickId === trickId ? "Salvando..." : landed ? "✓ Mando" : "Não mando"}
+    </button>
+  );
+};
+
+interface TrickScreenProps {
+  onBack: () => void;
+  isLoggedIn: boolean;
+  landedIds: Set<number>;
+  isLanded: (id: number) => boolean;
+  busyTrickId: number | null;
+  deckError: string | null;
+  toggleTrick: (id: number) => void;
+  onOpenAuth: () => void;
+}
+
+const ClassicScreen = ({
+  onBack,
+  isLoggedIn,
+  landedIds,
+  isLanded,
+  busyTrickId,
+  deckError,
+  toggleTrick,
+  onOpenAuth,
+}: TrickScreenProps) => {
   const [filters, setFilters] = useState<TrickFilters>(createDefaultFilters);
   const [currentTrick, setCurrentTrick] = useState<TrickItem | null>(null);
   const [isSpinning, setIsSpinning] = useState(false);
@@ -281,7 +384,7 @@ const ClassicScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }: Tr
   const [showModal, setShowModal] = useState(false);
   const spinRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const activePool = useMemo(() => getPool(filters), [filters]);
+  const activePool = useMemo(() => getPool(filters, landedIds), [filters, landedIds]);
 
   const roll = useCallback(() => {
     if (isSpinning) return;
@@ -333,7 +436,18 @@ const ClassicScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }: Tr
 
       {/* Content */}
       <div className="w-full max-w-[700px] px-5 pt-7 pb-10 flex flex-col gap-5">
-        <FilterPanel filters={filters} onChange={setFilters} />
+        {deckError && (
+          <div className="p-3 rounded-xl border border-miss/40 bg-miss/10 text-miss text-sm">
+            <strong>Erro Meu Deck:</strong> {deckError}
+          </div>
+        )}
+
+        <FilterPanel
+          filters={filters}
+          onChange={setFilters}
+          isLoggedIn={isLoggedIn}
+          landedCount={landedIds.size}
+        />
 
         {/* Result Card */}
         <div className={`bg-card border rounded-[14px] p-[40px_24px] text-center min-h-[190px] flex flex-col items-center justify-center gap-2.5 relative overflow-hidden transition-all duration-300 ${
@@ -364,15 +478,15 @@ const ClassicScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }: Tr
                 {currentTrick.name}
               </div>
               {!isSpinning && (
-                <div className="flex items-center gap-3 mt-1">
-                  <button
-                    type="button"
-                    onClick={() => cycleStatus(currentTrick.id)}
-                    className={`text-[0.72rem] font-semibold px-3 py-1 rounded-full border transition-all hover:opacity-90 ${STATUS_BADGE_STYLES[getStatus(currentTrick.id)]}`}
-                    title="Clique para alternar o status / Click to cycle status"
-                  >
-                    {STATUS_LABELS[getStatus(currentTrick.id)]}
-                  </button>
+                <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
+                  <TrickDeckToggle
+                    trickId={currentTrick.id}
+                    isLoggedIn={isLoggedIn}
+                    isLanded={isLanded}
+                    busyTrickId={busyTrickId}
+                    onToggleTrick={toggleTrick}
+                    onOpenAuth={onOpenAuth}
+                  />
                   {totalFromPool > 0 && (
                     <span className="text-[0.78rem] text-muted-foreground">{totalFromPool} tricks in pool</span>
                   )}
@@ -427,10 +541,13 @@ const ClassicScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }: Tr
       {showModal && (
         <TrickListModal
           onClose={() => setShowModal(false)}
-          getStatus={getStatus}
-          setStatus={setStatus}
-          cycleStatus={cycleStatus}
-          counts={counts}
+          isLoggedIn={isLoggedIn}
+          landedIds={landedIds}
+          isLanded={isLanded}
+          busyTrickId={busyTrickId}
+          deckError={deckError}
+          toggleTrick={toggleTrick}
+          onOpenAuth={onOpenAuth}
         />
       )}
     </div>
@@ -445,7 +562,16 @@ interface GosHistory {
   result: "hit" | "miss";
 }
 
-const GameOfSkateScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }: TrickScreenProps) => {
+const GameOfSkateScreen = ({
+  onBack,
+  isLoggedIn,
+  landedIds,
+  isLanded,
+  busyTrickId,
+  deckError,
+  toggleTrick,
+  onOpenAuth,
+}: TrickScreenProps) => {
   const [filters, setFilters] = useState<TrickFilters>(createDefaultFilters);
   const [started, setStarted] = useState(false);
   const [phase, setPhase] = useState<GosPhase>("idle");
@@ -458,7 +584,7 @@ const GameOfSkateScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }
   const [showModal, setShowModal] = useState(false);
   const SKATE = ["S", "K", "A", "T", "E"];
 
-  const filteredPool = useMemo(() => getPool(filters), [filters]);
+  const filteredPool = useMemo(() => getPool(filters, landedIds), [filters, landedIds]);
 
   const startGame = () => {
     if (!filteredPool.length) return;
@@ -506,7 +632,6 @@ const GameOfSkateScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }
       setStats((prev) => ({ ...prev, hit: prev.hit + 1 }));
       if (currentTrick) {
         setHistory((prev) => [{ trick: currentTrick, result: "hit" }, ...prev]);
-        setStatus(currentTrick.id, "landed");
       }
 
       const remaining = pool.length;
@@ -569,6 +694,12 @@ const GameOfSkateScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }
       </div>
 
       <div className="w-full max-w-[700px] px-5 pt-7 pb-10 flex flex-col gap-5">
+        {deckError && (
+          <div className="p-3 rounded-xl border border-miss/40 bg-miss/10 text-miss text-sm">
+            <strong>Erro Meu Deck:</strong> {deckError}
+          </div>
+        )}
+
         {started && phase !== "gameover" && phase !== "win" && (
           <div className={`bg-card border rounded-[14px] p-[40px_24px] text-center min-h-[190px] flex flex-col items-center justify-center gap-2.5 relative overflow-hidden transition-all duration-300 ${
             phase === "judging" || phase === "second-chance"
@@ -600,9 +731,14 @@ const GameOfSkateScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }
                   {currentTrick.name}
                 </div>
                 {phase !== "spinning" && (
-                  <span className={`text-[0.7rem] font-semibold px-2.5 py-0.5 rounded-full border ${STATUS_BADGE_STYLES[getStatus(currentTrick.id)]}`}>
-                    {STATUS_LABELS[getStatus(currentTrick.id)]}
-                  </span>
+                  <TrickDeckToggle
+                    trickId={currentTrick.id}
+                    isLoggedIn={isLoggedIn}
+                    isLanded={isLanded}
+                    busyTrickId={busyTrickId}
+                    onToggleTrick={toggleTrick}
+                    onOpenAuth={onOpenAuth}
+                  />
                 )}
               </>
             )}
@@ -692,7 +828,13 @@ const GameOfSkateScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }
           </div>
         )}
 
-        <FilterPanel filters={filters} onChange={setFilters} locked={started} />
+        <FilterPanel
+          filters={filters}
+          onChange={setFilters}
+          locked={started}
+          isLoggedIn={isLoggedIn}
+          landedCount={landedIds.size}
+        />
 
         {phase === "win" && (
           <div className="bg-card border-2 border-[#A3FF12] rounded-[16px] p-[36px_24px] text-center flex flex-col items-center gap-[14px] shadow-[0_0_45px_rgba(163,255,18,0.18)] animate-pop-in">
@@ -760,10 +902,13 @@ const GameOfSkateScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }
       {showModal && (
         <TrickListModal
           onClose={() => setShowModal(false)}
-          getStatus={getStatus}
-          setStatus={setStatus}
-          cycleStatus={cycleStatus}
-          counts={counts}
+          isLoggedIn={isLoggedIn}
+          landedIds={landedIds}
+          isLanded={isLanded}
+          busyTrickId={busyTrickId}
+          deckError={deckError}
+          toggleTrick={toggleTrick}
+          onOpenAuth={onOpenAuth}
         />
       )}
     </div>
@@ -787,18 +932,30 @@ const StatsGrid = ({ rolled, hit, missed }: { rolled: number; hit: number; misse
 
 interface TrickListModalProps {
   onClose: () => void;
-  getStatus: (id: number) => TrickStatus;
-  setStatus: (id: number, status: TrickStatus) => void;
-  cycleStatus: (id: number) => void;
-  counts: { new: number; planned: number; landed: number };
+  isLoggedIn: boolean;
+  landedIds: Set<number>;
+  isLanded: (id: number) => boolean;
+  busyTrickId: number | null;
+  deckError: string | null;
+  toggleTrick: (id: number) => void;
+  onOpenAuth: () => void;
 }
 
-const TrickListModal = ({ onClose, getStatus, cycleStatus, counts }: TrickListModalProps) => {
+const TrickListModal = ({
+  onClose,
+  isLoggedIn,
+  landedIds,
+  isLanded,
+  busyTrickId,
+  deckError,
+  toggleTrick,
+  onOpenAuth,
+}: TrickListModalProps) => {
   const [search, setSearch] = useState("");
   const [selectedLevel, setSelectedLevel] = useState<TrickLevel | "all">("all");
   const [selectedFamily, setSelectedFamily] = useState<TrickFamily | "all">("all");
   const [selectedStance, setSelectedStance] = useState<TrickStance | "all">("all");
-  const [selectedStatus, setSelectedStatus] = useState<TrickStatus | "all">("all");
+  const [deckMode, setDeckMode] = useState<DeckFilterMode>("all");
 
   const filteredTricks = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -806,11 +963,12 @@ const TrickListModal = ({ onClose, getStatus, cycleStatus, counts }: TrickListMo
       if (selectedLevel !== "all" && t.level !== selectedLevel) return false;
       if (selectedFamily !== "all" && t.family !== selectedFamily) return false;
       if (selectedStance !== "all" && t.stance !== selectedStance) return false;
-      if (selectedStatus !== "all" && getStatus(t.id) !== selectedStatus) return false;
+      if (deckMode === "landed" && !landedIds.has(t.id)) return false;
+      if (deckMode === "not_landed" && landedIds.has(t.id)) return false;
       if (q && !t.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [search, selectedLevel, selectedFamily, selectedStance, selectedStatus, getStatus]);
+  }, [search, selectedLevel, selectedFamily, selectedStance, deckMode, landedIds]);
 
   const groupedByLevel = useMemo(() => {
     const groups: Partial<Record<TrickLevel, TrickItem[]>> = {};
@@ -831,7 +989,8 @@ const TrickListModal = ({ onClose, getStatus, cycleStatus, counts }: TrickListMo
           <div className="flex flex-col gap-[2px]">
             <h2 className="text-[1.1rem] font-bold text-foreground">Lista de Manobras / Full Trick List</h2>
             <span className="text-[0.76rem] text-muted-foreground">
-              {filteredTricks.length} de {TRICKS_DATA.length} manobras · {counts.landed} acertadas · {counts.planned} planejadas
+              {filteredTricks.length} de {TRICKS_DATA.length} manobras
+              {isLoggedIn ? ` · ${landedIds.size} no Meu Deck` : ""}
             </span>
           </div>
           <button onClick={onClose} className="w-[32px] h-[32px] rounded-lg border border-border bg-surface2 text-muted-foreground text-[1.1rem] flex items-center justify-center transition-all hover:border-primary hover:text-primary">
@@ -841,6 +1000,11 @@ const TrickListModal = ({ onClose, getStatus, cycleStatus, counts }: TrickListMo
 
         {/* Filters */}
         <div className="px-[22px] py-3 border-b border-border bg-surface2/50 flex flex-col gap-2.5 shrink-0">
+          {deckError && (
+            <div className="p-2.5 rounded-lg border border-miss/40 bg-miss/10 text-miss text-xs">
+              <strong>Erro:</strong> {deckError}
+            </div>
+          )}
           <input
             type="text"
             placeholder="Buscar manobra... / Search trick..."
@@ -892,21 +1056,35 @@ const TrickListModal = ({ onClose, getStatus, cycleStatus, counts }: TrickListMo
             </select>
 
             <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value as TrickStatus | "all")}
-              className="px-2.5 py-1.5 rounded-lg border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
+              value={deckMode}
+              onChange={(e) => setDeckMode(e.target.value as DeckFilterMode)}
+              disabled={!isLoggedIn}
+              className="px-2.5 py-1.5 rounded-lg border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none disabled:opacity-50"
             >
-              <option value="all">Status: Todos</option>
-              {STATUSES.map((st) => (
-                <option key={st} value={st}>
-                  {STATUS_LABELS[st]}
-                </option>
-              ))}
+              <option value="all">Deck: Todas</option>
+              <option value="landed">Só que eu mando</option>
+              <option value="not_landed">Só que não mando</option>
             </select>
           </div>
-          <p className="text-[0.7rem] text-muted-foreground">
-            Toque em uma manobra para alternar seu status: Nova → Planejada → Acertada.
-          </p>
+          {isLoggedIn ? (
+            <p className="text-[0.7rem] text-muted-foreground">
+              Toque em uma manobra para alternar entre <strong className="text-hit">Mando</strong> e <strong className="text-foreground">Não mando</strong>.
+            </p>
+          ) : (
+            <div className="flex items-center justify-between gap-2 text-[0.72rem] text-muted-foreground">
+              <span>Entre na sua conta para marcar manobras no Meu Deck.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAuth();
+                }}
+                className="text-primary font-semibold hover:underline shrink-0"
+              >
+                Entrar agora →
+              </button>
+            </div>
+          )}
         </div>
 
         {/* List grouped by 10 Levels */}
@@ -932,27 +1110,32 @@ const TrickListModal = ({ onClose, getStatus, cycleStatus, counts }: TrickListMo
                   </div>
                   <div className="flex flex-wrap gap-[6px]">
                     {items.map((t) => {
-                      const st = getStatus(t.id);
+                      const landed = isLoggedIn && isLanded(t.id);
+                      const isBusy = busyTrickId === t.id;
                       return (
                         <button
                           key={t.id}
                           type="button"
-                          onClick={() => cycleStatus(t.id)}
-                          className={`text-[0.78rem] px-[10px] py-[5px] rounded-[8px] border transition-all flex items-center gap-1.5 text-left hover:border-primary ${
-                            st === "landed"
-                              ? "bg-[rgba(34,197,94,0.1)] border-hit/50 text-foreground"
-                              : st === "planned"
-                                ? "bg-[rgba(245,158,11,0.08)] border-amateur3/50 text-foreground"
-                                : "bg-surface2 border-border text-muted-foreground hover:text-foreground"
+                          disabled={isBusy}
+                          onClick={() => {
+                            if (!isLoggedIn) {
+                              onClose();
+                              onOpenAuth();
+                              return;
+                            }
+                            toggleTrick(t.id);
+                          }}
+                          className={`text-[0.78rem] px-[10px] py-[5px] rounded-[8px] border transition-all flex items-center gap-1.5 text-left hover:border-primary disabled:opacity-50 ${
+                            landed
+                              ? "bg-[rgba(34,197,94,0.12)] border-hit/60 text-foreground"
+                              : "bg-surface2 border-border text-muted-foreground hover:text-foreground"
                           }`}
-                          title={`${STANCE_LABELS[t.stance]} · ${FAMILY_LABELS[t.family]} · ${STATUS_LABELS[st]}`}
+                          title={`${STANCE_LABELS[t.stance]} · ${FAMILY_LABELS[t.family]} · ${landed ? "Mando" : "Não mando"}`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${lvlStyle.dot}`} />
                           <span>{t.name}</span>
-                          {st !== "new" && (
-                            <span className={`text-[0.65rem] font-bold ${st === "landed" ? "text-hit" : "text-amateur3"}`}>
-                              {st === "landed" ? "✓" : "★"}
-                            </span>
+                          {landed && (
+                            <span className="text-[0.65rem] font-bold text-hit">✓ Mando</span>
                           )}
                         </button>
                       );
@@ -968,33 +1151,100 @@ const TrickListModal = ({ onClose, getStatus, cycleStatus, counts }: TrickListMo
   );
 };
 
-type Screen = "home" | "classic" | "gos" | "donate" | "friends";
+type Screen = "home" | "classic" | "gos" | "deck" | "donate" | "friends";
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("home");
   const [showTrickList, setShowTrickList] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const { user, getStatus, setStatus, cycleStatus, counts } = useTrickStatuses();
+  const {
+    user,
+    landedIds,
+    loading: deckLoading,
+    busyTrickId,
+    deckError,
+    isLanded,
+    toggleTrick,
+  } = useUserDeck();
+
+  const isLoggedIn = Boolean(user);
 
   if (screen === "classic") {
     return (
-      <ClassicScreen
-        onBack={() => setScreen("home")}
-        getStatus={getStatus}
-        setStatus={setStatus}
-        cycleStatus={cycleStatus}
-        counts={counts}
-      />
+      <>
+        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+        <ClassicScreen
+          onBack={() => setScreen("home")}
+          isLoggedIn={isLoggedIn}
+          landedIds={landedIds}
+          isLanded={isLanded}
+          busyTrickId={busyTrickId}
+          deckError={deckError}
+          toggleTrick={toggleTrick}
+          onOpenAuth={() => setShowAuthModal(true)}
+        />
+      </>
     );
   }
   if (screen === "gos") {
     return (
-      <GameOfSkateScreen
+      <>
+        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+        <GameOfSkateScreen
+          onBack={() => setScreen("home")}
+          isLoggedIn={isLoggedIn}
+          landedIds={landedIds}
+          isLanded={isLanded}
+          busyTrickId={busyTrickId}
+          deckError={deckError}
+          toggleTrick={toggleTrick}
+          onOpenAuth={() => setShowAuthModal(true)}
+        />
+      </>
+    );
+  }
+  if (screen === "deck") {
+    if (!user) {
+      return (
+        <div className="w-full flex flex-col items-center p-6">
+          <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+          <div className="w-full max-w-[700px] flex items-center justify-between mb-6">
+            <button
+              onClick={() => setScreen("home")}
+              className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary transition-all"
+            >
+              ← Voltar
+            </button>
+            <h2 className="text-xl font-extrabold text-foreground">Meu Deck</h2>
+            <div className="w-[72px]" />
+          </div>
+          <div className="w-full max-w-[700px] bg-card border border-border rounded-2xl p-8 text-center flex flex-col items-center gap-4">
+            <span className="text-4xl">🛹</span>
+            <h3 className="text-lg font-bold text-foreground">Entre para acessar seu Deck</h3>
+            <p className="text-sm text-muted-foreground max-w-md">
+              Seu progresso fica salvo na sua conta e sincronizado entre site e app. Faça login ou cadastre-se para marcar as manobras que você manda.
+            </p>
+            <button
+              onClick={() => setShowAuthModal(true)}
+              className="px-6 py-3 rounded-xl bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition-all"
+            >
+              Entrar / Criar Conta
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <DeckView
+        title="Meu Deck"
+        subtitle={user.email || undefined}
+        landedIds={landedIds}
+        loading={deckLoading}
+        errorMsg={deckError}
+        busyTrickId={busyTrickId}
+        onToggleTrick={toggleTrick}
         onBack={() => setScreen("home")}
-        getStatus={getStatus}
-        setStatus={setStatus}
-        cycleStatus={cycleStatus}
-        counts={counts}
       />
     );
   }
@@ -1074,6 +1324,18 @@ export default function App() {
           </button>
         </div>
 
+        {/* Meu Deck Button */}
+        <button
+          onClick={() => setScreen("deck")}
+          className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[16px_22px] flex items-center justify-center gap-3 transition-all duration-200 hover:-translate-y-[2px] hover:border-[#A3FF12] hover:shadow-[0_6px_24px_rgba(163,255,18,0.18)] group"
+        >
+          <span className="text-xl">🛹</span>
+          <span className="text-[0.95rem] font-bold text-foreground group-hover:text-[#A3FF12] transition-colors">Meu Deck</span>
+          <span className="text-[0.72rem] font-semibold text-[#A3FF12] bg-surface2 border border-[#A3FF12]/40 rounded-[10px] px-2 py-0.5">
+            {isLoggedIn ? `${landedIds.size} / ${TRICKS_DATA.length}` : "Entrar"}
+          </span>
+        </button>
+
         {/* Full Trick List Button */}
         <button
           onClick={() => setShowTrickList(true)}
@@ -1100,10 +1362,13 @@ export default function App() {
       {showTrickList && (
         <TrickListModal
           onClose={() => setShowTrickList(false)}
-          getStatus={getStatus}
-          setStatus={setStatus}
-          cycleStatus={cycleStatus}
-          counts={counts}
+          isLoggedIn={isLoggedIn}
+          landedIds={landedIds}
+          isLanded={isLanded}
+          busyTrickId={busyTrickId}
+          deckError={deckError}
+          toggleTrick={toggleTrick}
+          onOpenAuth={() => setShowAuthModal(true)}
         />
       )}
     </div>

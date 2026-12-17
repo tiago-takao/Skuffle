@@ -181,19 +181,26 @@ export const TRICKS_BY_LEVEL: Record<TrickLevel, TrickItem[]> = TRICKS_DATA.redu
   {} as Record<TrickLevel, TrickItem[]>
 );
 
+export type DeckFilterMode = 'all' | 'landed' | 'not_landed';
+
 export interface TrickFilters {
   levels: Set<TrickLevel>;
   stances: Set<TrickStance>;
   families: Set<TrickFamily>;
+  deckMode: DeckFilterMode;
 }
 
 export const createDefaultFilters = (): TrickFilters => ({
   levels: new Set(LEVELS),
   stances: new Set(STANCES),
   families: new Set(FAMILIES),
+  deckMode: 'all',
 });
 
-export const getPool = (filters: TrickFilters): TrickItem[] => {
+export const getPool = (
+  filters: TrickFilters,
+  landedIds?: Set<number>
+): TrickItem[] => {
   if (
     filters.levels.size === 0 ||
     filters.stances.size === 0 ||
@@ -201,10 +208,16 @@ export const getPool = (filters: TrickFilters): TrickItem[] => {
   ) {
     return [];
   }
-  return TRICKS_DATA.filter(
-    (t) =>
-      filters.levels.has(t.level) &&
-      filters.stances.has(t.stance) &&
-      filters.families.has(t.family)
-  );
+  return TRICKS_DATA.filter((t) => {
+    if (!filters.levels.has(t.level)) return false;
+    if (!filters.stances.has(t.stance)) return false;
+    if (!filters.families.has(t.family)) return false;
+    if (filters.deckMode === 'landed') {
+      return landedIds ? landedIds.has(t.id) : false;
+    }
+    if (filters.deckMode === 'not_landed') {
+      return landedIds ? !landedIds.has(t.id) : true;
+    }
+    return true;
+  });
 };

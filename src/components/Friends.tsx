@@ -1,4 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { fetchUserLandedTricks } from '../data/userDeck';
+import { DeckView } from './DeckView';
 import {
   acceptFriendRequest,
   deleteFriendship,
@@ -54,6 +56,10 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [viewingFriend, setViewingFriend] = useState<ProfileItem | null>(null);
+  const [friendDeckIds, setFriendDeckIds] = useState<Set<number>>(new Set());
+  const [loadingFriendDeck, setLoadingFriendDeck] = useState(false);
+  const [friendDeckError, setFriendDeckError] = useState<string | null>(null);
 
   const loadFriendships = useCallback(async (uid: string) => {
     const list = await getFriendshipsData(uid);
@@ -220,6 +226,21 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     }
   };
 
+  const handleOpenFriendDeck = async (profile: ProfileItem) => {
+    setViewingFriend(profile);
+    setFriendDeckIds(new Set());
+    setFriendDeckError(null);
+    setLoadingFriendDeck(true);
+    try {
+      const ids = await fetchUserLandedTricks(profile.id);
+      setFriendDeckIds(ids);
+    } catch (err) {
+      setFriendDeckError(formatError(err));
+    } finally {
+      setLoadingFriendDeck(false);
+    }
+  };
+
   const renderProfileInfo = (profile?: ProfileItem, fallbackId?: string) => (
     <div className="flex items-center gap-3 min-w-0">
       <ProfileAvatar profile={profile} />
@@ -234,6 +255,20 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       </div>
     </div>
   );
+
+  if (viewingFriend) {
+    return (
+      <DeckView
+        title={`Deck de @${viewingFriend.username || 'skatista'}`}
+        subtitle={viewingFriend.display_name || undefined}
+        landedIds={friendDeckIds}
+        loading={loadingFriendDeck}
+        errorMsg={friendDeckError}
+        readOnly
+        onBack={() => setViewingFriend(null)}
+      />
+    );
+  }
 
   return (
     <div className="w-full flex flex-col items-center p-6">
@@ -512,12 +547,20 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                       >
                         {renderProfileInfo(f.profile, otherId)}
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-xs text-hit font-semibold">Amigos</span>
+                          {f.profile && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenFriendDeck(f.profile!)}
+                              className="px-3 py-1.5 rounded-lg border border-primary/50 bg-primary/10 text-primary text-xs font-bold hover:bg-primary/20 transition-all"
+                            >
+                              Ver Deck
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={busyId === f.id}
                             onClick={() => handleDelete(f.id)}
-                            className="px-2.5 py-1 rounded-lg border border-border text-muted-foreground text-xs hover:border-miss hover:text-miss disabled:opacity-50"
+                            className="px-2.5 py-1.5 rounded-lg border border-border text-muted-foreground text-xs hover:border-miss hover:text-miss disabled:opacity-50"
                           >
                             Remover
                           </button>

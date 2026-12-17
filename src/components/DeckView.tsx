@@ -1,0 +1,277 @@
+import React, { useMemo, useState } from 'react';
+import {
+  FAMILIES,
+  FAMILY_LABELS,
+  LEVELS,
+  LEVEL_NAMES,
+  LEVEL_STYLES,
+  STANCES,
+  STANCE_LABELS,
+  TRICKS_BY_LEVEL,
+  TRICKS_DATA,
+  type TrickFamily,
+  type TrickLevel,
+  type TrickStance,
+} from '../data/tricks';
+
+interface DeckViewProps {
+  title: string;
+  subtitle?: string;
+  landedIds: Set<number>;
+  loading?: boolean;
+  errorMsg?: string | null;
+  readOnly?: boolean;
+  busyTrickId?: number | null;
+  onToggleTrick?: (trickId: number) => void;
+  onBack: () => void;
+}
+
+export const DeckView: React.FC<DeckViewProps> = ({
+  title,
+  subtitle,
+  landedIds,
+  loading = false,
+  errorMsg = null,
+  readOnly = false,
+  busyTrickId = null,
+  onToggleTrick,
+  onBack,
+}) => {
+  const [search, setSearch] = useState('');
+  const [selectedLevel, setSelectedLevel] = useState<TrickLevel | 'all'>('all');
+  const [selectedStance, setSelectedStance] = useState<TrickStance | 'all'>('all');
+  const [selectedFamily, setSelectedFamily] = useState<TrickFamily | 'all'>('all');
+
+  const landedTricks = useMemo(
+    () => TRICKS_DATA.filter((t) => landedIds.has(t.id)),
+    [landedIds]
+  );
+
+  const landedByLevel = useMemo(() => {
+    const map: Record<TrickLevel, number> = {
+      1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0,
+    };
+    for (const t of landedTricks) {
+      map[t.level]++;
+    }
+    return map;
+  }, [landedTricks]);
+
+  const filteredLanded = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return landedTricks.filter((t) => {
+      if (selectedLevel !== 'all' && t.level !== selectedLevel) return false;
+      if (selectedStance !== 'all' && t.stance !== selectedStance) return false;
+      if (selectedFamily !== 'all' && t.family !== selectedFamily) return false;
+      if (q && !t.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [landedTricks, search, selectedLevel, selectedStance, selectedFamily]);
+
+  const totalPct = TRICKS_DATA.length > 0
+    ? Math.round((landedTricks.length / TRICKS_DATA.length) * 1000) / 10
+    : 0;
+
+  return (
+    <div className="w-full flex flex-col items-center p-6">
+      <div className="w-full max-w-[760px] flex items-center justify-between mb-6">
+        <button
+          onClick={onBack}
+          className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary transition-all"
+        >
+          ← Voltar
+        </button>
+        <div className="text-center">
+          <h2 className="text-xl font-extrabold text-foreground">{title}</h2>
+          {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
+        </div>
+        <div className="w-[72px]" />
+      </div>
+
+      <div className="w-full max-w-[760px] flex flex-col gap-5">
+        {errorMsg && (
+          <div className="p-3.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-sm">
+            <strong>Erro:</strong> {errorMsg}
+          </div>
+        )}
+
+        {/* Total Summary */}
+        <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                Total no Deck
+              </div>
+              <div className="text-3xl font-black text-foreground mt-1">
+                <span className="text-hit">{landedTricks.length}</span>
+                <span className="text-base font-semibold text-muted-foreground">
+                  {' '}
+                  / {TRICKS_DATA.length} manobras
+                </span>
+              </div>
+            </div>
+            <span className="text-sm font-bold text-[#A3FF12]">{totalPct}%</span>
+          </div>
+          <div className="w-full h-2.5 bg-surface2 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-hit rounded-full transition-all duration-500"
+              style={{ width: `${Math.min(100, (landedTricks.length / TRICKS_DATA.length) * 100)}%` }}
+            />
+          </div>
+        </div>
+
+        {/* 10 Levels Progress */}
+        <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
+          <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            Progresso por Nível
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {LEVELS.map((lvl) => {
+              const total = TRICKS_BY_LEVEL[lvl]?.length ?? 0;
+              const done = landedByLevel[lvl];
+              const pct = total > 0 ? (done / total) * 100 : 0;
+              const style = LEVEL_STYLES[lvl];
+              return (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => setSelectedLevel(selectedLevel === lvl ? 'all' : lvl)}
+                  className={`p-3 rounded-xl border bg-surface2 text-left transition-all ${
+                    selectedLevel === lvl ? style.border : 'border-border hover:border-[#444]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-xs font-semibold mb-1.5">
+                    <span className={`flex items-center gap-1.5 ${style.text}`}>
+                      <span className={`w-2 h-2 rounded-full ${style.dot}`} />
+                      {lvl}. {LEVEL_NAMES[lvl]}
+                    </span>
+                    <span className="text-foreground">
+                      {done}/{total}
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-card rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${style.dot}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Landed Tricks List & Filters */}
+        <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              Manobras que mando ({filteredLanded.length})
+            </span>
+            {readOnly && (
+              <span className="text-[0.7rem] text-muted-foreground px-2 py-0.5 rounded border border-border">
+                Somente leitura
+              </span>
+            )}
+          </div>
+
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar no deck..."
+            className="w-full px-3.5 py-2 rounded-xl border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select
+              value={selectedLevel}
+              onChange={(e) => {
+                const v = e.target.value;
+                setSelectedLevel(v === 'all' ? 'all' : (Number(v) as TrickLevel));
+              }}
+              className="px-2.5 py-2 rounded-lg border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
+            >
+              <option value="all">Nível: Todos (10)</option>
+              {LEVELS.map((lvl) => (
+                <option key={lvl} value={lvl}>
+                  {lvl}. {LEVEL_NAMES[lvl]} ({landedByLevel[lvl]}/{TRICKS_BY_LEVEL[lvl]?.length ?? 0})
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={selectedStance}
+              onChange={(e) => setSelectedStance(e.target.value as TrickStance | 'all')}
+              className="px-2.5 py-2 rounded-lg border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
+            >
+              <option value="all">Stance: Todas</option>
+              {STANCES.map((s) => (
+                <option key={s} value={s}>
+                  {STANCE_LABELS[s]}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={selectedFamily}
+              onChange={(e) => setSelectedFamily(e.target.value as TrickFamily | 'all')}
+              className="px-2.5 py-2 rounded-lg border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
+            >
+              <option value="all">Categoria: Todas (24)</option>
+              {FAMILIES.map((f) => (
+                <option key={f} value={f}>
+                  {FAMILY_LABELS[f]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {loading ? (
+            <p className="text-center text-muted-foreground text-sm py-6">Carregando deck...</p>
+          ) : filteredLanded.length === 0 ? (
+            <p className="text-center text-muted-foreground text-sm py-6">
+              {landedTricks.length === 0
+                ? 'Nenhuma manobra marcada como "Mando" ainda.'
+                : 'Nenhuma manobra encontrada com esses filtros.'}
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2 max-h-[420px] overflow-y-auto pr-1">
+              {filteredLanded.map((t) => {
+                const style = LEVEL_STYLES[t.level];
+                return (
+                  <div
+                    key={t.id}
+                    className="flex items-center justify-between gap-2 p-3 bg-surface2 rounded-xl border border-border"
+                  >
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-sm font-semibold text-foreground truncate">{t.name}</span>
+                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                        <span className={`text-[0.68rem] font-semibold ${style.text}`}>
+                          {t.level}. {t.level_name}
+                        </span>
+                        <span className="text-[0.68rem] text-muted-foreground">· {STANCE_LABELS[t.stance]}</span>
+                        <span className="text-[0.68rem] text-muted-foreground">· {FAMILY_LABELS[t.family]}</span>
+                      </div>
+                    </div>
+
+                    {!readOnly && onToggleTrick && (
+                      <button
+                        type="button"
+                        disabled={busyTrickId === t.id}
+                        onClick={() => onToggleTrick(t.id)}
+                        className="px-3 py-1.5 rounded-lg border border-hit/50 bg-hit/10 text-hit text-xs font-bold hover:bg-miss/10 hover:border-miss/50 hover:text-miss transition-all shrink-0 disabled:opacity-50"
+                        title="Clique para remover do Meu Deck"
+                      >
+                        {busyTrickId === t.id ? '...' : '✓ Mando'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
