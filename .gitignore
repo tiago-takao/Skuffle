@@ -30,3 +30,6 @@ android/build
 android/captures
 android/local.properties
 .gradle
+
+# Android signing keys
+*.jks
