@@ -150,6 +150,31 @@ export function useUserDeck() {
     return Promise.resolve();
   }, [user, loadDeck]);
 
+  const markTricksLanded = useCallback(
+    async (trickIds: number[]) => {
+      if (!user || trickIds.length === 0) return;
+      setDeckError(null);
+      const rows = trickIds.map((trick_id) => ({
+        user_id: user.id,
+        trick_id,
+        landed: true,
+      }));
+      const { error } = await supabase
+        .from('user_tricks')
+        .upsert(rows, { onConflict: 'user_id,trick_id' });
+      if (error) {
+        setDeckError(formatSupabaseError(error));
+        throw error;
+      }
+      setLandedIds((prev) => {
+        const next = new Set(prev);
+        for (const id of trickIds) next.add(id);
+        return next;
+      });
+    },
+    [user]
+  );
+
   return {
     user,
     landedIds,
@@ -159,6 +184,7 @@ export function useUserDeck() {
     clearDeckError: () => setDeckError(null),
     isLanded,
     toggleTrick,
+    markTricksLanded,
     refreshDeck,
   };
 }

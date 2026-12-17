@@ -1,7 +1,6 @@
 import { useState, useRef, useCallback, useMemo } from "react";
 import {
   TRICKS_DATA,
-  TRICKS_BY_FAMILY,
   TRICKS_BY_LEVEL,
   FAMILIES,
   STANCES,
@@ -26,6 +25,8 @@ import { AuthModal } from "./components/AuthModal";
 import { Friends } from "./components/Friends";
 import { DeckView } from "./components/DeckView";
 import { TrickVideoButtons } from "./components/TrickVideoButtons";
+import { FilterPanel } from "./components/FilterPanel";
+import { LocalGameOfSkate } from "./components/LocalGameOfSkate";
 
 interface HistoryItem {
   trick: TrickItem;
@@ -50,266 +51,6 @@ const LogoIcon = ({ size = 48 }: { size?: number }) => (
     <line x1="52.2" y1="50" x2="55.5" y2="50" stroke="#121212" strokeWidth="1.3"/>
   </svg>
 );
-
-interface FilterPanelProps {
-  filters: TrickFilters;
-  onChange: (next: TrickFilters) => void;
-  locked?: boolean;
-  isLoggedIn: boolean;
-  landedCount: number;
-}
-
-const FilterPanel = ({
-  filters,
-  onChange,
-  locked = false,
-  isLoggedIn,
-  landedCount,
-}: FilterPanelProps) => {
-  const [showFamilies, setShowFamilies] = useState(false);
-
-  const stanceCounts = useMemo(() => {
-    const map: Record<TrickStance, number> = { regular: 0, fakie: 0, nollie: 0, switch: 0 };
-    for (const t of TRICKS_DATA) map[t.stance]++;
-    return map;
-  }, []);
-
-  const toggleLevel = (level: TrickLevel) => {
-    if (locked) return;
-    const next = new Set(filters.levels);
-    if (next.has(level)) {
-      if (next.size === 1) return;
-      next.delete(level);
-    } else {
-      next.add(level);
-    }
-    onChange({ ...filters, levels: next });
-  };
-
-  const selectAllLevels = () => {
-    if (locked) return;
-    onChange({ ...filters, levels: new Set(LEVELS) });
-  };
-
-  const selectOnlyMirim = () => {
-    if (locked) return;
-    onChange({ ...filters, levels: new Set<TrickLevel>([1]) });
-  };
-
-  const toggleStance = (stance: TrickStance) => {
-    if (locked) return;
-    const next = new Set(filters.stances);
-    if (next.has(stance)) {
-      if (next.size === 1) return;
-      next.delete(stance);
-    } else {
-      next.add(stance);
-    }
-    onChange({ ...filters, stances: next });
-  };
-
-  const toggleFamily = (family: TrickFamily) => {
-    if (locked) return;
-    const next = new Set(filters.families);
-    if (next.has(family)) {
-      if (next.size === 1) return;
-      next.delete(family);
-    } else {
-      next.add(family);
-    }
-    onChange({ ...filters, families: next });
-  };
-
-  const selectAllFamilies = () => {
-    if (locked) return;
-    onChange({ ...filters, families: new Set(FAMILIES) });
-  };
-
-  const selectSingleFamily = () => {
-    if (locked) return;
-    onChange({ ...filters, families: new Set<TrickFamily>(["ollie"]) });
-  };
-
-  const setDeckMode = (mode: DeckFilterMode) => {
-    if (locked) return;
-    if (!isLoggedIn && mode !== "all") return;
-    onChange({ ...filters, deckMode: mode });
-  };
-
-  return (
-    <div className={`bg-card border border-border rounded-[14px] p-[18px_20px] flex flex-col gap-4 ${locked ? "opacity-45 pointer-events-none" : ""}`}>
-      {/* Meu Deck filter */}
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <div className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Meu Deck
-          </div>
-          {!isLoggedIn && (
-            <span className="text-[0.7rem] text-muted-foreground">
-              Entre na conta para filtrar por Meu Deck
-            </span>
-          )}
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { id: "all" as const, label: "Todas" },
-            { id: "landed" as const, label: `Só que eu mando (${landedCount})` },
-            { id: "not_landed" as const, label: "Só que não mando" },
-          ].map((opt) => {
-            const disabled = !isLoggedIn && opt.id !== "all";
-            const active = filters.deckMode === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                disabled={disabled}
-                onClick={() => setDeckMode(opt.id)}
-                className={`px-2.5 py-2 rounded-lg border-[1.5px] bg-surface2 text-[0.75rem] font-semibold transition-all truncate ${
-                  active
-                    ? "border-hit text-hit"
-                    : "border-border text-muted-foreground hover:border-[#444] hover:text-foreground"
-                } disabled:opacity-40 disabled:cursor-not-allowed`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 10 Levels */}
-      <div>
-        <div className="flex items-center justify-between mb-2.5 gap-2 flex-wrap">
-          <div className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Nível / Level ({filters.levels.size}/{LEVELS.length}){locked ? " — locked" : ""}
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={selectAllLevels}
-              className="text-[0.7rem] px-2 py-1 rounded border border-border bg-surface2 text-muted-foreground hover:text-primary hover:border-primary transition-colors"
-            >
-              Todos / All
-            </button>
-            <button
-              type="button"
-              onClick={selectOnlyMirim}
-              className="text-[0.7rem] px-2 py-1 rounded border border-border bg-surface2 text-muted-foreground hover:text-primary hover:border-primary transition-colors"
-            >
-              Só Mirim
-            </button>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          {LEVELS.map((level) => {
-            const active = filters.levels.has(level);
-            const style = LEVEL_STYLES[level];
-            const count = TRICKS_BY_LEVEL[level]?.length ?? 0;
-            return (
-              <button
-                key={level}
-                onClick={() => toggleLevel(level)}
-                className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg border-[1.5px] bg-surface2 text-[0.76rem] font-medium transition-all select-none ${
-                  active
-                    ? `${style.text} ${style.border}`
-                    : "border-border text-muted-foreground hover:border-[#444] hover:text-foreground"
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} />
-                <span className="truncate">
-                  {level}. {LEVEL_NAMES[level]}
-                </span>
-                <span className="ml-auto text-[0.68rem] opacity-65 shrink-0">{count}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Stance */}
-      <div>
-        <div className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2.5">
-          Stance
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {STANCES.map((stance) => {
-            const active = filters.stances.has(stance);
-            return (
-              <button
-                key={stance}
-                onClick={() => toggleStance(stance)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg border-[1.5px] bg-surface2 text-[0.8rem] font-medium transition-all select-none ${
-                  active
-                    ? "border-primary text-primary"
-                    : "border-border text-muted-foreground hover:border-[#444] hover:text-foreground"
-                }`}
-              >
-                <span>{STANCE_LABELS[stance]}</span>
-                <span className="ml-auto text-[0.7rem] opacity-60">{stanceCounts[stance]}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Families (24 categories) */}
-      <div>
-        <div className="flex items-center justify-between mb-2.5 gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setShowFamilies((v) => !v)}
-            className="flex items-center gap-2 text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <span>
-              Categorias / Families ({filters.families.size}/{FAMILIES.length})
-            </span>
-            <span className="text-[0.7rem] text-primary">{showFamilies ? "▲ Ocultar" : "▼ Expandir"}</span>
-          </button>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={selectAllFamilies}
-              className="text-[0.7rem] px-2 py-1 rounded border border-border bg-surface2 text-muted-foreground hover:text-primary hover:border-primary transition-colors"
-            >
-              Todas / All
-            </button>
-            <button
-              type="button"
-              onClick={selectSingleFamily}
-              className="text-[0.7rem] px-2 py-1 rounded border border-border bg-surface2 text-muted-foreground hover:text-primary hover:border-primary transition-colors"
-            >
-              Só Ollie
-            </button>
-          </div>
-        </div>
-
-        {showFamilies && (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 max-h-[260px] overflow-y-auto pr-1">
-            {FAMILIES.map((family) => {
-              const active = filters.families.has(family);
-              return (
-                <button
-                  key={family}
-                  onClick={() => toggleFamily(family)}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border-[1.5px] bg-surface2 text-[0.78rem] font-medium transition-all select-none text-left ${
-                    active
-                      ? "border-[#A3FF12] text-[#A3FF12]"
-                      : "border-border text-muted-foreground hover:border-[#444] hover:text-foreground"
-                  }`}
-                >
-                  <span className="truncate">{FAMILY_LABELS[family]}</span>
-                  <span className="ml-auto text-[0.7rem] opacity-60 shrink-0">
-                    {TRICKS_BY_FAMILY[family]?.length ?? 0}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
 
 interface TrickDeckToggleProps {
   trickId: number;
@@ -1187,7 +928,7 @@ const TrickListModal = ({
   );
 };
 
-type Screen = "home" | "classic" | "gos" | "deck" | "donate" | "friends";
+type Screen = "home" | "classic" | "gos" | "local-gos" | "deck" | "donate" | "friends";
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("home");
@@ -1201,6 +942,7 @@ export default function App() {
     deckError,
     isLanded,
     toggleTrick,
+    markTricksLanded,
   } = useUserDeck();
 
   const isLoggedIn = Boolean(user);
@@ -1237,6 +979,16 @@ export default function App() {
           onOpenAuth={() => setShowAuthModal(true)}
         />
       </>
+    );
+  }
+  if (screen === "local-gos") {
+    return (
+      <LocalGameOfSkate
+        onBack={() => setScreen("home")}
+        userId={user?.id ?? null}
+        landedIds={landedIds}
+        markTricksLanded={markTricksLanded}
+      />
     );
   }
   if (screen === "deck") {
@@ -1359,6 +1111,27 @@ export default function App() {
             </span>
           </button>
         </div>
+
+        {/* Local Game of Skate Button */}
+        <button
+          onClick={() => setScreen("local-gos")}
+          className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[18px_22px] flex items-center justify-between gap-3 transition-all duration-200 hover:-translate-y-[2px] hover:border-primary hover:shadow-[0_6px_24px_rgba(249,115,22,0.2)] group"
+        >
+          <div className="flex items-center gap-3 text-left">
+            <span className="text-2xl">🤝</span>
+            <div>
+              <div className="text-[1rem] font-extrabold text-foreground group-hover:text-primary transition-colors">
+                Game of Skate Local
+              </div>
+              <div className="text-[0.76rem] text-muted-foreground">
+                2 a 5 skatistas num celular só na pista · salva progresso no aparelho
+              </div>
+            </div>
+          </div>
+          <span className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-primary border border-primary/50 rounded-[20px] px-[9px] py-[3px] shrink-0">
+            2–5 Jogadores
+          </span>
+        </button>
 
         {/* Meu Deck Button */}
         <button
