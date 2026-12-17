@@ -2,7 +2,8 @@ import { useState } from 'react';
 
 export default function Donate({ onBack }: { onBack: () => void }) {
   const [copied, setCopied] = useState(false);
-  const pixKey = "tiagocsk8@gmail.com";
+  const pixKey = "34998776650";
+  const pixKeyFormatted = "(34) 99877-6650";
 
   const copyKey = () => {
     navigator.clipboard.writeText(pixKey);
@@ -17,7 +18,7 @@ export default function Donate({ onBack }: { onBack: () => void }) {
           ← Voltar
         </button>
         <h2 className="text-xl font-extrabold text-foreground">Apoie o Skuffle</h2>
-        <div />
+        <div className="w-[72px]" />
       </div>
       <div className="w-full max-w-[700px] bg-card border border-border rounded-2xl p-8 flex flex-col items-center text-center gap-6">
         <span className="text-4xl">💚</span>
@@ -28,9 +29,9 @@ export default function Donate({ onBack }: { onBack: () => void }) {
           </p>
         </div>
         <div className="bg-surface2 border border-border p-4 rounded-xl flex flex-col items-center gap-3 w-full max-w-[320px]">
-          <span className="text-xs font-semibold text-muted-foreground uppercase">Chave Pix (E-mail)</span>
-          <div className="font-mono text-sm font-bold text-foreground bg-card px-3 py-2 rounded border border-border w-full select-all">
-            {pixKey}
+          <span className="text-xs font-semibold text-muted-foreground uppercase">Chave Pix (Telefone)</span>
+          <div className="font-mono text-base font-bold text-foreground bg-card px-3 py-2 rounded border border-border w-full select-all">
+            {pixKeyFormatted}
           </div>
           <button
             onClick={copyKey}
