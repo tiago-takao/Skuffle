@@ -34,7 +34,7 @@ export default {
         insane: '#ec4899',
         hit: '#22c55e',
         miss: '#ef4444',
-        neon: '#38bdf8',
+        neon: '#A3FF12',
       },
       fontFamily: {
         sans: ['Inter', 'Outfit', 'sans-serif'],

@@ -1,0 +1,80 @@
+import React, { useState } from 'react';
+import { signInWithEmail, signUpWithEmail } from '../auth';
+
+interface AuthModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => {
+  const [isSignUp, setIsSignUp] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      if (isSignUp) {
+        await signUpWithEmail(email, password);
+      } else {
+        await signInWithEmail(email, password);
+      }
+      onSuccess();
+      onClose();
+    } catch (err: any) {
+      setError(err.message || 'Authentication failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/75 z-[100] flex items-center justify-center p-5 backdrop-blur-[4px]" onClick={onClose}>
+      <div className="bg-card border border-border rounded-2xl w-full max-w-[400px] p-6 flex flex-col gap-4 animate-modal-in" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-foreground">{isSignUp ? 'Criar Conta Skuffle' : 'Entrar no Skuffle'}</h2>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">✕</button>
+        </div>
+        {error && <div className="p-3 bg-miss/10 border border-miss/30 text-miss rounded-lg text-sm">{error}</div>}
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+          <input
+            type="email"
+            placeholder="E-mail"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            required
+            className="px-3.5 py-2.5 rounded-lg border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
+          />
+          <input
+            type="password"
+            placeholder="Senha"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            required
+            className="px-3.5 py-2.5 rounded-lg border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
+          />
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-bold text-sm transition-all hover:opacity-90 disabled:opacity-50"
+          >
+            {loading ? 'Processando...' : isSignUp ? 'Cadastrar' : 'Entrar'}
+          </button>
+        </form>
+        <button
+          onClick={() => setIsSignUp(!isSignUp)}
+          className="text-xs text-muted-foreground hover:text-primary text-center mt-2"
+        >
+          {isSignUp ? 'Já tem uma conta? Entre aqui' : 'Não tem conta? Cadastre-se'}
+        </button>
+      </div>
+    </div>
+  );
+};
