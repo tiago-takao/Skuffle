@@ -27,29 +27,22 @@ import { DeckView } from "./components/DeckView";
 import { TrickVideoButtons } from "./components/TrickVideoButtons";
 import { FilterPanel } from "./components/FilterPanel";
 import { LocalGameOfSkate } from "./components/LocalGameOfSkate";
+import SkuffleLogo from "./components/SkuffleLogo";
+import faviconIcon from "./assets/favicon.png";
 
 interface HistoryItem {
   trick: TrickItem;
 }
 
-const LogoIcon = ({ size = 48 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" className="shrink-0 flex items-center">
-    <defs>
-      <marker id={`arr-${size}`} markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
-        <path d="M0,0.5 L7,3.5 L0,6.5 Z" fill="#A3FF12"/>
-      </marker>
-    </defs>
-    <circle cx="50" cy="50" r="48" fill="#121212"/>
-    <circle cx="50" cy="50" r="46.5" fill="none" stroke="#A3FF12" strokeWidth="1" strokeOpacity="0.3"/>
-    <path d="M 34,57 C 22,40 65,22 68,37" fill="none" stroke="#A3FF12" strokeWidth="4.5" strokeLinecap="round" markerEnd={`url(#arr-${size})`}/>
-    <path d="M 66,43 C 78,60 35,78 32,63" fill="none" stroke="#A3FF12" strokeWidth="4.5" strokeLinecap="round" markerEnd={`url(#arr-${size})`}/>
-    <circle cx="50" cy="50" r="5.5" fill="#A3FF12"/>
-    <circle cx="50" cy="50" r="2.2" fill="#121212"/>
-    <line x1="50" y1="44.5" x2="50" y2="47.8" stroke="#121212" strokeWidth="1.3"/>
-    <line x1="50" y1="52.2" x2="50" y2="55.5" stroke="#121212" strokeWidth="1.3"/>
-    <line x1="44.5" y1="50" x2="47.8" y2="50" stroke="#121212" strokeWidth="1.3"/>
-    <line x1="52.2" y1="50" x2="55.5" y2="50" stroke="#121212" strokeWidth="1.3"/>
-  </svg>
+const LogoIcon = ({ size = 40 }: { size?: number }) => (
+  <img
+    src={faviconIcon}
+    alt="Skuffle"
+    width={size}
+    height={size}
+    style={{ width: size, height: size }}
+    className="shrink-0 object-contain"
+  />
 );
 
 interface TrickDeckToggleProps {
@@ -161,7 +154,7 @@ const ClassicScreen = ({
       {/* Header */}
       <div className="w-full px-6 pt-7 pb-0 text-center relative">
         <button onClick={onBack} className="absolute left-6 top-7 flex items-center gap-1.5 px-[14px] py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary">
-          ← Home
+          ← Voltar
         </button>
         <div className="flex items-center justify-center gap-[14px] mb-1.5">
           <LogoIcon size={40} />
@@ -430,7 +423,7 @@ const GameOfSkateScreen = ({
       {/* Header */}
       <div className="w-full px-6 pt-7 pb-0 text-center relative">
         <button onClick={onBack} className="absolute left-6 top-7 flex items-center gap-1.5 px-[14px] py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary">
-          ← Home
+          ← Voltar
         </button>
         <div className="flex items-center justify-center gap-[14px] mb-1.5">
           <LogoIcon size={40} />
@@ -928,7 +921,7 @@ const TrickListModal = ({
   );
 };
 
-type Screen = "home" | "classic" | "gos" | "local-gos" | "deck" | "donate" | "friends";
+type Screen = "home" | "classic" | "gos-menu" | "gos-solo" | "gos-local" | "deck" | "donate" | "friends";
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("home");
@@ -964,12 +957,97 @@ export default function App() {
       </>
     );
   }
-  if (screen === "gos") {
+  if (screen === "gos-menu") {
+    return (
+      <div className="w-full flex flex-col items-center min-h-screen p-6">
+        <div className="w-full max-w-[700px] flex items-center justify-between mb-6">
+          <button
+            onClick={() => setScreen("home")}
+            className="px-3.5 py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium hover:border-primary hover:text-primary transition-all"
+          >
+            ← Voltar
+          </button>
+          <div className="flex items-center gap-2.5">
+            <LogoIcon size={32} />
+            <h1 className="text-xl font-extrabold tracking-[-0.4px]">
+              Game of <span className="text-primary">Skate</span>
+            </h1>
+          </div>
+          <div className="w-[76px]" />
+        </div>
+
+        <div className="w-full max-w-[700px] flex flex-col gap-4 pt-2">
+          <p className="text-center text-muted-foreground text-sm mb-1">
+            Escolha como quer jogar
+          </p>
+
+          {/* Solo */}
+          <button
+            onClick={() => setScreen("gos-solo")}
+            className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[22px] text-left flex items-center justify-between gap-4 transition-all duration-200 hover:-translate-y-[2px] hover:border-insane hover:shadow-[0_8px_28px_rgba(236,72,153,0.25)] group"
+          >
+            <div className="flex items-center gap-4">
+              <span className="text-3xl">🏆</span>
+              <div>
+                <div className="text-[1.1rem] font-extrabold text-insane">Solo</div>
+                <div className="text-[0.82rem] text-muted-foreground mt-0.5">
+                  Desafio individual. Acerte as manobras ou colete letras até S.K.A.T.E.
+                </div>
+              </div>
+            </div>
+            <span className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-insane border border-insane/50 rounded-[20px] px-2.5 py-1 shrink-0">
+              1 Jogador
+            </span>
+          </button>
+
+          {/* Local */}
+          <button
+            onClick={() => setScreen("gos-local")}
+            className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[22px] text-left flex items-center justify-between gap-4 transition-all duration-200 hover:-translate-y-[2px] hover:border-primary hover:shadow-[0_8px_28px_rgba(249,115,22,0.25)] group"
+          >
+            <div className="flex items-center gap-4">
+              <span className="text-3xl">🤝</span>
+              <div>
+                <div className="text-[1.1rem] font-extrabold text-primary">Local</div>
+                <div className="text-[0.82rem] text-muted-foreground mt-0.5">
+                  2 a 5 skatistas num celular só na pista. Salva progresso no aparelho.
+                </div>
+              </div>
+            </div>
+            <span className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-primary border border-primary/50 rounded-[20px] px-2.5 py-1 shrink-0">
+              2–5 Jogadores
+            </span>
+          </button>
+
+          {/* Online (Em breve) */}
+          <button
+            type="button"
+            disabled
+            className="w-full bg-card/60 border-[1.5px] border-border rounded-[16px] p-[22px] text-left flex items-center justify-between gap-4 opacity-55 cursor-not-allowed"
+          >
+            <div className="flex items-center gap-4">
+              <span className="text-3xl">🌐</span>
+              <div>
+                <div className="text-[1.1rem] font-extrabold text-foreground">Online</div>
+                <div className="text-[0.82rem] text-muted-foreground mt-0.5">
+                  1x1 contra um amigo, cada um no seu celular.
+                </div>
+              </div>
+            </div>
+            <span className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground border border-border rounded-[20px] px-2.5 py-1 shrink-0">
+              Em breve
+            </span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (screen === "gos-solo") {
     return (
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
         <GameOfSkateScreen
-          onBack={() => setScreen("home")}
+          onBack={() => setScreen("gos-menu")}
           isLoggedIn={isLoggedIn}
           landedIds={landedIds}
           isLanded={isLanded}
@@ -981,10 +1059,10 @@ export default function App() {
       </>
     );
   }
-  if (screen === "local-gos") {
+  if (screen === "gos-local") {
     return (
       <LocalGameOfSkate
-        onBack={() => setScreen("home")}
+        onBack={() => setScreen("gos-menu")}
         userId={user?.id ?? null}
         landedIds={landedIds}
         markTricksLanded={markTricksLanded}
@@ -1064,11 +1142,8 @@ export default function App() {
       </div>
 
       {/* Header */}
-      <div className="w-full px-[24px] pt-[28px] pb-0 text-center">
-        <div className="flex items-center justify-center gap-[14px] mb-1.5">
-          <LogoIcon size={48} />
-          <h1 className="text-[2rem] font-extrabold tracking-[-0.5px]">Sk<span className="text-primary">uffle</span></h1>
-        </div>
+      <div className="w-full px-[24px] pt-[24px] pb-0 text-center flex flex-col items-center">
+        <SkuffleLogo className="w-[210px] sm:w-[240px] mb-2" />
         <p className="text-muted-foreground text-[0.9rem] mt-1">
           {TRICKS_DATA.length} manobras · {LEVELS.length} níveis · {FAMILIES.length} categorias
         </p>
@@ -1097,41 +1172,20 @@ export default function App() {
 
           {/* Game of Skate Card */}
           <button
-            onClick={() => setScreen("gos")}
+            onClick={() => setScreen("gos-menu")}
             className="bg-card border-[1.5px] border-border rounded-[16px] p-[28px_22px] text-left flex flex-col gap-[10px] relative overflow-hidden transition-all duration-200 hover:-translate-y-[3px] hover:border-insane hover:shadow-[0_8px_30px_rgba(236,72,153,0.3)] group"
           >
             <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity bg-[radial-gradient(ellipse_at_50%_0%,rgba(236,72,153,0.08)_0%,transparent_70%)] pointer-events-none" />
             <span className="text-[2.2rem]">🏆</span>
             <div className="text-[1.15rem] font-extrabold tracking-[-0.3px] text-insane">Game of Skate</div>
             <div className="text-[0.82rem] text-muted-foreground leading-[1.5]">
-              Solo challenge. Land tricks or collect letters. Spell S.K.A.T.E and it's game over.
+              Jogue Solo ou Local (2 a 5 skatistas na pista). Acerte ou leve letras até S.K.A.T.E.
             </div>
             <span className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-insane border border-current rounded-[20px] px-[9px] py-[3px] w-fit mt-1">
-              Solo Challenge
+              Solo · Local
             </span>
           </button>
         </div>
-
-        {/* Local Game of Skate Button */}
-        <button
-          onClick={() => setScreen("local-gos")}
-          className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[18px_22px] flex items-center justify-between gap-3 transition-all duration-200 hover:-translate-y-[2px] hover:border-primary hover:shadow-[0_6px_24px_rgba(249,115,22,0.2)] group"
-        >
-          <div className="flex items-center gap-3 text-left">
-            <span className="text-2xl">🤝</span>
-            <div>
-              <div className="text-[1rem] font-extrabold text-foreground group-hover:text-primary transition-colors">
-                Game of Skate Local
-              </div>
-              <div className="text-[0.76rem] text-muted-foreground">
-                2 a 5 skatistas num celular só na pista · salva progresso no aparelho
-              </div>
-            </div>
-          </div>
-          <span className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-primary border border-primary/50 rounded-[20px] px-[9px] py-[3px] shrink-0">
-            2–5 Jogadores
-          </span>
-        </button>
 
         {/* Meu Deck Button */}
         <button
