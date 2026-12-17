@@ -37,7 +37,8 @@ export async function getMyProfile(userId: string): Promise<ProfileItem | null> 
 export async function upsertMyProfile(
   userId: string,
   rawUsername: string,
-  displayName?: string
+  displayName?: string,
+  stance?: string
 ): Promise<ProfileItem> {
   const cleanUsername = normalizeSearchTerm(rawUsername);
   if (cleanUsername.length < 3) {
@@ -47,13 +48,17 @@ export async function upsertMyProfile(
     throw new Error('Use apenas letras minúsculas, números, ponto, _ ou - no @username.');
   }
 
-  const payload: { id: string; username: string; display_name?: string } = {
+  const payload: { id: string; username: string; display_name?: string; stance?: string } = {
     id: userId,
     username: cleanUsername,
   };
   const trimmedDisplay = displayName?.trim();
   if (trimmedDisplay) {
     payload.display_name = trimmedDisplay;
+  }
+  const trimmedStance = stance?.trim();
+  if (trimmedStance) {
+    payload.stance = trimmedStance;
   }
 
   const { data, error } = await supabase
@@ -62,7 +67,13 @@ export async function upsertMyProfile(
     .select('id, username, display_name, stance, avatar_url')
     .single();
 
-  if (error) throw error;
+  if (error) {
+    const msg = String(error.message || '').toLowerCase();
+    if (error.code === '23505' || msg.includes('duplicate key') || msg.includes('unique')) {
+      throw new Error(`O @username "@${cleanUsername}" já está em uso. Escolha outro.`);
+    }
+    throw error;
+  }
   return data as ProfileItem;
 }
 

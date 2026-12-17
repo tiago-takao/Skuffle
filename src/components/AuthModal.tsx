@@ -13,6 +13,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
 
   if (!isOpen) return null;
@@ -20,10 +21,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setInfo('');
     setLoading(true);
     try {
       if (isSignUp) {
-        await signUpWithEmail(email, password, username);
+        const res = await signUpWithEmail(email, password, username);
+        if (!res.session) {
+          setInfo('Conta criada! Verifique seu e-mail para confirmar o cadastro e depois faça login.');
+          return;
+        }
       } else {
         await signInWithEmail(email, password);
       }
@@ -44,6 +50,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground">✕</button>
         </div>
         {error && <div className="p-3 bg-miss/10 border border-miss/30 text-miss rounded-lg text-sm">{error}</div>}
+        {info && <div className="p-3 bg-hit/10 border border-hit/30 text-hit rounded-lg text-sm">{info}</div>}
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           {isSignUp && (
             <input
