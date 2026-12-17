@@ -1,49 +1,470 @@
-import React, { useEffect, useState } from 'react';
-import { getFriends } from '../social';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import {
+  acceptFriendRequest,
+  deleteFriendship,
+  getFriendshipsData,
+  normalizeSearchTerm,
+  searchProfiles,
+  sendFriendRequest,
+  type FriendshipRecord,
+  type ProfileItem,
+} from '../social';
 import { getCurrentUser } from '../auth';
 
+const formatError = (err: unknown): string => {
+  if (err && typeof err === 'object' && 'message' in err) {
+    return String((err as { message: unknown }).message);
+  }
+  return 'Erro inesperado ao comunicar com o Supabase.';
+};
+
+const ProfileAvatar: React.FC<{ profile?: ProfileItem }> = ({ profile }) => {
+  if (profile?.avatar_url) {
+    return (
+      <img
+        src={profile.avatar_url}
+        alt={profile.username || 'Skatista'}
+        className="w-9 h-9 rounded-full object-cover border border-border shrink-0"
+      />
+    );
+  }
+  const initial = (profile?.display_name || profile?.username || 'S')[0].toUpperCase();
+  return (
+    <div className="w-9 h-9 rounded-full bg-primary/15 border border-primary/40 text-primary font-bold text-sm flex items-center justify-center shrink-0">
+      {initial}
+    </div>
+  );
+};
+
 export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const [friends, setFriends] = useState<any[]>([]);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [friendships, setFriendships] = useState<FriendshipRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchResults, setSearchResults] = useState<ProfileItem[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const loadFriendships = useCallback(async (uid: string) => {
+    const list = await getFriendshipsData(uid);
+    setFriendships(list);
+  }, []);
 
   useEffect(() => {
-    async function load() {
+    let mounted = true;
+    async function init() {
       try {
+        setErrorMsg(null);
         const user = await getCurrentUser();
+        if (!mounted) return;
         if (user) {
-          const list = await getFriends(user.id);
-          setFriends(list);
+          setUserId(user.id);
+          setUserEmail(user.email ?? null);
+          await loadFriendships(user.id);
+        } else {
+          setUserId(null);
         }
       } catch (err) {
-        console.error(err);
+        if (mounted) setErrorMsg(formatError(err));
       } finally {
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     }
-    load();
-  }, []);
+    init();
+    return () => {
+      mounted = false;
+    };
+  }, [loadFriendships]);
+
+  const runSearch = useCallback(
+    async (raw: string) => {
+      if (!userId) return;
+      const clean = normalizeSearchTerm(raw);
+      if (!clean) {
+        setSearchResults([]);
+        setHasSearched(false);
+        return;
+      }
+      setSearching(true);
+      setErrorMsg(null);
+      try {
+        const res = await searchProfiles(clean, userId);
+        setSearchResults(res);
+        setHasSearched(true);
+      } catch (err) {
+        setErrorMsg(formatError(err));
+      } finally {
+        setSearching(false);
+      }
+    },
+    [userId]
+  );
+
+  // Debounce search on typing
+  useEffect(() => {
+    if (!userId) return;
+    const clean = normalizeSearchTerm(searchTerm);
+    if (!clean) {
+      setSearchResults([]);
+      setHasSearched(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      runSearch(searchTerm);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchTerm, userId, runSearch]);
+
+  const friendshipByOtherId = useMemo(() => {
+    const map = new Map<string, FriendshipRecord>();
+    if (!userId) return map;
+    for (const f of friendships) {
+      const otherId = f.requester_id === userId ? f.addressee_id : f.requester_id;
+      map.set(otherId, f);
+    }
+    return map;
+  }, [friendships, userId]);
+
+  const incomingRequests = useMemo(
+    () =>
+      friendships.filter(
+        (f) => f.status === 'pending' && f.addressee_id === userId
+      ),
+    [friendships, userId]
+  );
+
+  const outgoingRequests = useMemo(
+    () =>
+      friendships.filter(
+        (f) => f.status === 'pending' && f.requester_id === userId
+      ),
+    [friendships, userId]
+  );
+
+  const acceptedFriends = useMemo(
+    () => friendships.filter((f) => f.status === 'accepted'),
+    [friendships]
+  );
+
+  const handleAdd = async (targetUserId: string) => {
+    if (!userId) return;
+    setBusyId(targetUserId);
+    setErrorMsg(null);
+    try {
+      await sendFriendRequest(userId, targetUserId);
+      await loadFriendships(userId);
+    } catch (err) {
+      setErrorMsg(formatError(err));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleAccept = async (friendshipId: string) => {
+    if (!userId) return;
+    setBusyId(friendshipId);
+    setErrorMsg(null);
+    try {
+      await acceptFriendRequest(friendshipId);
+      await loadFriendships(userId);
+    } catch (err) {
+      setErrorMsg(formatError(err));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (friendshipId: string) => {
+    if (!userId) return;
+    setBusyId(friendshipId);
+    setErrorMsg(null);
+    try {
+      await deleteFriendship(friendshipId);
+      await loadFriendships(userId);
+    } catch (err) {
+      setErrorMsg(formatError(err));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const renderProfileInfo = (profile?: ProfileItem, fallbackId?: string) => (
+    <div className="flex items-center gap-3 min-w-0">
+      <ProfileAvatar profile={profile} />
+      <div className="flex flex-col min-w-0">
+        <span className="text-foreground font-semibold text-sm truncate">
+          {profile?.display_name || (profile?.username ? `@${profile.username}` : 'Skatista')}
+        </span>
+        <span className="text-xs text-muted-foreground truncate">
+          {profile?.username ? `@${profile.username}` : fallbackId?.slice(0, 8)}
+          {profile?.stance ? ` · ${profile.stance}` : ''}
+        </span>
+      </div>
+    </div>
+  );
 
   return (
     <div className="w-full flex flex-col items-center p-6">
       <div className="w-full max-w-[700px] flex items-center justify-between mb-6">
-        <button onClick={onBack} className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary">
+        <button
+          onClick={onBack}
+          className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary transition-all"
+        >
           ← Voltar
         </button>
         <h2 className="text-xl font-extrabold text-foreground">Amigos & Comunidade</h2>
-        <div />
+        <div className="w-[72px]" />
       </div>
-      <div className="w-full max-w-[700px] bg-card border border-border rounded-2xl p-6 flex flex-col gap-4">
+
+      <div className="w-full max-w-[700px] flex flex-col gap-5">
+        {errorMsg && (
+          <div className="p-3.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-sm">
+            <strong>Erro:</strong> {errorMsg}
+          </div>
+        )}
+
         {loading ? (
-          <p className="text-muted-foreground text-center py-6">Carregando amigos...</p>
-        ) : friends.length === 0 ? (
-          <p className="text-muted-foreground text-center py-6">Nenhum amigo adicionado ainda.</p>
+          <div className="bg-card border border-border rounded-2xl p-6 text-center text-muted-foreground">
+            Carregando...
+          </div>
+        ) : !userId ? (
+          <div className="bg-card border border-border rounded-2xl p-6 text-center text-muted-foreground">
+            Faça login na sua conta para buscar e adicionar amigos.
+          </div>
         ) : (
-          friends.map((f, i) => (
-            <div key={i} className="flex items-center justify-between p-3 bg-surface2 rounded-xl">
-              <span className="text-foreground font-medium">{f.profiles?.email || 'Skatista'}</span>
-              <span className="text-xs text-primary font-semibold">Conectado</span>
+          <>
+            {userEmail && (
+              <div className="text-xs text-muted-foreground px-1">
+                Conectado como <span className="text-foreground font-medium">{userEmail}</span>
+              </div>
+            )}
+
+            {/* Search Card */}
+            <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3.5">
+              <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                Buscar skatistas por @username
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  runSearch(searchTerm);
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Digite o @username (ex: tiago)"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={searching || !normalizeSearchTerm(searchTerm)}
+                  className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:opacity-90 disabled:opacity-40 transition-all"
+                >
+                  {searching ? 'Buscando...' : 'Buscar'}
+                </button>
+              </form>
+
+              {hasSearched && !searching && searchResults.length === 0 && (
+                <p className="text-xs text-muted-foreground py-2">
+                  Nenhum usuário encontrado para "{normalizeSearchTerm(searchTerm)}".
+                </p>
+              )}
+
+              {searchResults.length > 0 && (
+                <div className="flex flex-col gap-2 pt-1">
+                  {searchResults.map((p) => {
+                    const rel = friendshipByOtherId.get(p.id);
+                    const isBusy = busyId === p.id || (rel ? busyId === rel.id : false);
+
+                    return (
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between gap-3 p-3 bg-surface2 rounded-xl border border-border"
+                      >
+                        {renderProfileInfo(p, p.id)}
+                        <div className="flex items-center gap-2 shrink-0">
+                          {!rel && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleAdd(p.id)}
+                              className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 disabled:opacity-50"
+                            >
+                              {isBusy ? '...' : 'Adicionar'}
+                            </button>
+                          )}
+
+                          {rel && rel.status === 'pending' && rel.requester_id === userId && (
+                            <>
+                              <span className="px-2.5 py-1 rounded-lg border border-amateur3/40 bg-amateur3/10 text-amateur3 text-xs font-semibold">
+                                Pendente
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleDelete(rel.id)}
+                                className="px-2.5 py-1 rounded-lg border border-border text-muted-foreground text-xs hover:border-miss hover:text-miss disabled:opacity-50"
+                              >
+                                Cancelar
+                              </button>
+                            </>
+                          )}
+
+                          {rel && rel.status === 'pending' && rel.addressee_id === userId && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleAccept(rel.id)}
+                                className="px-3 py-1.5 rounded-lg bg-hit/15 border border-hit text-hit text-xs font-bold hover:bg-hit/25 disabled:opacity-50"
+                              >
+                                Aceitar
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleDelete(rel.id)}
+                                className="px-3 py-1.5 rounded-lg bg-miss/10 border border-miss/50 text-miss text-xs font-bold hover:bg-miss/20 disabled:opacity-50"
+                              >
+                                Recusar
+                              </button>
+                            </>
+                          )}
+
+                          {rel && rel.status === 'accepted' && (
+                            <>
+                              <span className="px-2.5 py-1 rounded-lg border border-hit/40 bg-hit/10 text-hit text-xs font-semibold">
+                                Amigos
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleDelete(rel.id)}
+                                className="px-2.5 py-1 rounded-lg border border-border text-muted-foreground text-xs hover:border-miss hover:text-miss disabled:opacity-50"
+                              >
+                                Remover
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          ))
+
+            {/* Incoming Friend Requests */}
+            {incomingRequests.length > 0 && (
+              <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
+                <div className="text-xs font-semibold uppercase tracking-[0.08em] text-primary">
+                  Pedidos recebidos ({incomingRequests.length})
+                </div>
+                <div className="flex flex-col gap-2">
+                  {incomingRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="flex items-center justify-between gap-3 p-3 bg-surface2 rounded-xl border border-border"
+                    >
+                      {renderProfileInfo(req.profile, req.requester_id)}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={busyId === req.id}
+                          onClick={() => handleAccept(req.id)}
+                          className="px-3 py-1.5 rounded-lg bg-hit/15 border border-hit text-hit text-xs font-bold hover:bg-hit/25 disabled:opacity-50"
+                        >
+                          Aceitar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === req.id}
+                          onClick={() => handleDelete(req.id)}
+                          className="px-3 py-1.5 rounded-lg bg-miss/10 border border-miss/50 text-miss text-xs font-bold hover:bg-miss/20 disabled:opacity-50"
+                        >
+                          Recusar
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Outgoing Pending Requests */}
+            {outgoingRequests.length > 0 && (
+              <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
+                <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Pedidos enviados ({outgoingRequests.length})
+                </div>
+                <div className="flex flex-col gap-2">
+                  {outgoingRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="flex items-center justify-between gap-3 p-3 bg-surface2 rounded-xl border border-border"
+                    >
+                      {renderProfileInfo(req.profile, req.addressee_id)}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-xs text-amateur3 font-semibold">Pendente</span>
+                        <button
+                          type="button"
+                          disabled={busyId === req.id}
+                          onClick={() => handleDelete(req.id)}
+                          className="px-2.5 py-1 rounded-lg border border-border text-muted-foreground text-xs hover:border-miss hover:text-miss disabled:opacity-50"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Accepted Friends */}
+            <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
+              <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                Meus Amigos ({acceptedFriends.length})
+              </div>
+              {acceptedFriends.length === 0 ? (
+                <p className="text-muted-foreground text-sm text-center py-4">
+                  Nenhum amigo adicionado ainda. Use a busca acima para encontrar skatistas!
+                </p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {acceptedFriends.map((f) => {
+                    const otherId = f.requester_id === userId ? f.addressee_id : f.requester_id;
+                    return (
+                      <div
+                        key={f.id}
+                        className="flex items-center justify-between gap-3 p-3 bg-surface2 rounded-xl border border-border"
+                      >
+                        {renderProfileInfo(f.profile, otherId)}
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-xs text-hit font-semibold">Amigos</span>
+                          <button
+                            type="button"
+                            disabled={busyId === f.id}
+                            onClick={() => handleDelete(f.id)}
+                            className="px-2.5 py-1 rounded-lg border border-border text-muted-foreground text-xs hover:border-miss hover:text-miss disabled:opacity-50"
+                          >
+                            Remover
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </>
         )}
       </div>
     </div>

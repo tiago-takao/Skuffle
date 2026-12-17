@@ -1,7 +1,7 @@
-import officialTricks from './skuffle-lista-oficial.json';
+import officialTricks from './skuffle-lista-niveis.json';
 
 export type TrickStance = 'regular' | 'fakie' | 'nollie' | 'switch';
-export type TrickDifficulty = 'baixa' | 'media' | 'alta' | 'extrema';
+export type TrickLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 export type TrickStatus = 'new' | 'planned' | 'landed';
 export type TrickFamily =
   | 'ollie'
@@ -34,8 +34,9 @@ export interface TrickItem {
   name: string;
   stance: TrickStance;
   status: TrickStatus;
-  difficulty: TrickDifficulty;
   family: TrickFamily;
+  level: TrickLevel;
+  level_name: string;
 }
 
 export const FAMILIES: readonly TrickFamily[] = [
@@ -67,9 +68,38 @@ export const FAMILIES: readonly TrickFamily[] = [
 
 export const STANCES: readonly TrickStance[] = ['regular', 'fakie', 'nollie', 'switch'] as const;
 
-export const DIFFICULTIES: readonly TrickDifficulty[] = ['baixa', 'media', 'alta', 'extrema'] as const;
+export const LEVELS: readonly TrickLevel[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 export const STATUSES: readonly TrickStatus[] = ['new', 'planned', 'landed'] as const;
+
+export const LEVEL_NAMES: Record<TrickLevel, string> = {
+  1: 'Mirim',
+  2: 'Iniciante',
+  3: 'Amador',
+  4: 'Intermediário',
+  5: 'Avançado',
+  6: 'Profissional',
+  7: 'Elite',
+  8: 'Mestre',
+  9: 'Lenda',
+  10: 'Impossível',
+};
+
+export const LEVEL_STYLES: Record<
+  TrickLevel,
+  { text: string; border: string; dot: string }
+> = {
+  1: { text: 'text-emerald-400', border: 'border-emerald-400', dot: 'bg-emerald-400' },
+  2: { text: 'text-green-400', border: 'border-green-400', dot: 'bg-green-400' },
+  3: { text: 'text-sky-400', border: 'border-sky-400', dot: 'bg-sky-400' },
+  4: { text: 'text-blue-400', border: 'border-blue-400', dot: 'bg-blue-400' },
+  5: { text: 'text-indigo-400', border: 'border-indigo-400', dot: 'bg-indigo-400' },
+  6: { text: 'text-purple-400', border: 'border-purple-400', dot: 'bg-purple-400' },
+  7: { text: 'text-amber-400', border: 'border-amber-400', dot: 'bg-amber-400' },
+  8: { text: 'text-orange-400', border: 'border-orange-400', dot: 'bg-orange-400' },
+  9: { text: 'text-red-400', border: 'border-red-400', dot: 'bg-red-400' },
+  10: { text: 'text-pink-400', border: 'border-pink-400', dot: 'bg-pink-400' },
+};
 
 export const FAMILY_LABELS: Record<TrickFamily, string> = {
   ollie: 'Ollie',
@@ -105,66 +135,32 @@ export const STANCE_LABELS: Record<TrickStance, string> = {
   switch: 'Switch',
 };
 
-export const DIFFICULTY_LABELS: Record<TrickDifficulty, string> = {
-  baixa: 'Baixa / Easy',
-  media: 'Média / Medium',
-  alta: 'Alta / Hard',
-  extrema: 'Extrema / Insane',
-};
-
 export const STATUS_LABELS: Record<TrickStatus, string> = {
   new: 'Nova / New',
   planned: 'Planejada / Planned',
   landed: 'Acertada / Landed',
 };
 
-export const DIFFICULTY_STYLES: Record<
-  TrickDifficulty,
-  { text: string; border: string; dot: string; hex: string }
-> = {
-  baixa: {
-    text: 'text-beginner',
-    border: 'border-beginner',
-    dot: 'bg-beginner',
-    hex: '#22c55e',
-  },
-  media: {
-    text: 'text-amateur1',
-    border: 'border-amateur1',
-    dot: 'bg-amateur1',
-    hex: '#3b82f6',
-  },
-  alta: {
-    text: 'text-amateur3',
-    border: 'border-amateur3',
-    dot: 'bg-amateur3',
-    hex: '#f59e0b',
-  },
-  extrema: {
-    text: 'text-insane',
-    border: 'border-insane',
-    dot: 'bg-insane',
-    hex: '#ec4899',
-  },
-};
-
-interface RawOfficialTrick {
+interface RawLevelTrick {
   id: number;
   name: string;
   stance: string;
   status: string;
-  difficulty: string;
+  difficulty?: string;
   family: string;
+  level: number;
+  level_name: string;
 }
 
 // Neutral catalog: every trick defaults to 'new' so new accounts never start with pre-landed tricks.
-export const TRICKS_DATA: TrickItem[] = (officialTricks as RawOfficialTrick[]).map((item) => ({
+export const TRICKS_DATA: TrickItem[] = (officialTricks as RawLevelTrick[]).map((item) => ({
   id: item.id,
   name: item.name,
   stance: item.stance as TrickStance,
   status: 'new',
-  difficulty: item.difficulty as TrickDifficulty,
   family: item.family as TrickFamily,
+  level: item.level as TrickLevel,
+  level_name: item.level_name || LEVEL_NAMES[item.level as TrickLevel],
 }));
 
 export const TRICKS_BY_FAMILY: Record<TrickFamily, TrickItem[]> = TRICKS_DATA.reduce(
@@ -176,30 +172,39 @@ export const TRICKS_BY_FAMILY: Record<TrickFamily, TrickItem[]> = TRICKS_DATA.re
   {} as Record<TrickFamily, TrickItem[]>
 );
 
+export const TRICKS_BY_LEVEL: Record<TrickLevel, TrickItem[]> = TRICKS_DATA.reduce(
+  (acc, curr) => {
+    if (!acc[curr.level]) acc[curr.level] = [];
+    acc[curr.level].push(curr);
+    return acc;
+  },
+  {} as Record<TrickLevel, TrickItem[]>
+);
+
 export interface TrickFilters {
-  families: Set<TrickFamily>;
+  levels: Set<TrickLevel>;
   stances: Set<TrickStance>;
-  difficulties: Set<TrickDifficulty>;
+  families: Set<TrickFamily>;
 }
 
 export const createDefaultFilters = (): TrickFilters => ({
-  families: new Set(FAMILIES),
+  levels: new Set(LEVELS),
   stances: new Set(STANCES),
-  difficulties: new Set(DIFFICULTIES),
+  families: new Set(FAMILIES),
 });
 
 export const getPool = (filters: TrickFilters): TrickItem[] => {
   if (
-    filters.families.size === 0 ||
+    filters.levels.size === 0 ||
     filters.stances.size === 0 ||
-    filters.difficulties.size === 0
+    filters.families.size === 0
   ) {
     return [];
   }
   return TRICKS_DATA.filter(
     (t) =>
-      filters.families.has(t.family) &&
+      filters.levels.has(t.level) &&
       filters.stances.has(t.stance) &&
-      filters.difficulties.has(t.difficulty)
+      filters.families.has(t.family)
   );
 };

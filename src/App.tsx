@@ -2,21 +2,22 @@ import { useState, useRef, useCallback, useMemo } from "react";
 import {
   TRICKS_DATA,
   TRICKS_BY_FAMILY,
+  TRICKS_BY_LEVEL,
   FAMILIES,
   STANCES,
-  DIFFICULTIES,
+  LEVELS,
   STATUSES,
   FAMILY_LABELS,
   STANCE_LABELS,
-  DIFFICULTY_LABELS,
+  LEVEL_NAMES,
+  LEVEL_STYLES,
   STATUS_LABELS,
-  DIFFICULTY_STYLES,
   createDefaultFilters,
   getPool,
   type TrickItem,
   type TrickFamily,
   type TrickStance,
-  type TrickDifficulty,
+  type TrickLevel,
   type TrickStatus,
   type TrickFilters,
 } from "./data/tricks";
@@ -71,11 +72,27 @@ const FilterPanel = ({ filters, onChange, locked = false }: FilterPanelProps) =>
     return map;
   }, []);
 
-  const difficultyCounts = useMemo(() => {
-    const map: Record<TrickDifficulty, number> = { baixa: 0, media: 0, alta: 0, extrema: 0 };
-    for (const t of TRICKS_DATA) map[t.difficulty]++;
-    return map;
-  }, []);
+  const toggleLevel = (level: TrickLevel) => {
+    if (locked) return;
+    const next = new Set(filters.levels);
+    if (next.has(level)) {
+      if (next.size === 1) return;
+      next.delete(level);
+    } else {
+      next.add(level);
+    }
+    onChange({ ...filters, levels: next });
+  };
+
+  const selectAllLevels = () => {
+    if (locked) return;
+    onChange({ ...filters, levels: new Set(LEVELS) });
+  };
+
+  const selectOnlyMirim = () => {
+    if (locked) return;
+    onChange({ ...filters, levels: new Set<TrickLevel>([1]) });
+  };
 
   const toggleStance = (stance: TrickStance) => {
     if (locked) return;
@@ -87,18 +104,6 @@ const FilterPanel = ({ filters, onChange, locked = false }: FilterPanelProps) =>
       next.add(stance);
     }
     onChange({ ...filters, stances: next });
-  };
-
-  const toggleDifficulty = (diff: TrickDifficulty) => {
-    if (locked) return;
-    const next = new Set(filters.difficulties);
-    if (next.has(diff)) {
-      if (next.size === 1) return;
-      next.delete(diff);
-    } else {
-      next.add(diff);
-    }
-    onChange({ ...filters, difficulties: next });
   };
 
   const toggleFamily = (family: TrickFamily) => {
@@ -120,33 +125,54 @@ const FilterPanel = ({ filters, onChange, locked = false }: FilterPanelProps) =>
 
   const selectSingleFamily = () => {
     if (locked) return;
-    onChange({ ...filters, families: new Set<TrickFamily>(['ollie']) });
+    onChange({ ...filters, families: new Set<TrickFamily>(["ollie"]) });
   };
 
   return (
     <div className={`bg-card border border-border rounded-[14px] p-[18px_20px] flex flex-col gap-4 ${locked ? "opacity-45 pointer-events-none" : ""}`}>
-      {/* Difficulty */}
+      {/* 10 Levels */}
       <div>
-        <div className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2.5">
-          Dificuldade / Difficulty{locked ? " — locked" : ""}
+        <div className="flex items-center justify-between mb-2.5 gap-2 flex-wrap">
+          <div className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            Nível / Level ({filters.levels.size}/{LEVELS.length}){locked ? " — locked" : ""}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={selectAllLevels}
+              className="text-[0.7rem] px-2 py-1 rounded border border-border bg-surface2 text-muted-foreground hover:text-primary hover:border-primary transition-colors"
+            >
+              Todos / All
+            </button>
+            <button
+              type="button"
+              onClick={selectOnlyMirim}
+              className="text-[0.7rem] px-2 py-1 rounded border border-border bg-surface2 text-muted-foreground hover:text-primary hover:border-primary transition-colors"
+            >
+              Só Mirim
+            </button>
+          </div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {DIFFICULTIES.map((diff) => {
-            const active = filters.difficulties.has(diff);
-            const style = DIFFICULTY_STYLES[diff];
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          {LEVELS.map((level) => {
+            const active = filters.levels.has(level);
+            const style = LEVEL_STYLES[level];
+            const count = TRICKS_BY_LEVEL[level]?.length ?? 0;
             return (
               <button
-                key={diff}
-                onClick={() => toggleDifficulty(diff)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg border-[1.5px] bg-surface2 text-[0.78rem] font-medium transition-all select-none ${
+                key={level}
+                onClick={() => toggleLevel(level)}
+                className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg border-[1.5px] bg-surface2 text-[0.76rem] font-medium transition-all select-none ${
                   active
                     ? `${style.text} ${style.border}`
                     : "border-border text-muted-foreground hover:border-[#444] hover:text-foreground"
                 }`}
               >
                 <span className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} />
-                <span className="truncate">{DIFFICULTY_LABELS[diff]}</span>
-                <span className="ml-auto text-[0.7rem] opacity-60">{difficultyCounts[diff]}</span>
+                <span className="truncate">
+                  {level}. {LEVEL_NAMES[level]}
+                </span>
+                <span className="ml-auto text-[0.68rem] opacity-65 shrink-0">{count}</span>
               </button>
             );
           })}
@@ -297,7 +323,7 @@ const ClassicScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }: Tr
           <h1 className="text-[2rem] font-extrabold tracking-[-0.5px]">Sk<span className="text-primary">uffle</span> Classic</h1>
         </div>
         <p className="text-muted-foreground text-[0.9rem] mt-1">
-          {TRICKS_DATA.length} manobras · {FAMILIES.length} categorias
+          {TRICKS_DATA.length} manobras · {LEVELS.length} níveis · {FAMILIES.length} categorias
         </p>
         <button onClick={() => setShowModal(true)} className="absolute right-6 top-7 flex items-center gap-1.5 px-[14px] py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M2 4h12v1.5H2zm0 3.5h12V9H2zm0 3.5h8v1.5H2z"/></svg>
@@ -321,8 +347,8 @@ const ClassicScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }: Tr
             <>
               {!isSpinning && (
                 <div className="flex flex-wrap items-center justify-center gap-1.5">
-                  <span className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current opacity-90 ${DIFFICULTY_STYLES[currentTrick.difficulty].text} ${DIFFICULTY_STYLES[currentTrick.difficulty].border}`}>
-                    {DIFFICULTY_LABELS[currentTrick.difficulty]}
+                  <span className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current opacity-90 ${LEVEL_STYLES[currentTrick.level].text} ${LEVEL_STYLES[currentTrick.level].border}`}>
+                    Nível {currentTrick.level} · {currentTrick.level_name}
                   </span>
                   <span className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-border text-foreground bg-surface2">
                     {STANCE_LABELS[currentTrick.stance]}
@@ -387,8 +413,8 @@ const ClassicScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }: Tr
                     <span className="text-[0.68rem] text-muted-foreground px-1.5 py-[1px] rounded border border-border">
                       {STANCE_LABELS[h.trick.stance]}
                     </span>
-                    <span className={`text-[0.7rem] font-medium px-2 py-[2px] rounded-[10px] border border-current opacity-85 ${DIFFICULTY_STYLES[h.trick.difficulty].text} ${DIFFICULTY_STYLES[h.trick.difficulty].border}`}>
-                      {FAMILY_LABELS[h.trick.family]}
+                    <span className={`text-[0.7rem] font-medium px-2 py-[2px] rounded-[10px] border border-current opacity-85 ${LEVEL_STYLES[h.trick.level].text} ${LEVEL_STYLES[h.trick.level].border}`}>
+                      {h.trick.level}. {h.trick.level_name}
                     </span>
                   </div>
                 </div>
@@ -557,8 +583,8 @@ const GameOfSkateScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }
               <>
                 {phase !== "spinning" && (
                   <div className="flex flex-wrap items-center justify-center gap-1.5">
-                    <span className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current opacity-90 ${DIFFICULTY_STYLES[currentTrick.difficulty].text} ${DIFFICULTY_STYLES[currentTrick.difficulty].border}`}>
-                      {DIFFICULTY_LABELS[currentTrick.difficulty]}
+                    <span className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current opacity-90 ${LEVEL_STYLES[currentTrick.level].text} ${LEVEL_STYLES[currentTrick.level].border}`}>
+                      Nível {currentTrick.level} · {currentTrick.level_name}
                     </span>
                     <span className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-border text-foreground bg-surface2">
                       {STANCE_LABELS[currentTrick.stance]}
@@ -720,8 +746,8 @@ const GameOfSkateScreen = ({ onBack, getStatus, setStatus, cycleStatus, counts }
                     <span className="text-[0.68rem] text-muted-foreground px-1.5 py-[1px] rounded border border-border">
                       {STANCE_LABELS[h.trick.stance]}
                     </span>
-                    <span className={`text-[0.7rem] font-medium px-2 py-[2px] rounded-[10px] border border-current opacity-85 ${DIFFICULTY_STYLES[h.trick.difficulty].text} ${DIFFICULTY_STYLES[h.trick.difficulty].border}`}>
-                      {FAMILY_LABELS[h.trick.family]}
+                    <span className={`text-[0.7rem] font-medium px-2 py-[2px] rounded-[10px] border border-current opacity-85 ${LEVEL_STYLES[h.trick.level].text} ${LEVEL_STYLES[h.trick.level].border}`}>
+                      {h.trick.level}. {h.trick.level_name}
                     </span>
                   </div>
                 </div>
@@ -769,32 +795,32 @@ interface TrickListModalProps {
 
 const TrickListModal = ({ onClose, getStatus, cycleStatus, counts }: TrickListModalProps) => {
   const [search, setSearch] = useState("");
+  const [selectedLevel, setSelectedLevel] = useState<TrickLevel | "all">("all");
   const [selectedFamily, setSelectedFamily] = useState<TrickFamily | "all">("all");
   const [selectedStance, setSelectedStance] = useState<TrickStance | "all">("all");
-  const [selectedDifficulty, setSelectedDifficulty] = useState<TrickDifficulty | "all">("all");
   const [selectedStatus, setSelectedStatus] = useState<TrickStatus | "all">("all");
 
   const filteredTricks = useMemo(() => {
     const q = search.trim().toLowerCase();
     return TRICKS_DATA.filter((t) => {
+      if (selectedLevel !== "all" && t.level !== selectedLevel) return false;
       if (selectedFamily !== "all" && t.family !== selectedFamily) return false;
       if (selectedStance !== "all" && t.stance !== selectedStance) return false;
-      if (selectedDifficulty !== "all" && t.difficulty !== selectedDifficulty) return false;
       if (selectedStatus !== "all" && getStatus(t.id) !== selectedStatus) return false;
       if (q && !t.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [search, selectedFamily, selectedStance, selectedDifficulty, selectedStatus, getStatus]);
+  }, [search, selectedLevel, selectedFamily, selectedStance, selectedStatus, getStatus]);
 
-  const groupedByFamily = useMemo(() => {
-    const groups: Partial<Record<TrickFamily, TrickItem[]>> = {};
+  const groupedByLevel = useMemo(() => {
+    const groups: Partial<Record<TrickLevel, TrickItem[]>> = {};
     for (const t of filteredTricks) {
-      if (!groups[t.family]) groups[t.family] = [];
-      groups[t.family]!.push(t);
+      if (!groups[t.level]) groups[t.level] = [];
+      groups[t.level]!.push(t);
     }
-    return FAMILIES.filter((f) => (groups[f]?.length ?? 0) > 0).map((f) => ({
-      family: f,
-      items: groups[f]!,
+    return LEVELS.filter((lvl) => (groups[lvl]?.length ?? 0) > 0).map((lvl) => ({
+      level: lvl,
+      items: groups[lvl]!,
     }));
   }, [filteredTricks]);
 
@@ -824,14 +850,17 @@ const TrickListModal = ({ onClose, getStatus, cycleStatus, counts }: TrickListMo
           />
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <select
-              value={selectedFamily}
-              onChange={(e) => setSelectedFamily(e.target.value as TrickFamily | "all")}
+              value={selectedLevel}
+              onChange={(e) => {
+                const v = e.target.value;
+                setSelectedLevel(v === "all" ? "all" : (Number(v) as TrickLevel));
+              }}
               className="px-2.5 py-1.5 rounded-lg border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
             >
-              <option value="all">Categoria: Todas (24)</option>
-              {FAMILIES.map((f) => (
-                <option key={f} value={f}>
-                  {FAMILY_LABELS[f]}
+              <option value="all">Nível: Todos (10)</option>
+              {LEVELS.map((lvl) => (
+                <option key={lvl} value={lvl}>
+                  {lvl}. {LEVEL_NAMES[lvl]} ({TRICKS_BY_LEVEL[lvl]?.length ?? 0})
                 </option>
               ))}
             </select>
@@ -850,14 +879,14 @@ const TrickListModal = ({ onClose, getStatus, cycleStatus, counts }: TrickListMo
             </select>
 
             <select
-              value={selectedDifficulty}
-              onChange={(e) => setSelectedDifficulty(e.target.value as TrickDifficulty | "all")}
+              value={selectedFamily}
+              onChange={(e) => setSelectedFamily(e.target.value as TrickFamily | "all")}
               className="px-2.5 py-1.5 rounded-lg border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
             >
-              <option value="all">Dificuldade: Todas</option>
-              {DIFFICULTIES.map((d) => (
-                <option key={d} value={d}>
-                  {DIFFICULTY_LABELS[d]}
+              <option value="all">Categoria: Todas (24)</option>
+              {FAMILIES.map((f) => (
+                <option key={f} value={f}>
+                  {FAMILY_LABELS[f]}
                 </option>
               ))}
             </select>
@@ -880,54 +909,58 @@ const TrickListModal = ({ onClose, getStatus, cycleStatus, counts }: TrickListMo
           </p>
         </div>
 
-        {/* List */}
+        {/* List grouped by 10 Levels */}
         <div className="overflow-y-auto px-[22px] py-5 flex flex-col gap-5">
-          {groupedByFamily.length === 0 ? (
+          {groupedByLevel.length === 0 ? (
             <p className="text-center text-muted-foreground text-sm py-8">
               Nenhuma manobra encontrada com esses filtros.
             </p>
           ) : (
-            groupedByFamily.map(({ family, items }, i) => (
-              <div key={family} className="flex flex-col gap-[10px]">
-                {i > 0 && <div className="h-px bg-border my-1" />}
-                <div className="flex items-center gap-[10px]">
-                  <span className="w-[8px] h-[8px] rounded-full shrink-0 bg-[#A3FF12]" />
-                  <h3 className="text-[0.9rem] font-bold text-[#A3FF12]">{FAMILY_LABELS[family]}</h3>
-                  <span className="text-[0.7rem] px-2 py-[2px] rounded-[10px] bg-surface2 text-muted-foreground border border-border">
-                    {items.length}
-                  </span>
+            groupedByLevel.map(({ level, items }, i) => {
+              const lvlStyle = LEVEL_STYLES[level];
+              return (
+                <div key={level} className="flex flex-col gap-[10px]">
+                  {i > 0 && <div className="h-px bg-border my-1" />}
+                  <div className="flex items-center gap-[10px]">
+                    <span className={`w-[9px] h-[9px] rounded-full shrink-0 ${lvlStyle.dot}`} />
+                    <h3 className={`text-[0.92rem] font-bold ${lvlStyle.text}`}>
+                      Nível {level} — {LEVEL_NAMES[level]}
+                    </h3>
+                    <span className="text-[0.7rem] px-2 py-[2px] rounded-[10px] bg-surface2 text-muted-foreground border border-border">
+                      {items.length}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-[6px]">
+                    {items.map((t) => {
+                      const st = getStatus(t.id);
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => cycleStatus(t.id)}
+                          className={`text-[0.78rem] px-[10px] py-[5px] rounded-[8px] border transition-all flex items-center gap-1.5 text-left hover:border-primary ${
+                            st === "landed"
+                              ? "bg-[rgba(34,197,94,0.1)] border-hit/50 text-foreground"
+                              : st === "planned"
+                                ? "bg-[rgba(245,158,11,0.08)] border-amateur3/50 text-foreground"
+                                : "bg-surface2 border-border text-muted-foreground hover:text-foreground"
+                          }`}
+                          title={`${STANCE_LABELS[t.stance]} · ${FAMILY_LABELS[t.family]} · ${STATUS_LABELS[st]}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${lvlStyle.dot}`} />
+                          <span>{t.name}</span>
+                          {st !== "new" && (
+                            <span className={`text-[0.65rem] font-bold ${st === "landed" ? "text-hit" : "text-amateur3"}`}>
+                              {st === "landed" ? "✓" : "★"}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-[6px]">
-                  {items.map((t) => {
-                    const st = getStatus(t.id);
-                    const diffStyle = DIFFICULTY_STYLES[t.difficulty];
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => cycleStatus(t.id)}
-                        className={`text-[0.78rem] px-[10px] py-[5px] rounded-[8px] border transition-all flex items-center gap-1.5 text-left hover:border-primary ${
-                          st === "landed"
-                            ? "bg-[rgba(34,197,94,0.1)] border-hit/50 text-foreground"
-                            : st === "planned"
-                              ? "bg-[rgba(245,158,11,0.08)] border-amateur3/50 text-foreground"
-                              : "bg-surface2 border-border text-muted-foreground hover:text-foreground"
-                        }`}
-                        title={`${STANCE_LABELS[t.stance]} · ${DIFFICULTY_LABELS[t.difficulty]} · ${STATUS_LABELS[st]}`}
-                      >
-                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${diffStyle.dot}`} />
-                        <span>{t.name}</span>
-                        {st !== "new" && (
-                          <span className={`text-[0.65rem] font-bold ${st === "landed" ? "text-hit" : "text-amateur3"}`}>
-                            {st === "landed" ? "✓" : "★"}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>
@@ -999,7 +1032,7 @@ export default function App() {
           <h1 className="text-[2rem] font-extrabold tracking-[-0.5px]">Sk<span className="text-primary">uffle</span></h1>
         </div>
         <p className="text-muted-foreground text-[0.9rem] mt-1">
-          {TRICKS_DATA.length} manobras · {FAMILIES.length} categorias
+          {TRICKS_DATA.length} manobras · {LEVELS.length} níveis · {FAMILIES.length} categorias
         </p>
       </div>
 
@@ -1017,7 +1050,7 @@ export default function App() {
             <span className="text-[2.2rem]">🎲</span>
             <div className="text-[1.15rem] font-extrabold tracking-[-0.3px] text-primary">Classic</div>
             <div className="text-[0.82rem] text-muted-foreground leading-[1.5]">
-              Roll random tricks from selected categories, stances, and difficulties.
+              Roll random tricks from selected levels, stances, and categories.
             </div>
             <span className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-primary border border-current rounded-[20px] px-[9px] py-[3px] w-fit mt-1">
               Randomizer
