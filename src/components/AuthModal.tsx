@@ -10,6 +10,7 @@ interface AuthModalProps {
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => {
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,7 +23,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     setLoading(true);
     try {
       if (isSignUp) {
-        await signUpWithEmail(email, password);
+        await signUpWithEmail(email, password, username);
       } else {
         await signInWithEmail(email, password);
       }
@@ -44,6 +45,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         </div>
         {error && <div className="p-3 bg-miss/10 border border-miss/30 text-miss rounded-lg text-sm">{error}</div>}
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+          {isSignUp && (
+            <input
+              type="text"
+              placeholder="@username (ex: tiago_skate)"
+              value={username}
+              onChange={e => setUsername(e.target.value)}
+              required
+              className="px-3.5 py-2.5 rounded-lg border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
+            />
+          )}
           <input
             type="email"
             placeholder="E-mail"

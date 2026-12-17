@@ -3,9 +3,11 @@ import {
   acceptFriendRequest,
   deleteFriendship,
   getFriendshipsData,
+  getMyProfile,
   normalizeSearchTerm,
   searchProfiles,
   sendFriendRequest,
+  upsertMyProfile,
   type FriendshipRecord,
   type ProfileItem,
 } from '../social';
@@ -39,6 +41,10 @@ const ProfileAvatar: React.FC<{ profile?: ProfileItem }> = ({ profile }) => {
 export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [myProfile, setMyProfile] = useState<ProfileItem | null>(null);
+  const [newUsername, setNewUsername] = useState('');
+  const [newDisplayName, setNewDisplayName] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
   const [friendships, setFriendships] = useState<FriendshipRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -64,9 +70,16 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         if (user) {
           setUserId(user.id);
           setUserEmail(user.email ?? null);
-          await loadFriendships(user.id);
+          const [profile] = await Promise.all([
+            getMyProfile(user.id),
+            loadFriendships(user.id),
+          ]);
+          if (mounted) {
+            setMyProfile(profile);
+          }
         } else {
           setUserId(null);
+          setMyProfile(null);
         }
       } catch (err) {
         if (mounted) setErrorMsg(formatError(err));
@@ -149,6 +162,21 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     () => friendships.filter((f) => f.status === 'accepted'),
     [friendships]
   );
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userId) return;
+    setSavingProfile(true);
+    setErrorMsg(null);
+    try {
+      const saved = await upsertMyProfile(userId, newUsername, newDisplayName);
+      setMyProfile(saved);
+    } catch (err) {
+      setErrorMsg(formatError(err));
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const handleAdd = async (targetUserId: string) => {
     if (!userId) return;
@@ -235,13 +263,49 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           <div className="bg-card border border-border rounded-2xl p-6 text-center text-muted-foreground">
             Faça login na sua conta para buscar e adicionar amigos.
           </div>
+        ) : !myProfile?.username ? (
+          <div className="bg-card border border-border rounded-2xl p-6 flex flex-col gap-4">
+            <div>
+              <h3 className="text-base font-bold text-foreground">Escolha seu @username</h3>
+              <p className="text-xs text-muted-foreground mt-1">
+                Para buscar e ser encontrado por outros skatistas, defina um @username único para sua conta
+                {userEmail ? ` (${userEmail})` : ''}.
+              </p>
+            </div>
+            <form onSubmit={handleSaveProfile} className="flex flex-col gap-3">
+              <input
+                type="text"
+                value={newUsername}
+                onChange={(e) => setNewUsername(e.target.value)}
+                placeholder="@username (ex: tiago_skate)"
+                required
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
+              />
+              <input
+                type="text"
+                value={newDisplayName}
+                onChange={(e) => setNewDisplayName(e.target.value)}
+                placeholder="Nome de exibição (opcional)"
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
+              />
+              <button
+                type="submit"
+                disabled={savingProfile || !normalizeSearchTerm(newUsername)}
+                className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:opacity-90 disabled:opacity-50"
+              >
+                {savingProfile ? 'Salvando...' : 'Salvar @username e continuar'}
+              </button>
+            </form>
+          </div>
         ) : (
           <>
-            {userEmail && (
-              <div className="text-xs text-muted-foreground px-1">
-                Conectado como <span className="text-foreground font-medium">{userEmail}</span>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-card border border-border rounded-xl px-4 py-2.5 text-xs">
+              <span className="text-foreground font-semibold">
+                Você é <span className="text-primary">@{myProfile.username}</span>
+                {myProfile.display_name ? ` (${myProfile.display_name})` : ''}
+              </span>
+              {userEmail && <span className="text-muted-foreground">{userEmail}</span>}
+            </div>
 
             {/* Search Card */}
             <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3.5">

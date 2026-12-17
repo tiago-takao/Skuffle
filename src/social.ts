@@ -23,6 +23,49 @@ export function normalizeSearchTerm(raw: string): string {
   return raw.trim().toLowerCase().replace(/^@+/, '').replace(/\s+/g, '');
 }
 
+export async function getMyProfile(userId: string): Promise<ProfileItem | null> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, username, display_name, stance, avatar_url')
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return (data as ProfileItem | null) ?? null;
+}
+
+export async function upsertMyProfile(
+  userId: string,
+  rawUsername: string,
+  displayName?: string
+): Promise<ProfileItem> {
+  const cleanUsername = normalizeSearchTerm(rawUsername);
+  if (cleanUsername.length < 3) {
+    throw new Error('O @username precisa ter pelo menos 3 caracteres.');
+  }
+  if (!/^[a-z0-9._-]+$/.test(cleanUsername)) {
+    throw new Error('Use apenas letras minúsculas, números, ponto, _ ou - no @username.');
+  }
+
+  const payload: { id: string; username: string; display_name?: string } = {
+    id: userId,
+    username: cleanUsername,
+  };
+  const trimmedDisplay = displayName?.trim();
+  if (trimmedDisplay) {
+    payload.display_name = trimmedDisplay;
+  }
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .upsert(payload, { onConflict: 'id' })
+    .select('id, username, display_name, stance, avatar_url')
+    .single();
+
+  if (error) throw error;
+  return data as ProfileItem;
+}
+
 export async function searchProfiles(term: string, currentUserId: string): Promise<ProfileItem[]> {
   const clean = normalizeSearchTerm(term);
   if (!clean) return [];
