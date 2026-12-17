@@ -25,6 +25,7 @@ import Donate from "./pages/Donate";
 import { AuthModal } from "./components/AuthModal";
 import { Friends } from "./components/Friends";
 import { DeckView } from "./components/DeckView";
+import { TrickVideoButtons } from "./components/TrickVideoButtons";
 
 interface HistoryItem {
   trick: TrickItem;
@@ -478,19 +479,27 @@ const ClassicScreen = ({
                 {currentTrick.name}
               </div>
               {!isSpinning && (
-                <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
-                  <TrickDeckToggle
-                    trickId={currentTrick.id}
-                    isLoggedIn={isLoggedIn}
-                    isLanded={isLanded}
-                    busyTrickId={busyTrickId}
-                    onToggleTrick={toggleTrick}
-                    onOpenAuth={onOpenAuth}
-                  />
-                  {totalFromPool > 0 && (
-                    <span className="text-[0.78rem] text-muted-foreground">{totalFromPool} tricks in pool</span>
+                <>
+                  {currentTrick.description && (
+                    <p className="text-[0.84rem] text-muted-foreground leading-relaxed max-w-[560px]">
+                      {currentTrick.description}
+                    </p>
                   )}
-                </div>
+                  <TrickVideoButtons trick={currentTrick} />
+                  <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
+                    <TrickDeckToggle
+                      trickId={currentTrick.id}
+                      isLoggedIn={isLoggedIn}
+                      isLanded={isLanded}
+                      busyTrickId={busyTrickId}
+                      onToggleTrick={toggleTrick}
+                      onOpenAuth={onOpenAuth}
+                    />
+                    {totalFromPool > 0 && (
+                      <span className="text-[0.78rem] text-muted-foreground">{totalFromPool} tricks in pool</span>
+                    )}
+                  </div>
+                </>
               )}
             </>
           )}
@@ -731,14 +740,22 @@ const GameOfSkateScreen = ({
                   {currentTrick.name}
                 </div>
                 {phase !== "spinning" && (
-                  <TrickDeckToggle
-                    trickId={currentTrick.id}
-                    isLoggedIn={isLoggedIn}
-                    isLanded={isLanded}
-                    busyTrickId={busyTrickId}
-                    onToggleTrick={toggleTrick}
-                    onOpenAuth={onOpenAuth}
-                  />
+                  <>
+                    {currentTrick.description && (
+                      <p className="text-[0.84rem] text-muted-foreground leading-relaxed max-w-[560px]">
+                        {currentTrick.description}
+                      </p>
+                    )}
+                    <TrickVideoButtons trick={currentTrick} />
+                    <TrickDeckToggle
+                      trickId={currentTrick.id}
+                      isLoggedIn={isLoggedIn}
+                      isLanded={isLanded}
+                      busyTrickId={busyTrickId}
+                      onToggleTrick={toggleTrick}
+                      onOpenAuth={onOpenAuth}
+                    />
+                  </>
                 )}
               </>
             )}
@@ -1047,7 +1064,7 @@ const TrickListModal = ({
               onChange={(e) => setSelectedFamily(e.target.value as TrickFamily | "all")}
               className="px-2.5 py-1.5 rounded-lg border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
             >
-              <option value="all">Categoria: Todas (24)</option>
+              <option value="all">Categoria: Todas ({FAMILIES.length})</option>
               {FAMILIES.map((f) => (
                 <option key={f} value={f}>
                   {FAMILY_LABELS[f]}
@@ -1108,36 +1125,55 @@ const TrickListModal = ({
                       {items.length}
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-[6px]">
+                  <div className="flex flex-col gap-2">
                     {items.map((t) => {
                       const landed = isLoggedIn && isLanded(t.id);
                       const isBusy = busyTrickId === t.id;
                       return (
-                        <button
+                        <div
                           key={t.id}
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => {
-                            if (!isLoggedIn) {
-                              onClose();
-                              onOpenAuth();
-                              return;
-                            }
-                            toggleTrick(t.id);
-                          }}
-                          className={`text-[0.78rem] px-[10px] py-[5px] rounded-[8px] border transition-all flex items-center gap-1.5 text-left hover:border-primary disabled:opacity-50 ${
+                          className={`p-3 rounded-xl border transition-all flex items-start justify-between gap-3 ${
                             landed
-                              ? "bg-[rgba(34,197,94,0.12)] border-hit/60 text-foreground"
-                              : "bg-surface2 border-border text-muted-foreground hover:text-foreground"
+                              ? "bg-[rgba(34,197,94,0.08)] border-hit/50"
+                              : "bg-surface2 border-border"
                           }`}
-                          title={`${STANCE_LABELS[t.stance]} · ${FAMILY_LABELS[t.family]} · ${landed ? "Mando" : "Não mando"}`}
                         >
-                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${lvlStyle.dot}`} />
-                          <span>{t.name}</span>
-                          {landed && (
-                            <span className="text-[0.65rem] font-bold text-hit">✓ Mando</span>
-                          )}
-                        </button>
+                          <div className="flex flex-col gap-1.5 min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${lvlStyle.dot}`} />
+                              <span className="text-sm font-bold text-foreground">{t.name}</span>
+                              <span className="text-[0.68rem] text-muted-foreground">
+                                · {STANCE_LABELS[t.stance]} · {FAMILY_LABELS[t.family]}
+                              </span>
+                            </div>
+                            {t.description && (
+                              <p className="text-xs text-muted-foreground leading-relaxed">
+                                {t.description}
+                              </p>
+                            )}
+                            <TrickVideoButtons trick={t} compact align="start" />
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => {
+                              if (!isLoggedIn) {
+                                onClose();
+                                onOpenAuth();
+                                return;
+                              }
+                              toggleTrick(t.id);
+                            }}
+                            className={`text-[0.72rem] font-bold px-3 py-1.5 rounded-lg border transition-all shrink-0 disabled:opacity-50 ${
+                              landed
+                                ? "border-hit text-hit bg-[rgba(34,197,94,0.12)] hover:bg-[rgba(34,197,94,0.2)]"
+                                : "border-border text-muted-foreground bg-card hover:border-primary hover:text-foreground"
+                            }`}
+                          >
+                            {isBusy ? "..." : landed ? "✓ Mando" : "Não mando"}
+                          </button>
+                        </div>
                       );
                     })}
                   </div>

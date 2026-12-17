@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { TrickVideoButtons } from './TrickVideoButtons';
 import {
   FAMILIES,
   FAMILY_LABELS,
@@ -217,7 +218,7 @@ export const DeckView: React.FC<DeckViewProps> = ({
               onChange={(e) => setSelectedFamily(e.target.value as TrickFamily | 'all')}
               className="px-2.5 py-2 rounded-lg border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
             >
-              <option value="all">Categoria: Todas (24)</option>
+              <option value="all">Categoria: Todas ({FAMILIES.length})</option>
               {FAMILIES.map((f) => (
                 <option key={f} value={f}>
                   {FAMILY_LABELS[f]}
@@ -243,15 +244,19 @@ export const DeckView: React.FC<DeckViewProps> = ({
                     key={t.id}
                     className="flex items-center justify-between gap-2 p-3 bg-surface2 rounded-xl border border-border"
                   >
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-sm font-semibold text-foreground truncate">{t.name}</span>
-                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                    <div className="flex flex-col min-w-0 gap-1.5">
+                      <span className="text-sm font-semibold text-foreground">{t.name}</span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <span className={`text-[0.68rem] font-semibold ${style.text}`}>
                           {t.level}. {t.level_name}
                         </span>
                         <span className="text-[0.68rem] text-muted-foreground">· {STANCE_LABELS[t.stance]}</span>
                         <span className="text-[0.68rem] text-muted-foreground">· {FAMILY_LABELS[t.family]}</span>
                       </div>
+                      {t.description && (
+                        <p className="text-xs text-muted-foreground leading-relaxed">{t.description}</p>
+                      )}
+                      <TrickVideoButtons trick={t} compact align="start" />
                     </div>
 
                     {!readOnly && onToggleTrick && (

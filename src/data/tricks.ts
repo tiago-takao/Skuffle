@@ -1,4 +1,4 @@
-import officialTricks from './skuffle-lista-niveis.json';
+import officialTricks from './skuffle-catalogo-completo.json';
 
 export type TrickStance = 'regular' | 'fakie' | 'nollie' | 'switch';
 export type TrickLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
@@ -26,8 +26,7 @@ export type TrickFamily =
   | 'revert'
   | 'cancel-flip'
   | 'old-school-north-south'
-  | 'kickback'
-  | 'bubble-flip';
+  | 'kickback';
 
 export interface TrickItem {
   id: number;
@@ -37,6 +36,10 @@ export interface TrickItem {
   family: TrickFamily;
   level: TrickLevel;
   level_name: string;
+  description: string;
+  jamie_video_url: string | null;
+  tutorial_search_url: string;
+  tiago_instagram_url: string | null;
 }
 
 export const FAMILIES: readonly TrickFamily[] = [
@@ -63,7 +66,6 @@ export const FAMILIES: readonly TrickFamily[] = [
   'cancel-flip',
   'old-school-north-south',
   'kickback',
-  'bubble-flip',
 ] as const;
 
 export const STANCES: readonly TrickStance[] = ['regular', 'fakie', 'nollie', 'switch'] as const;
@@ -125,7 +127,6 @@ export const FAMILY_LABELS: Record<TrickFamily, string> = {
   'cancel-flip': 'Cancel Flip',
   'old-school-north-south': 'Old School (North/South)',
   kickback: 'Kickback',
-  'bubble-flip': 'Bubble Flip',
 };
 
 export const STANCE_LABELS: Record<TrickStance, string> = {
@@ -141,19 +142,22 @@ export const STATUS_LABELS: Record<TrickStatus, string> = {
   landed: 'Acertada / Landed',
 };
 
-interface RawLevelTrick {
+interface RawCatalogTrick {
   id: number;
   name: string;
   stance: string;
   status: string;
-  difficulty?: string;
   family: string;
   level: number;
   level_name: string;
+  description: string;
+  jamie_video_url: string | null;
+  tutorial_search_url: string;
+  tiago_instagram_url: string | null;
 }
 
 // Neutral catalog: every trick defaults to 'new' so new accounts never start with pre-landed tricks.
-export const TRICKS_DATA: TrickItem[] = (officialTricks as RawLevelTrick[]).map((item) => ({
+export const TRICKS_DATA: TrickItem[] = (officialTricks as RawCatalogTrick[]).map((item) => ({
   id: item.id,
   name: item.name,
   stance: item.stance as TrickStance,
@@ -161,6 +165,10 @@ export const TRICKS_DATA: TrickItem[] = (officialTricks as RawLevelTrick[]).map(
   family: item.family as TrickFamily,
   level: item.level as TrickLevel,
   level_name: item.level_name || LEVEL_NAMES[item.level as TrickLevel],
+  description: item.description || '',
+  jamie_video_url: item.jamie_video_url ?? null,
+  tutorial_search_url: item.tutorial_search_url,
+  tiago_instagram_url: item.tiago_instagram_url ?? null,
 }));
 
 export const TRICKS_BY_FAMILY: Record<TrickFamily, TrickItem[]> = TRICKS_DATA.reduce(
