@@ -1,5 +1,22 @@
 import { supabase } from './supabase';
 
+export type SkaterStance = 'regular' | 'goofy';
+
+export const SKATER_STANCE_LABELS: Record<SkaterStance, string> = {
+  regular: 'Regular',
+  goofy: 'Goofy',
+};
+
+export function isValidSkaterStance(value: unknown): value is SkaterStance {
+  return value === 'regular' || value === 'goofy';
+}
+
+export function formatSkaterStance(stance?: string | null): string | null {
+  if (stance === 'regular') return 'Regular';
+  if (stance === 'goofy') return 'Goofy';
+  return null;
+}
+
 export interface ProfileItem {
   id: string;
   username: string | null;
@@ -56,8 +73,11 @@ export async function upsertMyProfile(
   if (trimmedDisplay) {
     payload.display_name = trimmedDisplay;
   }
-  const trimmedStance = stance?.trim();
+  const trimmedStance = stance?.trim().toLowerCase();
   if (trimmedStance) {
+    if (!isValidSkaterStance(trimmedStance)) {
+      throw new Error('Base inválida. Escolha Regular ou Goofy.');
+    }
     payload.stance = trimmedStance;
   }
 
@@ -74,6 +94,26 @@ export async function upsertMyProfile(
     }
     throw error;
   }
+  return data as ProfileItem;
+}
+
+export async function updateMyStance(
+  userId: string,
+  rawStance: string
+): Promise<ProfileItem> {
+  const cleanStance = rawStance.trim().toLowerCase();
+  if (!isValidSkaterStance(cleanStance)) {
+    throw new Error('Base inválida. Escolha Regular ou Goofy.');
+  }
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({ stance: cleanStance })
+    .eq('id', userId)
+    .select('id, username, display_name, stance, avatar_url')
+    .single();
+
+  if (error) throw error;
   return data as ProfileItem;
 }
 

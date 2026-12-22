@@ -2,18 +2,22 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { fetchUserLandedTricks } from '../data/userDeck';
 import { DeckView } from './DeckView';
 import {
+  SKATER_STANCE_LABELS,
   acceptFriendRequest,
   deleteFriendship,
+  formatSkaterStance,
   getFriendshipsData,
   getMyProfile,
   normalizeSearchTerm,
   searchProfiles,
   sendFriendRequest,
+  updateMyStance,
   upsertMyProfile,
   type FriendshipRecord,
   type ProfileItem,
+  type SkaterStance,
 } from '../social';
-import { getCurrentUser } from '../auth';
+import { getCurrentUser, signOut } from '../auth';
 
 const formatError = (err: unknown): string => {
   if (err && typeof err === 'object' && 'message' in err) {
@@ -46,7 +50,12 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [myProfile, setMyProfile] = useState<ProfileItem | null>(null);
   const [newUsername, setNewUsername] = useState('');
   const [newDisplayName, setNewDisplayName] = useState('');
+  const [newStance, setNewStance] = useState<SkaterStance | ''>('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [savingStance, setSavingStance] = useState(false);
+  const [stanceNotice, setStanceNotice] = useState<string | null>(null);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [friendships, setFriendships] = useState<FriendshipRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -174,13 +183,68 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     if (!userId) return;
     setSavingProfile(true);
     setErrorMsg(null);
+    setStanceNotice(null);
     try {
-      const saved = await upsertMyProfile(userId, newUsername, newDisplayName);
+      const saved = await upsertMyProfile(
+        userId,
+        newUsername,
+        newDisplayName,
+        newStance || undefined
+      );
       setMyProfile(saved);
     } catch (err) {
       setErrorMsg(formatError(err));
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const handleUpdateStance = async (nextStance: SkaterStance) => {
+    if (!userId || savingStance || myProfile?.stance === nextStance) return;
+    setSavingStance(true);
+    setErrorMsg(null);
+    setStanceNotice(null);
+    try {
+      const updated = await updateMyStance(userId, nextStance);
+      setMyProfile(updated);
+      setStanceNotice(`Base atualizada para ${SKATER_STANCE_LABELS[nextStance]}.`);
+    } catch (err) {
+      setErrorMsg(formatError(err));
+    } finally {
+      setSavingStance(false);
+    }
+  };
+
+  const handleConfirmLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setErrorMsg(null);
+    try {
+      await signOut();
+      setUserId(null);
+      setUserEmail(null);
+      setMyProfile(null);
+      setNewUsername('');
+      setNewDisplayName('');
+      setNewStance('');
+      setFriendships([]);
+      setSearchTerm('');
+      setSearchResults([]);
+      setSearching(false);
+      setHasSearched(false);
+      setBusyId(null);
+      setViewingFriend(null);
+      setFriendDeckIds(new Set());
+      setLoadingFriendDeck(false);
+      setFriendDeckError(null);
+      setStanceNotice(null);
+      setErrorMsg(null);
+      setShowLogoutConfirm(false);
+      onBack();
+    } catch (err) {
+      setErrorMsg(formatError(err));
+    } finally {
+      setLoggingOut(false);
     }
   };
 
@@ -241,26 +305,34 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     }
   };
 
-  const renderProfileInfo = (profile?: ProfileItem, fallbackId?: string) => (
-    <div className="flex items-center gap-3 min-w-0">
-      <ProfileAvatar profile={profile} />
-      <div className="flex flex-col min-w-0">
-        <span className="text-foreground font-semibold text-sm truncate">
-          {profile?.display_name || (profile?.username ? `@${profile.username}` : 'Skatista')}
-        </span>
-        <span className="text-xs text-muted-foreground truncate">
-          {profile?.username ? `@${profile.username}` : fallbackId?.slice(0, 8)}
-          {profile?.stance ? ` · ${profile.stance}` : ''}
-        </span>
+  const renderProfileInfo = (profile?: ProfileItem, fallbackId?: string) => {
+    const stanceLabel = formatSkaterStance(profile?.stance);
+    return (
+      <div className="flex items-center gap-3 min-w-0">
+        <ProfileAvatar profile={profile} />
+        <div className="flex flex-col min-w-0">
+          <span className="text-foreground font-semibold text-sm truncate">
+            {profile?.display_name || (profile?.username ? `@${profile.username}` : 'Skatista')}
+          </span>
+          <span className="text-xs text-muted-foreground truncate">
+            {profile?.username ? `@${profile.username}` : fallbackId?.slice(0, 8)}
+            {stanceLabel ? ` · ${stanceLabel}` : ''}
+          </span>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   if (viewingFriend) {
+    const friendStance = formatSkaterStance(viewingFriend.stance);
+    const subtitleParts = [
+      viewingFriend.display_name || undefined,
+      friendStance || undefined,
+    ].filter(Boolean);
     return (
       <DeckView
         title={`Deck de @${viewingFriend.username || 'skatista'}`}
-        subtitle={viewingFriend.display_name || undefined}
+        subtitle={subtitleParts.length > 0 ? subtitleParts.join(' · ') : undefined}
         landedIds={friendDeckIds}
         loading={loadingFriendDeck}
         errorMsg={friendDeckError}
@@ -269,6 +341,9 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       />
     );
   }
+
+  const myStanceLabel = formatSkaterStance(myProfile?.stance);
+  const hasLegacyStance = Boolean(myProfile?.stance && !myStanceLabel);
 
   return (
     <div className="w-full flex flex-col items-center p-6">
@@ -280,8 +355,61 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           ← Voltar
         </button>
         <h2 className="text-xl font-extrabold text-foreground">Amigos & Comunidade</h2>
-        <div className="w-[72px]" />
+        {userId ? (
+          <button
+            type="button"
+            disabled={loggingOut}
+            onClick={() => setShowLogoutConfirm(true)}
+            className="px-3 py-2 rounded-lg border border-miss/40 bg-miss/10 text-miss text-xs font-bold hover:bg-miss/20 disabled:opacity-50 transition-all shrink-0"
+          >
+            {loggingOut ? 'Saindo...' : 'Sair da conta'}
+          </button>
+        ) : (
+          <div className="w-[72px]" />
+        )}
       </div>
+
+      {showLogoutConfirm && (
+        <div
+          className="fixed inset-0 bg-black/75 z-[100] flex items-center justify-center p-4 backdrop-blur-[4px]"
+          onClick={() => {
+            if (!loggingOut) setShowLogoutConfirm(false);
+          }}
+        >
+          <div
+            className="bg-card border border-border rounded-2xl w-full max-w-[360px] p-6 flex flex-col gap-4 animate-modal-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-bold text-foreground">Sair desta conta?</h3>
+            <p className="text-xs text-muted-foreground">
+              Você voltará para a tela inicial e poderá entrar com outra conta. Seus dados no Supabase permanecem salvos.
+            </p>
+            {errorMsg && (
+              <div className="p-2.5 rounded-lg border border-miss/40 bg-miss/10 text-miss text-xs">
+                <strong>Erro:</strong> {errorMsg}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={() => setShowLogoutConfirm(false)}
+                className="py-2.5 rounded-xl border border-border bg-surface2 text-foreground text-sm font-semibold hover:border-primary disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={handleConfirmLogout}
+                className="py-2.5 rounded-xl bg-miss text-white text-sm font-bold hover:opacity-90 disabled:opacity-50"
+              >
+                {loggingOut ? 'Saindo...' : 'Sair'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="w-full max-w-[700px] flex flex-col gap-5">
         {errorMsg && (
@@ -323,6 +451,28 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                 placeholder="Nome de exibição (opcional)"
                 className="px-3.5 py-2.5 rounded-xl border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
               />
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-muted-foreground">Sua base</span>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['regular', 'goofy'] as const).map((option) => {
+                    const selected = newStance === option;
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => setNewStance(option)}
+                        className={`py-2.5 rounded-xl border text-sm font-bold transition-all ${
+                          selected
+                            ? 'border-primary bg-primary/15 text-primary'
+                            : 'border-border bg-surface2 text-muted-foreground hover:border-[#444] hover:text-foreground'
+                        }`}
+                      >
+                        {SKATER_STANCE_LABELS[option]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <button
                 type="submit"
                 disabled={savingProfile || !normalizeSearchTerm(newUsername)}
@@ -334,12 +484,51 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-card border border-border rounded-xl px-4 py-2.5 text-xs">
-              <span className="text-foreground font-semibold">
-                Você é <span className="text-primary">@{myProfile.username}</span>
-                {myProfile.display_name ? ` (${myProfile.display_name})` : ''}
-              </span>
-              {userEmail && <span className="text-muted-foreground">{userEmail}</span>}
+            <div className="bg-card border border-border rounded-xl px-4 py-3 flex flex-col gap-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-foreground font-semibold">
+                  Você é <span className="text-primary">@{myProfile.username}</span>
+                  {myProfile.display_name ? ` (${myProfile.display_name})` : ''}
+                  {myStanceLabel ? (
+                    <span className="text-muted-foreground font-medium"> · {myStanceLabel}</span>
+                  ) : null}
+                </span>
+                {userEmail && <span className="text-muted-foreground">{userEmail}</span>}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
+                <span className="text-muted-foreground font-semibold">Sua base:</span>
+                <div className="flex items-center gap-2">
+                  {(['regular', 'goofy'] as const).map((option) => {
+                    const active = myProfile.stance === option;
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        disabled={savingStance}
+                        onClick={() => handleUpdateStance(option)}
+                        className={`px-3 py-1 rounded-lg border text-xs font-bold transition-all disabled:opacity-50 ${
+                          active
+                            ? 'border-primary bg-primary/15 text-primary'
+                            : 'border-border bg-surface2 text-muted-foreground hover:border-[#444] hover:text-foreground'
+                        }`}
+                      >
+                        {savingStance && !active ? 'Salvando...' : SKATER_STANCE_LABELS[option]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {hasLegacyStance && (
+                <p className="text-[0.7rem] text-amateur3">
+                  Valor atual salvo na base: &quot;{myProfile.stance}&quot;. Escolha Regular ou Goofy acima para atualizar.
+                </p>
+              )}
+
+              {stanceNotice && (
+                <p className="text-[0.7rem] text-hit font-semibold">{stanceNotice}</p>
+              )}
             </div>
 
             {/* Search Card */}

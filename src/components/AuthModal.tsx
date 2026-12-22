@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { signInWithEmail, signUpWithEmail } from '../auth';
+import { SKATER_STANCE_LABELS, type SkaterStance } from '../social';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -11,6 +12,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
+  const [stance, setStance] = useState<SkaterStance | ''>('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -22,10 +24,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     e.preventDefault();
     setError('');
     setInfo('');
+
+    if (isSignUp && !stance) {
+      setError('Escolha sua base: Regular ou Goofy.');
+      return;
+    }
+
     setLoading(true);
     try {
       if (isSignUp) {
-        const res = await signUpWithEmail(email, password, username);
+        const res = await signUpWithEmail(email, password, username, stance);
         if (!res.session) {
           setInfo('Conta criada! Verifique seu e-mail para confirmar o cadastro e depois faça login.');
           return;
@@ -53,14 +61,38 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         {info && <div className="p-3 bg-hit/10 border border-hit/30 text-hit rounded-lg text-sm">{info}</div>}
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           {isSignUp && (
-            <input
-              type="text"
-              placeholder="@username (ex: tiago_skate)"
-              value={username}
-              onChange={e => setUsername(e.target.value)}
-              required
-              className="px-3.5 py-2.5 rounded-lg border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
-            />
+            <>
+              <input
+                type="text"
+                placeholder="@username (ex: tiago_skate)"
+                value={username}
+                onChange={e => setUsername(e.target.value)}
+                required
+                className="px-3.5 py-2.5 rounded-lg border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
+              />
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-muted-foreground">Sua base</span>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['regular', 'goofy'] as const).map((option) => {
+                    const selected = stance === option;
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => setStance(option)}
+                        className={`py-2.5 rounded-lg border text-sm font-bold transition-all ${
+                          selected
+                            ? 'border-primary bg-primary/15 text-primary'
+                            : 'border-border bg-surface2 text-muted-foreground hover:border-[#444] hover:text-foreground'
+                        }`}
+                      >
+                        {SKATER_STANCE_LABELS[option]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
           )}
           <input
             type="email"
@@ -87,7 +119,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           </button>
         </form>
         <button
-          onClick={() => setIsSignUp(!isSignUp)}
+          type="button"
+          onClick={() => {
+            setIsSignUp(!isSignUp);
+            setError('');
+            setInfo('');
+          }}
           className="text-xs text-muted-foreground hover:text-primary text-center mt-2"
         >
           {isSignUp ? 'Já tem uma conta? Entre aqui' : 'Não tem conta? Cadastre-se'}
