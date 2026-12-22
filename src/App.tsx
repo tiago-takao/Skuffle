@@ -1,5 +1,6 @@
-import { useState, useRef, useCallback, useMemo } from "react";
+import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
+import { App as CapacitorApp } from "@capacitor/app";
 import {
   TRICKS_DATA,
   TRICKS_BY_LEVEL,
@@ -28,8 +29,21 @@ import { DeckView } from "./components/DeckView";
 import { TrickVideoButtons } from "./components/TrickVideoButtons";
 import { FilterPanel } from "./components/FilterPanel";
 import { LocalGameOfSkate } from "./components/LocalGameOfSkate";
+import { OnlineGameOfSkate } from "./components/OnlineGameOfSkate";
+import { SavedGamesScreen } from "./components/SavedGamesScreen";
+import {
+  deleteSavedGame,
+  deserializeFilters,
+  listSavedGames,
+  migrateLegacyLocalGame,
+  serializeFilters,
+  upsertSavedGame,
+  type SavedGameRecord,
+} from "./data/savedGames";
 import SkuffleLogo from "./components/SkuffleLogo";
 import faviconIcon from "./assets/favicon.png";
+
+const trickById = new Map<number, TrickItem>(TRICKS_DATA.map((t) => [t.id, t]));
 
 interface HistoryItem {
   trick: TrickItem;
@@ -306,6 +320,12 @@ interface GosHistory {
   result: "hit" | "miss";
 }
 
+interface SoloGosScreenProps extends TrickScreenProps {
+  initialSavedGame?: SavedGameRecord | null;
+  onSavedGamesChange?: () => void;
+  onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
+}
+
 const GameOfSkateScreen = ({
   onBack,
   isLoggedIn,
@@ -315,24 +335,126 @@ const GameOfSkateScreen = ({
   deckError,
   toggleTrick,
   onOpenAuth,
-}: TrickScreenProps) => {
-  const [filters, setFilters] = useState<TrickFilters>(createDefaultFilters);
-  const [started, setStarted] = useState(false);
-  const [phase, setPhase] = useState<GosPhase>("idle");
-  const [letters, setLetters] = useState<string[]>([]);
-  const [currentTrick, setCurrentTrick] = useState<TrickItem | null>(null);
-  const [pool, setPool] = useState<TrickItem[]>([]);
-  const [totalTricks, setTotalTricks] = useState(0);
-  const [stats, setStats] = useState({ rolled: 0, hit: 0, missed: 0 });
-  const [history, setHistory] = useState<GosHistory[]>([]);
+  initialSavedGame = null,
+  onSavedGamesChange,
+  onRegisterBackHandler,
+}: SoloGosScreenProps) => {
+  const [currentSaveId, setCurrentSaveId] = useState<string>(
+    () => initialSavedGame?.id || `solo_${Date.now()}`
+  );
+  const [filters, setFilters] = useState<TrickFilters>(() =>
+    initialSavedGame?.filters
+      ? deserializeFilters(initialSavedGame.filters)
+      : createDefaultFilters()
+  );
+  const [started, setStarted] = useState<boolean>(() => Boolean(initialSavedGame?.solo));
+  const [phase, setPhase] = useState<GosPhase>(() => initialSavedGame?.solo?.phase || "idle");
+  const [letters, setLetters] = useState<string[]>(() => initialSavedGame?.solo?.letters || []);
+  const [currentTrick, setCurrentTrick] = useState<TrickItem | null>(() => {
+    const id = initialSavedGame?.solo?.currentTrickId;
+    return id !== null && id !== undefined ? trickById.get(id) ?? null : null;
+  });
+  const [pool, setPool] = useState<TrickItem[]>(() => {
+    if (!initialSavedGame?.solo?.poolIds) return [];
+    return initialSavedGame.solo.poolIds
+      .map((id) => trickById.get(id))
+      .filter((t): t is TrickItem => Boolean(t));
+  });
+  const [totalTricks, setTotalTricks] = useState<number>(
+    () => initialSavedGame?.solo?.totalTricks || 0
+  );
+  const [stats, setStats] = useState(
+    () => initialSavedGame?.solo?.stats || { rolled: 0, hit: 0, missed: 0 }
+  );
+  const [history, setHistory] = useState<GosHistory[]>(() => {
+    if (!initialSavedGame?.solo?.history) return [];
+    return initialSavedGame.solo.history
+      .map((h) => {
+        const trick = trickById.get(h.trickId);
+        return trick ? { trick, result: h.result } : null;
+      })
+      .filter((h): h is GosHistory => Boolean(h));
+  });
   const [showModal, setShowModal] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
   const SKATE = ["S", "K", "A", "T", "E"];
+
+  useEffect(() => {
+    if (phase === "win" || phase === "gameover") {
+      deleteSavedGame(currentSaveId);
+      onSavedGamesChange?.();
+    }
+  }, [phase, currentSaveId, onSavedGamesChange]);
+
+  const handleSaveAndExit = useCallback(() => {
+    const safePhase =
+      phase === "judging" || phase === "second-chance" ? phase : "idle";
+    upsertSavedGame({
+      id: currentSaveId,
+      mode: "solo",
+      savedAt: new Date().toISOString(),
+      filters: serializeFilters(filters),
+      solo: {
+        phase: safePhase,
+        letters,
+        currentTrickId: currentTrick?.id ?? null,
+        poolIds: pool.map((t) => t.id),
+        totalTricks,
+        stats,
+        history: history.map((h) => ({ trickId: h.trick.id, result: h.result })),
+      },
+    });
+    onSavedGamesChange?.();
+    setShowExitConfirm(false);
+    onBack();
+  }, [
+    currentSaveId,
+    filters,
+    phase,
+    letters,
+    currentTrick,
+    pool,
+    totalTricks,
+    stats,
+    history,
+    onSavedGamesChange,
+    onBack,
+  ]);
+
+  const handleBackClick = () => {
+    if (started && phase !== "win" && phase !== "gameover") {
+      setShowExitConfirm(true);
+    } else {
+      onBack();
+    }
+  };
+
+  useEffect(() => {
+    if (!onRegisterBackHandler) return;
+    onRegisterBackHandler(() => {
+      if (showModal) {
+        setShowModal(false);
+        return true;
+      }
+      if (showExitConfirm) {
+        setShowExitConfirm(false);
+        return true;
+      }
+      if (started && phase !== "win" && phase !== "gameover") {
+        setShowExitConfirm(true);
+        return true;
+      }
+      return false;
+    });
+    return () => onRegisterBackHandler(null);
+  }, [onRegisterBackHandler, showModal, showExitConfirm, started, phase]);
 
   const filteredPool = useMemo(() => getPool(filters, landedIds), [filters, landedIds]);
 
   const startGame = () => {
     if (!filteredPool.length) return;
     const shuffled = filteredPool.slice().sort(() => Math.random() - 0.5);
+    setCurrentSaveId(`solo_${Date.now()}`);
     setPool(shuffled);
     setTotalTricks(shuffled.length);
     setStarted(true);
@@ -423,7 +545,7 @@ const GameOfSkateScreen = ({
     <div className="w-full flex flex-col items-center">
       {/* Header */}
       <div className="w-full px-6 pt-7 pb-0 text-center relative">
-        <button onClick={onBack} className="absolute left-6 top-7 flex items-center gap-1.5 px-[14px] py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary">
+        <button onClick={handleBackClick} className="absolute left-6 top-7 flex items-center gap-1.5 px-[14px] py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary">
           ← Voltar
         </button>
         <div className="flex items-center justify-center gap-[14px] mb-1.5">
@@ -436,6 +558,49 @@ const GameOfSkateScreen = ({
           Trick List
         </button>
       </div>
+
+      {showExitConfirm && (
+        <div
+          className="fixed inset-0 bg-black/75 z-[100] flex items-center justify-center p-4 backdrop-blur-[4px]"
+          onClick={() => setShowExitConfirm(false)}
+        >
+          <div
+            className="bg-card border border-border rounded-2xl w-full max-w-[400px] p-6 flex flex-col gap-4 animate-modal-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-bold text-foreground">Sair da partida?</h3>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Você pode salvar esta partida para retomar depois em <strong>Games salvos</strong>, ou sair sem salvar (outros games salvos continuam lá).
+            </p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => setShowExitConfirm(false)}
+                className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold"
+              >
+                Continuar jogando
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveAndExit}
+                className="w-full py-2.5 rounded-xl border border-hit/50 bg-hit/15 text-hit text-sm font-bold hover:bg-hit/25"
+              >
+                Salvar e sair
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowExitConfirm(false);
+                  onBack();
+                }}
+                className="w-full py-2.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-sm font-semibold"
+              >
+                Sair sem salvar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="w-full max-w-[700px] px-5 pt-7 pb-10 flex flex-col gap-5">
         {deckError && (
@@ -922,12 +1087,94 @@ const TrickListModal = ({
   );
 };
 
-type Screen = "home" | "classic" | "gos-menu" | "gos-solo" | "gos-local" | "deck" | "donate" | "friends";
+type Screen =
+  | "home"
+  | "classic"
+  | "gos-menu"
+  | "gos-solo"
+  | "gos-local"
+  | "gos-online"
+  | "gos-saved"
+  | "deck"
+  | "donate"
+  | "friends";
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("home");
   const [showTrickList, setShowTrickList] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showExitAppConfirm, setShowExitAppConfirm] = useState(false);
+  const [savedGames, setSavedGames] = useState<SavedGameRecord[]>(() => {
+    migrateLegacyLocalGame();
+    return listSavedGames();
+  });
+  const [resumingGame, setResumingGame] = useState<SavedGameRecord | null>(null);
+  const childBackHandlerRef = useRef<(() => boolean) | null>(null);
+
+  const refreshSavedGames = useCallback(() => {
+    setSavedGames(listSavedGames());
+  }, []);
+
+  const registerBackHandler = useCallback((fn: (() => boolean) | null) => {
+    childBackHandlerRef.current = fn;
+  }, []);
+
+  // Android hardware back button handling (native Capacitor only; web unchanged)
+  const navStateRef = useRef({ screen, showTrickList, showAuthModal, showExitAppConfirm });
+  navStateRef.current = { screen, showTrickList, showAuthModal, showExitAppConfirm };
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let listenerHandle: { remove: () => Promise<void> } | null = null;
+
+    CapacitorApp.addListener("backButton", () => {
+      const cur = navStateRef.current;
+
+      // 1. Let active child screen handle its own modal / exit confirm / subview
+      if (childBackHandlerRef.current && childBackHandlerRef.current()) {
+        return;
+      }
+
+      // 2. Close App-level modals
+      if (cur.showTrickList) {
+        setShowTrickList(false);
+        return;
+      }
+      if (cur.showAuthModal) {
+        setShowAuthModal(false);
+        return;
+      }
+      if (cur.showExitAppConfirm) {
+        setShowExitAppConfirm(false);
+        return;
+      }
+
+      // 3. Navigate back according to screen
+      if (
+        cur.screen === "gos-solo" ||
+        cur.screen === "gos-local" ||
+        cur.screen === "gos-online" ||
+        cur.screen === "gos-saved"
+      ) {
+        setResumingGame(null);
+        setScreen("gos-menu");
+        return;
+      }
+      if (cur.screen !== "home") {
+        setScreen("home");
+        return;
+      }
+
+      // 4. Only on Home with no modal -> confirm exit
+      setShowExitAppConfirm(true);
+    }).then((handle) => {
+      listenerHandle = handle;
+    });
+
+    return () => {
+      listenerHandle?.remove();
+    };
+  }, []);
   const {
     user,
     landedIds,
@@ -984,7 +1231,10 @@ export default function App() {
 
           {/* Solo */}
           <button
-            onClick={() => setScreen("gos-solo")}
+            onClick={() => {
+              setResumingGame(null);
+              setScreen("gos-solo");
+            }}
             className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[22px] text-left flex items-center justify-between gap-4 transition-all duration-200 hover:-translate-y-[2px] hover:border-insane hover:shadow-[0_8px_28px_rgba(236,72,153,0.25)] group"
           >
             <div className="flex items-center gap-4">
@@ -1003,7 +1253,10 @@ export default function App() {
 
           {/* Local */}
           <button
-            onClick={() => setScreen("gos-local")}
+            onClick={() => {
+              setResumingGame(null);
+              setScreen("gos-local");
+            }}
             className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[22px] text-left flex items-center justify-between gap-4 transition-all duration-200 hover:-translate-y-[2px] hover:border-primary hover:shadow-[0_8px_28px_rgba(249,115,22,0.25)] group"
           >
             <div className="flex items-center gap-4">
@@ -1011,7 +1264,7 @@ export default function App() {
               <div>
                 <div className="text-[1.1rem] font-extrabold text-primary">Local</div>
                 <div className="text-[0.82rem] text-muted-foreground mt-0.5">
-                  2 a 5 skatistas num celular só na pista. Salva progresso no aparelho.
+                  2 a 5 skatistas num celular só na pista.
                 </div>
               </div>
             </div>
@@ -1020,27 +1273,80 @@ export default function App() {
             </span>
           </button>
 
-          {/* Online (Em breve) */}
+          {/* Online 1x1 */}
           <button
             type="button"
-            disabled
-            className="w-full bg-card/60 border-[1.5px] border-border rounded-[16px] p-[22px] text-left flex items-center justify-between gap-4 opacity-55 cursor-not-allowed"
+            onClick={() => setScreen("gos-online")}
+            className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[22px] text-left flex items-center justify-between gap-4 transition-all duration-200 hover:-translate-y-[2px] hover:border-[#A3FF12] hover:shadow-[0_8px_28px_rgba(163,255,18,0.2)] group"
           >
             <div className="flex items-center gap-4">
               <span className="text-3xl">🌐</span>
               <div>
-                <div className="text-[1.1rem] font-extrabold text-foreground">Online</div>
+                <div className="text-[1.1rem] font-extrabold text-[#A3FF12]">Online</div>
                 <div className="text-[0.82rem] text-muted-foreground mt-0.5">
-                  1x1 contra um amigo, cada um no seu celular.
+                  1x1 contra um amigo, cada um no seu celular, com chat ao vivo.
                 </div>
               </div>
             </div>
-            <span className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground border border-border rounded-[20px] px-2.5 py-1 shrink-0">
-              Em breve
+            <span className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-[#A3FF12] border border-[#A3FF12]/50 rounded-[20px] px-2.5 py-1 shrink-0">
+              1x1 · Chat
+            </span>
+          </button>
+
+          {/* Games salvos (Solo e Local) */}
+          <button
+            type="button"
+            onClick={() => {
+              refreshSavedGames();
+              setScreen("gos-saved");
+            }}
+            className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[18px_22px] text-left flex items-center justify-between gap-4 transition-all duration-200 hover:-translate-y-[2px] hover:border-foreground/50 group"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="text-2xl">💾</span>
+              <div>
+                <div className="text-[0.98rem] font-bold text-foreground">Games salvos</div>
+                <div className="text-[0.76rem] text-muted-foreground">
+                  Partidas Solo e Local salvas neste aparelho
+                </div>
+              </div>
+            </div>
+            <span className="text-[0.72rem] font-bold text-foreground bg-surface2 border border-border rounded-[12px] px-2.5 py-0.5 shrink-0">
+              {savedGames.length}
             </span>
           </button>
         </div>
       </div>
+    );
+  }
+  if (screen === "gos-saved") {
+    return (
+      <SavedGamesScreen
+        games={savedGames}
+        onResume={(game) => {
+          setResumingGame(game);
+          setScreen(game.mode === "solo" ? "gos-solo" : "gos-local");
+        }}
+        onDelete={(id) => {
+          setSavedGames(deleteSavedGame(id));
+        }}
+        onBack={() => setScreen("gos-menu")}
+      />
+    );
+  }
+  if (screen === "gos-online") {
+    return (
+      <>
+        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+        <OnlineGameOfSkate
+          onBack={() => setScreen("gos-menu")}
+          userId={user?.id ?? null}
+          landedIds={landedIds}
+          markTricksLanded={markTricksLanded}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onRegisterBackHandler={registerBackHandler}
+        />
+      </>
     );
   }
   if (screen === "gos-solo") {
@@ -1048,7 +1354,11 @@ export default function App() {
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
         <GameOfSkateScreen
-          onBack={() => setScreen("gos-menu")}
+          key={resumingGame?.id || "solo-new"}
+          onBack={() => {
+            setResumingGame(null);
+            setScreen("gos-menu");
+          }}
           isLoggedIn={isLoggedIn}
           landedIds={landedIds}
           isLanded={isLanded}
@@ -1056,6 +1366,9 @@ export default function App() {
           deckError={deckError}
           toggleTrick={toggleTrick}
           onOpenAuth={() => setShowAuthModal(true)}
+          initialSavedGame={resumingGame?.mode === "solo" ? resumingGame : null}
+          onSavedGamesChange={refreshSavedGames}
+          onRegisterBackHandler={registerBackHandler}
         />
       </>
     );
@@ -1063,10 +1376,17 @@ export default function App() {
   if (screen === "gos-local") {
     return (
       <LocalGameOfSkate
-        onBack={() => setScreen("gos-menu")}
+        key={resumingGame?.id || "local-new"}
+        onBack={() => {
+          setResumingGame(null);
+          setScreen("gos-menu");
+        }}
         userId={user?.id ?? null}
         landedIds={landedIds}
         markTricksLanded={markTricksLanded}
+        initialSavedGame={resumingGame?.mode === "local" ? resumingGame : null}
+        onSavedGamesChange={refreshSavedGames}
+        onRegisterBackHandler={registerBackHandler}
       />
     );
   }
@@ -1116,7 +1436,14 @@ export default function App() {
     );
   }
   if (screen === "donate") return <Donate onBack={() => setScreen("home")} />;
-  if (screen === "friends") return <Friends onBack={() => setScreen("home")} />;
+  if (screen === "friends") {
+    return (
+      <Friends
+        onBack={() => setScreen("home")}
+        onRegisterBackHandler={registerBackHandler}
+      />
+    );
+  }
 
   return (
     <div className="w-full flex flex-col items-center min-h-screen relative">
@@ -1258,6 +1585,39 @@ export default function App() {
           toggleTrick={toggleTrick}
           onOpenAuth={() => setShowAuthModal(true)}
         />
+      )}
+
+      {showExitAppConfirm && (
+        <div
+          className="fixed inset-0 bg-black/75 z-[110] flex items-center justify-center p-4 backdrop-blur-[4px]"
+          onClick={() => setShowExitAppConfirm(false)}
+        >
+          <div
+            className="bg-card border border-border rounded-2xl w-full max-w-[340px] p-6 flex flex-col gap-4 animate-modal-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-bold text-foreground">Sair do Skuffle?</h3>
+            <p className="text-xs text-muted-foreground">
+              Deseja fechar o aplicativo?
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowExitAppConfirm(false)}
+                className="py-2.5 rounded-xl border border-border bg-surface2 text-foreground text-sm font-semibold"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => CapacitorApp.exitApp()}
+                className="py-2.5 rounded-xl bg-miss text-white text-sm font-bold"
+              >
+                Sair
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

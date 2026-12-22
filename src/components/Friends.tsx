@@ -44,7 +44,10 @@ const ProfileAvatar: React.FC<{ profile?: ProfileItem }> = ({ profile }) => {
   );
 };
 
-export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+export const Friends: React.FC<{
+  onBack: () => void;
+  onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
+}> = ({ onBack, onRegisterBackHandler }) => {
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [myProfile, setMyProfile] = useState<ProfileItem | null>(null);
@@ -69,6 +72,22 @@ export const Friends: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [friendDeckIds, setFriendDeckIds] = useState<Set<number>>(new Set());
   const [loadingFriendDeck, setLoadingFriendDeck] = useState(false);
   const [friendDeckError, setFriendDeckError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!onRegisterBackHandler) return;
+    onRegisterBackHandler(() => {
+      if (showLogoutConfirm) {
+        if (!loggingOut) setShowLogoutConfirm(false);
+        return true;
+      }
+      if (viewingFriend) {
+        setViewingFriend(null);
+        return true;
+      }
+      return false;
+    });
+    return () => onRegisterBackHandler(null);
+  }, [onRegisterBackHandler, showLogoutConfirm, loggingOut, viewingFriend]);
 
   const loadFriendships = useCallback(async (uid: string) => {
     const list = await getFriendshipsData(uid);

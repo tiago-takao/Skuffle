@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FAMILY_LABELS,
   LEVEL_STYLES,
@@ -6,92 +6,27 @@ import {
   TRICKS_DATA,
   createDefaultFilters,
   getPool,
-  type DeckFilterMode,
-  type TrickFamily,
   type TrickFilters,
   type TrickItem,
-  type TrickLevel,
-  type TrickStance,
 } from '../data/tricks';
+import {
+  deleteSavedGame,
+  deserializeFilters,
+  serializeFilters,
+  upsertSavedGame,
+  type LocalGameSnapshot,
+  type LocalPlayerSaved,
+  type SavedGameRecord,
+} from '../data/savedGames';
 import { getFriendshipsData, type ProfileItem } from '../social';
 import { FilterPanel } from './FilterPanel';
 import { TrickVideoButtons } from './TrickVideoButtons';
 
 const SKATE = ['S', 'K', 'A', 'T', 'E'] as const;
-const STORAGE_KEY = 'skuffle_local_gos_v1';
 
-interface LocalPlayer {
-  id: string;
-  name: string;
-  letters: number; // 0..5
-  isSelf?: boolean;
-}
-
+type LocalPlayer = LocalPlayerSaved;
 type LocalGosPhase = 'setup' | 'playing' | 'finished';
-
-interface GameSnapshot {
-  players: LocalPlayer[];
-  round: number;
-  currentTrickId: number | null;
-  usedTrickIds: number[];
-  roundMarks: Record<string, 'hit' | 'miss'>;
-  lettersAtRoundStart: Record<string, number>;
-  myLandedTrickIds: number[];
-  eliminatedNotice: string | null;
-  winnerIds: string[];
-  phase: LocalGosPhase;
-}
-
-interface SerializedFilters {
-  levels: TrickLevel[];
-  stances: TrickStance[];
-  families: TrickFamily[];
-  deckMode: DeckFilterMode;
-}
-
-interface SavedLocalGos {
-  filters: SerializedFilters;
-  snapshot: GameSnapshot;
-  undoStack: GameSnapshot[];
-}
-
-const serializeFilters = (f: TrickFilters): SerializedFilters => ({
-  levels: Array.from(f.levels),
-  stances: Array.from(f.stances),
-  families: Array.from(f.families),
-  deckMode: f.deckMode,
-});
-
-const deserializeFilters = (s: SerializedFilters): TrickFilters => ({
-  levels: new Set(s.levels),
-  stances: new Set(s.stances),
-  families: new Set(s.families),
-  deckMode: s.deckMode || 'all',
-});
-
-const readSavedGame = (): SavedLocalGos | null => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as SavedLocalGos;
-    if (!parsed?.snapshot || parsed.snapshot.phase !== 'playing') return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-};
-
-const writeSavedGame = (data: SavedLocalGos | null) => {
-  try {
-    if (!data) {
-      localStorage.removeItem(STORAGE_KEY);
-    } else {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    }
-  } catch {
-    // Ignore storage quota errors
-  }
-};
+type GameSnapshot = LocalGameSnapshot;
 
 const trickById = new Map<number, TrickItem>(TRICKS_DATA.map((t) => [t.id, t]));
 
@@ -100,6 +35,9 @@ interface LocalGameOfSkateProps {
   userId: string | null;
   landedIds: Set<number>;
   markTricksLanded: (trickIds: number[]) => Promise<void>;
+  initialSavedGame?: SavedGameRecord | null;
+  onSavedGamesChange?: () => void;
+  onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
 }
 
 export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
@@ -107,32 +45,51 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
   userId,
   landedIds,
   markTricksLanded,
+  initialSavedGame = null,
+  onSavedGamesChange,
+  onRegisterBackHandler,
 }) => {
   const isLoggedIn = Boolean(userId);
-  const [savedPrompt, setSavedPrompt] = useState<SavedLocalGos | null>(() => readSavedGame());
+  const [currentSaveId, setCurrentSaveId] = useState<string>(
+    () => initialSavedGame?.id || `local_${Date.now()}`
+  );
 
-  const [filters, setFilters] = useState<TrickFilters>(createDefaultFilters);
-  const [setupPlayers, setSetupPlayers] = useState<LocalPlayer[]>([
-    { id: 'p1', name: 'Skatista 1', letters: 0, isSelf: Boolean(userId) },
-    { id: 'p2', name: 'Skatista 2', letters: 0, isSelf: false },
-  ]);
+  const [filters, setFilters] = useState<TrickFilters>(() =>
+    initialSavedGame?.filters
+      ? deserializeFilters(initialSavedGame.filters)
+      : createDefaultFilters()
+  );
+  const [setupPlayers, setSetupPlayers] = useState<LocalPlayer[]>(() =>
+    initialSavedGame?.local?.snapshot.players?.length
+      ? initialSavedGame.local.snapshot.players
+      : [
+          { id: 'p1', name: 'Skatista 1', letters: 0, isSelf: Boolean(userId) },
+          { id: 'p2', name: 'Skatista 2', letters: 0, isSelf: false },
+        ]
+  );
 
   const [friends, setFriends] = useState<ProfileItem[]>([]);
   const [friendsError, setFriendsError] = useState<string | null>(null);
 
-  const [snapshot, setSnapshot] = useState<GameSnapshot>({
-    players: [],
-    round: 0,
-    currentTrickId: null,
-    usedTrickIds: [],
-    roundMarks: {},
-    lettersAtRoundStart: {},
-    myLandedTrickIds: [],
-    eliminatedNotice: null,
-    winnerIds: [],
-    phase: 'setup',
-  });
-  const [undoStack, setUndoStack] = useState<GameSnapshot[]>([]);
+  const [snapshot, setSnapshot] = useState<GameSnapshot>(() =>
+    initialSavedGame?.local?.snapshot
+      ? initialSavedGame.local.snapshot
+      : {
+          players: [],
+          round: 0,
+          currentTrickId: null,
+          usedTrickIds: [],
+          roundMarks: {},
+          lettersAtRoundStart: {},
+          myLandedTrickIds: [],
+          eliminatedNotice: null,
+          winnerIds: [],
+          phase: 'setup',
+        }
+  );
+  const [undoStack, setUndoStack] = useState<GameSnapshot[]>(
+    () => initialSavedGame?.local?.undoStack || []
+  );
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
   // End-of-game Meu Deck sync state
@@ -162,18 +119,45 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
       });
   }, [userId]);
 
-  // Persist active game to localStorage
+  // Remove from saved games when finished
   useEffect(() => {
-    if (snapshot.phase === 'playing') {
-      writeSavedGame({
-        filters: serializeFilters(filters),
+    if (snapshot.phase === 'finished') {
+      deleteSavedGame(currentSaveId);
+      onSavedGamesChange?.();
+    }
+  }, [snapshot.phase, currentSaveId, onSavedGamesChange]);
+
+  const handleSaveAndExit = useCallback(() => {
+    upsertSavedGame({
+      id: currentSaveId,
+      mode: 'local',
+      savedAt: new Date().toISOString(),
+      filters: serializeFilters(filters),
+      local: {
         snapshot,
         undoStack: undoStack.slice(-30),
-      });
-    } else if (snapshot.phase === 'finished') {
-      writeSavedGame(null);
-    }
-  }, [snapshot, undoStack, filters]);
+      },
+    });
+    onSavedGamesChange?.();
+    setShowExitConfirm(false);
+    onBack();
+  }, [currentSaveId, filters, snapshot, undoStack, onSavedGamesChange, onBack]);
+
+  useEffect(() => {
+    if (!onRegisterBackHandler) return;
+    onRegisterBackHandler(() => {
+      if (showExitConfirm) {
+        setShowExitConfirm(false);
+        return true;
+      }
+      if (snapshot.phase === 'playing') {
+        setShowExitConfirm(true);
+        return true;
+      }
+      return false;
+    });
+    return () => onRegisterBackHandler(null);
+  }, [onRegisterBackHandler, showExitConfirm, snapshot.phase]);
 
   // Initialize checkboxes when game finishes
   useEffect(() => {
@@ -204,19 +188,6 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
     const picked = available[Math.floor(Math.random() * available.length)];
     nextUsed.push(picked.id);
     return { trick: picked, nextUsed };
-  };
-
-  const handleResumeSaved = () => {
-    if (!savedPrompt) return;
-    setFilters(deserializeFilters(savedPrompt.filters));
-    setSnapshot(savedPrompt.snapshot);
-    setUndoStack(savedPrompt.undoStack || []);
-    setSavedPrompt(null);
-  };
-
-  const handleDiscardSaved = () => {
-    writeSavedGame(null);
-    setSavedPrompt(null);
   };
 
   const handleAddSetupPlayer = (prefillName = '') => {
@@ -269,6 +240,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
     const lettersAtStart: Record<string, number> = {};
     for (const p of basePlayers) lettersAtStart[p.id] = 0;
 
+    setCurrentSaveId(`local_${Date.now()}`);
     setUndoStack([]);
     setSnapshot({
       players: basePlayers,
@@ -477,12 +449,12 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
           onClick={() => setShowExitConfirm(false)}
         >
           <div
-            className="bg-card border border-border rounded-2xl w-full max-w-[400px] p-6 flex flex-col gap-4"
+            className="bg-card border border-border rounded-2xl w-full max-w-[400px] p-6 flex flex-col gap-4 animate-modal-in"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-bold text-foreground">Sair do game em andamento?</h3>
+            <h3 className="text-base font-bold text-foreground">Sair da partida?</h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Seu game atual está salvo no aparelho. Você pode sair e continuar depois, ou descartar o game.
+              Você pode salvar esta partida para retomar depois em <strong>Games salvos</strong>, ou sair sem salvar (outros games salvos continuam lá).
             </p>
             <div className="flex flex-col gap-2">
               <button
@@ -494,24 +466,20 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setShowExitConfirm(false);
-                  onBack();
-                }}
-                className="w-full py-2.5 rounded-xl border border-border bg-surface2 text-foreground text-sm font-semibold hover:border-primary"
+                onClick={handleSaveAndExit}
+                className="w-full py-2.5 rounded-xl border border-hit/50 bg-hit/15 text-hit text-sm font-bold hover:bg-hit/25"
               >
-                Sair (manter salvo)
+                Salvar e sair
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  writeSavedGame(null);
                   setShowExitConfirm(false);
                   onBack();
                 }}
                 className="w-full py-2.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-sm font-semibold"
               >
-                Sair e descartar game
+                Sair sem salvar
               </button>
             </div>
           </div>
@@ -519,34 +487,6 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
       )}
 
       <div className="w-full max-w-[740px] px-5 pt-4 flex flex-col gap-5">
-        {/* Saved game prompt */}
-        {snapshot.phase === 'setup' && savedPrompt && (
-          <div className="bg-card border-2 border-[#A3FF12]/60 rounded-2xl p-5 flex flex-col gap-3">
-            <div className="text-sm font-bold text-[#A3FF12]">
-              ⚡ Game em andamento encontrado (Rodada {savedPrompt.snapshot.round})
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Skatistas: {savedPrompt.snapshot.players.map((p) => p.name).join(', ')}
-            </p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={handleResumeSaved}
-                className="flex-1 py-2.5 rounded-xl bg-[#A3FF12] text-black text-xs font-extrabold hover:opacity-90"
-              >
-                ▶ Continuar game
-              </button>
-              <button
-                type="button"
-                onClick={handleDiscardSaved}
-                className="px-4 py-2.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-xs font-bold"
-              >
-                Descartar
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* SETUP SCREEN */}
         {snapshot.phase === 'setup' && (
           <>
