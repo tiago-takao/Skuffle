@@ -23,6 +23,7 @@ interface FilterPanelProps {
   locked?: boolean;
   isLoggedIn: boolean;
   landedCount: number;
+  showDeckMode?: boolean;
 }
 
 export const FilterPanel: React.FC<FilterPanelProps> = ({
@@ -31,6 +32,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
   locked = false,
   isLoggedIn,
   landedCount,
+  showDeckMode = true,
 }) => {
   const [showFamilies, setShowFamilies] = useState(false);
 
@@ -109,43 +111,45 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
       }`}
     >
       {/* Meu Deck filter */}
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <div className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Meu Deck
+      {showDeckMode && (
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <div className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              Meu Deck
+            </div>
+            {!isLoggedIn && (
+              <span className="text-[0.7rem] text-muted-foreground">
+                Entre na conta para filtrar por Meu Deck
+              </span>
+            )}
           </div>
-          {!isLoggedIn && (
-            <span className="text-[0.7rem] text-muted-foreground">
-              Entre na conta para filtrar por Meu Deck
-            </span>
-          )}
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { id: 'all' as const, label: 'Todas' },
+              { id: 'landed' as const, label: `Só que eu mando (${landedCount})` },
+              { id: 'not_landed' as const, label: 'Só que não mando' },
+            ].map((opt) => {
+              const disabled = !isLoggedIn && opt.id !== 'all';
+              const active = filters.deckMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => setDeckMode(opt.id)}
+                  className={`px-2.5 py-2 rounded-lg border-[1.5px] bg-surface2 text-[0.75rem] font-semibold transition-all truncate ${
+                    active
+                      ? 'border-hit text-hit'
+                      : 'border-border text-muted-foreground hover:border-[#444] hover:text-foreground'
+                  } disabled:opacity-40 disabled:cursor-not-allowed`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { id: 'all' as const, label: 'Todas' },
-            { id: 'landed' as const, label: `Só que eu mando (${landedCount})` },
-            { id: 'not_landed' as const, label: 'Só que não mando' },
-          ].map((opt) => {
-            const disabled = !isLoggedIn && opt.id !== 'all';
-            const active = filters.deckMode === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                disabled={disabled}
-                onClick={() => setDeckMode(opt.id)}
-                className={`px-2.5 py-2 rounded-lg border-[1.5px] bg-surface2 text-[0.75rem] font-semibold transition-all truncate ${
-                  active
-                    ? 'border-hit text-hit'
-                    : 'border-border text-muted-foreground hover:border-[#444] hover:text-foreground'
-                } disabled:opacity-40 disabled:cursor-not-allowed`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      )}
 
       {/* 10 Levels */}
       <div>

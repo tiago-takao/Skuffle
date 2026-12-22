@@ -4,6 +4,7 @@ import type { SerializedFilters } from './savedGames';
 
 export type OnlineGameStatus =
   | 'waiting'
+  | 'setup'
   | 'active'
   | 'finished'
   | 'declined'
@@ -16,6 +17,10 @@ export interface OnlineGameRecord {
   guest_id: string;
   status: OnlineGameStatus;
   filters: SerializedFilters;
+  host_filters?: SerializedFilters | null;
+  guest_filters?: SerializedFilters | null;
+  host_ready_to_start?: boolean;
+  guest_ready_to_start?: boolean;
   round: number;
   current_trick_id: number | null;
   used_trick_ids: number[];
@@ -68,12 +73,27 @@ export async function attachProfilesToGames(
   }));
 }
 
+export function intersectSerializedFilters(
+  a: SerializedFilters,
+  b: SerializedFilters
+): SerializedFilters {
+  const bLevels = new Set(b.levels || []);
+  const bStances = new Set(b.stances || []);
+  const bFamilies = new Set(b.families || []);
+  return {
+    levels: (a.levels || []).filter((l) => bLevels.has(l)),
+    stances: (a.stances || []).filter((s) => bStances.has(s)),
+    families: (a.families || []).filter((f) => bFamilies.has(f)),
+    deckMode: 'all',
+  };
+}
+
 export async function listMyOnlineGames(userId: string): Promise<OnlineGameRecord[]> {
   const { data, error } = await supabase
     .from('games')
     .select('*')
     .or(`host_id.eq.${userId},guest_id.eq.${userId}`)
-    .in('status', ['waiting', 'active', 'finished', 'expired', 'declined', 'cancelled'])
+    .in('status', ['waiting', 'setup', 'active', 'finished', 'expired', 'declined', 'cancelled'])
     .order('updated_at', { ascending: false })
     .limit(20);
 
@@ -132,6 +152,45 @@ export async function updateOnlineGameStatus(
     .select('*')
     .single();
 
+  if (error) throw error;
+  const [enriched] = await attachProfilesToGames([data as OnlineGameRecord]);
+  return enriched;
+}
+
+export async function acceptOnlineInvite(gameId: string): Promise<OnlineGameRecord> {
+  const { data, error } = await supabase.rpc('accept_game_invite', {
+    p_game_id: gameId,
+  });
+  if (error) throw error;
+  const [enriched] = await attachProfilesToGames([data as OnlineGameRecord]);
+  return enriched;
+}
+
+export async function updateSetupFilters(
+  gameId: string,
+  filters: SerializedFilters
+): Promise<OnlineGameRecord> {
+  const { data, error } = await supabase.rpc('update_game_setup_filters', {
+    p_game_id: gameId,
+    p_filters: { ...filters, deckMode: 'all' },
+  });
+  if (error) throw error;
+  const [enriched] = await attachProfilesToGames([data as OnlineGameRecord]);
+  return enriched;
+}
+
+export async function setSetupReady(
+  gameId: string,
+  ready: boolean,
+  filters: SerializedFilters,
+  finalPoolCount: number
+): Promise<OnlineGameRecord> {
+  const { data, error } = await supabase.rpc('set_game_setup_ready', {
+    p_game_id: gameId,
+    p_ready: ready,
+    p_filters: { ...filters, deckMode: 'all' },
+    p_final_pool_count: finalPoolCount,
+  });
   if (error) throw error;
   const [enriched] = await attachProfilesToGames([data as OnlineGameRecord]);
   return enriched;

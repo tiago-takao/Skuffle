@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../supabase';
 import {
+  FAMILIES,
   FAMILY_LABELS,
+  LEVELS,
   LEVEL_NAMES,
   LEVEL_STYLES,
+  STANCES,
   STANCE_LABELS,
   TRICKS_DATA,
   createDefaultFilters,
@@ -17,14 +20,18 @@ import {
   type ProfileItem,
 } from '../social';
 import {
+  acceptOnlineInvite,
   createOnlineInvite,
   fetchGameMessages,
   fetchOnlineGameById,
+  intersectSerializedFilters,
   listMyOnlineGames,
   requestOnlineRoll,
   sendGameMessage,
+  setSetupReady,
   submitOnlineMark,
   updateOnlineGameStatus,
+  updateSetupFilters,
   type GameMessageRecord,
   type OnlineGameRecord,
 } from '../data/onlineGos';
@@ -57,16 +64,30 @@ const formatCountdown = (expiresAt: string, nowMs: number): { label: string; exp
   };
 };
 
-const summarizeFilters = (f?: SerializedFilters): string => {
+const summarizeFilters = (f?: SerializedFilters | null): string => {
   if (!f) return 'Filtros padrão';
-  const lvlCount = f.levels?.length ?? 0;
+  const levels = f.levels || [];
+  const stances = f.stances || [];
+  const families = f.families || [];
+
   const lvlText =
-    lvlCount === 1
-      ? `Nível ${f.levels[0]} (${LEVEL_NAMES[f.levels[0]]})`
-      : `${lvlCount} níveis`;
-  const stCount = f.stances?.length ?? 0;
-  const famCount = f.families?.length ?? 0;
-  return `${lvlText} · ${stCount} stances · ${famCount} categorias`;
+    levels.length === LEVELS.length
+      ? 'Todos os níveis'
+      : levels.length <= 2
+        ? levels.map((l) => LEVEL_NAMES[l]).join(', ')
+        : `${levels.length} níveis`;
+
+  const stText =
+    stances.length === STANCES.length
+      ? 'todas as bases'
+      : stances.map((s) => STANCE_LABELS[s]).join('/');
+
+  const famText =
+    families.length === FAMILIES.length
+      ? 'todas as categorias'
+      : `${families.length} categorias`;
+
+  return `${lvlText} · ${stText} · ${famText}`;
 };
 
 const playerLabel = (profile?: ProfileItem, fallbackId?: string): string => {
@@ -119,6 +140,11 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
   const [selectedDeckIds, setSelectedDeckIds] = useState<Set<number>>(new Set());
   const [savingDeck, setSavingDeck] = useState(false);
   const [deckSaved, setDeckSaved] = useState(false);
+
+  // Setup phase local editable copy of MY filters
+  const [mySetupFilters, setMySetupFilters] = useState<TrickFilters>(createDefaultFilters);
+  const setupSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setupInitGameIdRef = useRef<string | null>(null);
 
   // Hardware back button handler (for modals / sub-views inside Online)
   useEffect(() => {
@@ -290,6 +316,80 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
     }
   }, [activeGame?.status, activeGame?.id, userId]);
 
+  // Initialize local editable copy of MY filters when entering setup for a game
+  useEffect(() => {
+    if (!activeGame || !userId || activeGame.status !== 'setup') {
+      setupInitGameIdRef.current = null;
+      return;
+    }
+    if (setupInitGameIdRef.current === activeGame.id) return;
+    setupInitGameIdRef.current = activeGame.id;
+    const isHost = activeGame.host_id === userId;
+    const savedMine = isHost ? activeGame.host_filters : activeGame.guest_filters;
+    const source = savedMine || activeGame.filters;
+    if (source) {
+      setMySetupFilters(deserializeFilters({ ...source, deckMode: 'all' }));
+    } else {
+      setMySetupFilters(createDefaultFilters());
+    }
+  }, [activeGame, userId]);
+
+  useEffect(() => {
+    return () => {
+      if (setupSyncTimerRef.current) clearTimeout(setupSyncTimerRef.current);
+    };
+  }, []);
+
+  const handleMySetupFiltersChange = (next: TrickFilters) => {
+    const cleanNext: TrickFilters = { ...next, deckMode: 'all' };
+    setMySetupFilters(cleanNext);
+    if (!activeGame || !userId || activeGame.status !== 'setup') return;
+
+    const isHost = activeGame.host_id === userId;
+    const serialized = serializeFilters(cleanNext);
+
+    // Optimistically update my filters and drop my ready flag immediately
+    setActiveGame((prev) => {
+      if (!prev || prev.id !== activeGame.id) return prev;
+      return isHost
+        ? { ...prev, host_filters: serialized, host_ready_to_start: false }
+        : { ...prev, guest_filters: serialized, guest_ready_to_start: false };
+    });
+
+    if (setupSyncTimerRef.current) clearTimeout(setupSyncTimerRef.current);
+    const gid = activeGame.id;
+    setupSyncTimerRef.current = setTimeout(() => {
+      updateSetupFilters(gid, serialized)
+        .then((updated) => {
+          setActiveGame((prev) => (prev && prev.id === updated.id ? updated : prev));
+          setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+        })
+        .catch((err) => {
+          setErrorMsg(formatError(err));
+        });
+    }, 150);
+  };
+
+  const handleSetupReadyToggle = async (ready: boolean, finalPoolCount: number) => {
+    if (!activeGame || !userId || activeGame.status !== 'setup') return;
+    if (setupSyncTimerRef.current) {
+      clearTimeout(setupSyncTimerRef.current);
+      setupSyncTimerRef.current = null;
+    }
+    setActionBusy(true);
+    setErrorMsg(null);
+    try {
+      const serialized = serializeFilters({ ...mySetupFilters, deckMode: 'all' });
+      const updated = await setSetupReady(activeGame.id, ready, serialized, finalPoolCount);
+      setActiveGame(updated);
+      setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+    } catch (err) {
+      setErrorMsg(formatError(err));
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   const invitePool = useMemo(
     () => getPool(inviteFilters, landedIds),
     [inviteFilters, landedIds]
@@ -320,7 +420,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
     setActionBusy(true);
     setErrorMsg(null);
     try {
-      const updated = await updateOnlineGameStatus(game.id, 'active');
+      const updated = await acceptOnlineInvite(game.id);
       setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
       setSelectedGameId(updated.id);
       setActiveGame(updated);
@@ -385,11 +485,17 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
     setActionBusy(true);
     setErrorMsg(null);
     try {
-      const opponentId =
-        activeGame.host_id === userId ? activeGame.guest_id : activeGame.host_id;
-      const updated = await updateOnlineGameStatus(activeGame.id, 'finished', opponentId);
-      setActiveGame(updated);
-      setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+      if (activeGame.status === 'setup') {
+        const updated = await updateOnlineGameStatus(activeGame.id, 'cancelled');
+        setActiveGame(updated);
+        setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+      } else {
+        const opponentId =
+          activeGame.host_id === userId ? activeGame.guest_id : activeGame.host_id;
+        const updated = await updateOnlineGameStatus(activeGame.id, 'finished', opponentId);
+        setActiveGame(updated);
+        setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+      }
       setShowAbandonConfirm(false);
     } catch (err) {
       setErrorMsg(formatError(err));
@@ -516,24 +622,26 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
             <p className="text-[0.72rem] text-muted-foreground">
               {activeGame.status === 'active'
                 ? `Rodada ${activeGame.round}${activeGame.tiebreak_round ? ' · Desempate' : ''}`
-                : activeGame.status === 'waiting'
-                  ? 'Aguardando resposta'
-                  : activeGame.status === 'finished'
-                    ? 'Partida encerrada'
-                    : activeGame.status === 'expired'
-                      ? 'Convite expirado'
-                      : activeGame.status === 'declined'
-                        ? 'Convite recusado'
-                        : 'Convite cancelado'}
+                : activeGame.status === 'setup'
+                  ? 'Escolhendo filtros'
+                  : activeGame.status === 'waiting'
+                    ? 'Aguardando resposta'
+                    : activeGame.status === 'finished'
+                      ? 'Partida encerrada'
+                      : activeGame.status === 'expired'
+                        ? 'Convite expirado'
+                        : activeGame.status === 'declined'
+                          ? 'Convite recusado'
+                          : 'Convite cancelado'}
             </p>
           </div>
-          {activeGame.status === 'active' ? (
+          {activeGame.status === 'active' || activeGame.status === 'setup' ? (
             <button
               type="button"
               onClick={() => setShowAbandonConfirm(true)}
               className="px-2.5 py-2 rounded-lg border border-miss/40 bg-miss/10 text-miss text-[0.72rem] font-bold hover:bg-miss/20"
             >
-              Abandonar
+              {activeGame.status === 'setup' ? 'Cancelar' : 'Abandonar'}
             </button>
           ) : (
             <div className="w-[72px]" />
@@ -550,9 +658,19 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
               className="bg-card border border-border rounded-2xl w-full max-w-[360px] p-6 flex flex-col gap-4"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-base font-bold text-foreground">Abandonar partida ativa?</h3>
+              <h3 className="text-base font-bold text-foreground">
+                {activeGame.status === 'setup' ? 'Cancelar preparação?' : 'Abandonar partida ativa?'}
+              </h3>
               <p className="text-xs text-muted-foreground">
-                Abandonar conta como <strong>derrota</strong> para você e vitória para {playerLabel(oppProfile)}. Se quiser apenas sair e voltar depois, use o botão <strong>← Voltar</strong>.
+                {activeGame.status === 'setup' ? (
+                  <>
+                    A partida será cancelada para os dois jogadores. Se quiser apenas sair e voltar depois, use o botão <strong>← Voltar</strong>.
+                  </>
+                ) : (
+                  <>
+                    Abandonar conta como <strong>derrota</strong> para você e vitória para {playerLabel(oppProfile)}. Se quiser apenas sair e voltar depois, use o botão <strong>← Voltar</strong>.
+                  </>
+                )}
               </p>
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -653,6 +771,175 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
               </button>
             </div>
           )}
+
+          {/* SETUP PHASE (both players pick filters + live intersection + chat) */}
+          {activeGame.status === 'setup' && (() => {
+            const mySerialized = serializeFilters({ ...mySetupFilters, deckMode: 'all' });
+            const oppSaved = isHost ? activeGame.guest_filters : activeGame.host_filters;
+            const oppSerialized = oppSaved || activeGame.filters;
+            const intersection = intersectSerializedFilters(mySerialized, oppSerialized);
+            const finalPool = getPool(deserializeFilters(intersection));
+            const myReadyStart = Boolean(
+              isHost ? activeGame.host_ready_to_start : activeGame.guest_ready_to_start
+            );
+            const oppReadyStart = Boolean(
+              isHost ? activeGame.guest_ready_to_start : activeGame.host_ready_to_start
+            );
+
+            return (
+              <>
+                {/* Live summary comparison */}
+                <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                      Filtros dos dois jogadores
+                    </span>
+                    <span
+                      className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full border ${
+                        finalPool.length === 0
+                          ? 'border-miss/50 bg-miss/10 text-miss'
+                          : 'border-[#A3FF12]/50 bg-[#A3FF12]/10 text-[#A3FF12]'
+                      }`}
+                    >
+                      {finalPool.length} manobras no pool final
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div
+                      className={`p-3 rounded-xl border ${
+                        myReadyStart ? 'border-hit/50 bg-hit/10' : 'border-border bg-surface2'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 font-bold text-foreground mb-1">
+                        <span>Você ({playerLabel(myProfile, userId)})</span>
+                        <span className={myReadyStart ? 'text-hit' : 'text-muted-foreground'}>
+                          {myReadyStart ? '✓ Pronto' : 'Editando...'}
+                        </span>
+                      </div>
+                      <p className="text-muted-foreground leading-snug">
+                        {summarizeFilters(mySerialized)}
+                      </p>
+                    </div>
+
+                    <div
+                      className={`p-3 rounded-xl border ${
+                        oppReadyStart ? 'border-hit/50 bg-hit/10' : 'border-border bg-surface2'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 font-bold text-foreground mb-1">
+                        <span>{playerLabel(oppProfile)}</span>
+                        <span className={oppReadyStart ? 'text-hit' : 'text-muted-foreground'}>
+                          {oppReadyStart ? '✓ Pronto' : 'Editando...'}
+                        </span>
+                      </div>
+                      <p className="text-muted-foreground leading-snug">
+                        {summarizeFilters(oppSerialized)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {finalPool.length === 0 && (
+                    <div className="p-3 rounded-xl border border-miss/50 bg-miss/10 text-miss text-xs font-bold text-center">
+                      Nenhuma manobra passa nos filtros dos dois — afrouxem algum filtro
+                    </div>
+                  )}
+
+                  {myReadyStart ? (
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <div className="flex-1 py-3 px-4 rounded-xl border border-primary/40 bg-primary/10 text-primary text-xs font-bold text-center">
+                        ⏳ Esperando {playerLabel(oppProfile)} iniciar...
+                      </div>
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => handleSetupReadyToggle(false, finalPool.length)}
+                        className="px-4 py-3 rounded-xl border border-border bg-surface2 text-foreground text-xs font-bold hover:border-primary disabled:opacity-50"
+                      >
+                        Desfazer (editar filtros)
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={actionBusy || finalPool.length === 0}
+                      onClick={() => handleSetupReadyToggle(true, finalPool.length)}
+                      className="w-full py-3.5 rounded-xl bg-[#A3FF12] text-black text-sm font-extrabold hover:opacity-90 disabled:opacity-35 disabled:cursor-not-allowed"
+                    >
+                      {actionBusy
+                        ? 'Confirmando...'
+                        : `Iniciar game (${finalPool.length} manobras)`}
+                    </button>
+                  )}
+                </div>
+
+                {/* Only MY own FilterPanel (deckMode hidden on Online) */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-semibold text-muted-foreground px-1">
+                    Seus filtros (alterar qualquer filtro cancela seu &quot;Pronto&quot; automaticamente):
+                  </span>
+                  <FilterPanel
+                    filters={mySetupFilters}
+                    onChange={handleMySetupFiltersChange}
+                    isLoggedIn
+                    landedCount={landedIds.size}
+                    showDeckMode={false}
+                  />
+                </div>
+
+                {/* Live Chat during setup */}
+                <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-3">
+                  <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                    Chat ao vivo (combinar filtros)
+                  </div>
+                  <div className="max-h-[180px] overflow-y-auto flex flex-col gap-2 pr-1">
+                    {messages.length === 0 ? (
+                      <p className="text-xs text-muted-foreground text-center py-3">
+                        Use o chat para combinar os filtros!
+                      </p>
+                    ) : (
+                      messages.map((m) => {
+                        const mine = m.sender_id === userId;
+                        return (
+                          <div
+                            key={m.id}
+                            className={`flex flex-col max-w-[82%] px-3 py-2 rounded-xl text-xs ${
+                              mine
+                                ? 'self-end bg-primary/20 border border-primary/40 text-foreground'
+                                : 'self-start bg-surface2 border border-border text-foreground'
+                            }`}
+                          >
+                            <span className="text-[0.65rem] text-muted-foreground font-semibold mb-0.5">
+                              {mine ? 'Você' : playerLabel(oppProfile)}
+                            </span>
+                            <span className="break-words">{m.body}</span>
+                          </div>
+                        );
+                      })
+                    )}
+                    <div ref={chatEndRef} />
+                  </div>
+                  <form onSubmit={handleSendChat} className="flex gap-2">
+                    <input
+                      type="text"
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      placeholder="Escreva uma mensagem..."
+                      maxLength={500}
+                      className="flex-1 px-3 py-2 rounded-xl border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={sendingMsg || !chatInput.trim()}
+                      className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold disabled:opacity-40"
+                    >
+                      Enviar
+                    </button>
+                  </form>
+                </div>
+              </>
+            );
+          })()}
 
           {/* ACTIVE STATE */}
           {(activeGame.status === 'active' || activeGame.status === 'finished') && (
@@ -994,6 +1281,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
             onChange={setInviteFilters}
             isLoggedIn
             landedCount={landedIds.size}
+            showDeckMode={false}
           />
 
           <button
@@ -1012,7 +1300,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
   }
 
   // ===== Lobby View =====
-  const activeGames = games.filter((g) => g.status === 'active');
+  const activeGames = games.filter((g) => g.status === 'active' || g.status === 'setup');
   const incomingInvites = games.filter((g) => g.status === 'waiting' && g.guest_id === userId);
   const outgoingInvites = games.filter((g) => g.status === 'waiting' && g.host_id === userId);
 
@@ -1068,7 +1356,8 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                           vs {playerLabel(opp)}
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          Rodada {g.round} · {summarizeFilters(g.filters)}
+                          {g.status === 'setup' ? 'Em preparação (filtros)' : `Rodada ${g.round}`} ·{' '}
+                          {summarizeFilters(g.filters)}
                         </div>
                       </div>
                       <span className="text-xs font-bold text-[#A3FF12] shrink-0">
