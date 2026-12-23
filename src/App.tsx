@@ -27,6 +27,7 @@ import { TrickVideoButtons } from "./components/TrickVideoButtons";
 import { TrickDetailModal } from "./components/TrickDetailModal";
 import { FeedScreen } from "./components/FeedScreen";
 import { AdminValidationQueue } from "./components/AdminValidationQueue";
+import { DeckGameScreen } from "./components/DeckGameScreen";
 import { fetchPendingValidationCount } from "./data/trickVideos";
 import {
   CommunityLevelBadge,
@@ -1338,6 +1339,7 @@ type Screen =
   | "gos-online"
   | "gos-saved"
   | "deck"
+  | "deck-battle"
   | "feed"
   | "admin-validation"
   | "donate"
@@ -1765,6 +1767,22 @@ export default function App() {
       </>
     );
   }
+  if (screen === "deck-battle") {
+    return (
+      <>
+        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+        <DeckGameScreen
+          onBack={() => setScreen("home")}
+          userId={user?.id ?? null}
+          landedIds={landedIds}
+          trickPercentages={trickPercentages}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onGoToDeck={() => setScreen("deck")}
+          onRegisterBackHandler={registerBackHandler}
+        />
+      </>
+    );
+  }
   if (screen === "feed") {
     return (
       <>
@@ -1893,6 +1911,27 @@ export default function App() {
             </span>
           </button>
         </div>
+
+        {/* Deck Battle 1v1 Button */}
+        <button
+          onClick={() => setScreen("deck-battle")}
+          className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[16px_22px] flex items-center justify-between gap-3 transition-all duration-200 hover:-translate-y-[2px] hover:border-amber-400 hover:shadow-[0_6px_24px_rgba(251,191,36,0.2)] group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="text-xl">⚔️</span>
+            <div className="flex flex-col text-left min-w-0">
+              <span className="text-[0.95rem] font-bold text-foreground group-hover:text-amber-300 transition-colors">
+                {t.deckBattle.homeTitle}
+              </span>
+              <span className="text-[0.74rem] text-muted-foreground truncate">
+                {t.deckBattle.homeDesc}
+              </span>
+            </div>
+          </div>
+          <span className="text-[0.68rem] font-semibold uppercase tracking-[0.06em] text-amber-300 border border-amber-400/40 rounded-full px-2.5 py-0.5 shrink-0">
+            {t.deckBattle.homeBadge}
+          </span>
+        </button>
 
         {/* Feed Button */}
         <button

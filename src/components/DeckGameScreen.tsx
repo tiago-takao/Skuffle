@@ -1,0 +1,1165 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { supabase } from '../supabase';
+import { LEVEL_STYLES, TRICKS_DATA, type TrickItem } from '../data/tricks';
+import { useCommunityLevels } from '../data/communityLevels';
+import {
+  cancelDeckGameInvite,
+  claimDeckGameTimeout,
+  copyDeckGameTrick,
+  createDeckGameInvite,
+  fetchDeckGameById,
+  fetchDeckGameLeaderboard,
+  fetchDeckGameTurns,
+  forfeitDeckGame,
+  listMyDeckGames,
+  playDeckGameRps,
+  pullDeckGameTrick,
+  respondDeckGameInvite,
+  type DeckGameRatingRecord,
+  type DeckGameRecord,
+  type DeckGameTurnRecord,
+  type RpsChoice,
+} from '../data/deckGame';
+import { getFriendshipsData, type ProfileItem } from '../social';
+import { useLanguage } from '../i18n';
+
+const SKATE = ['S', 'K', 'A', 'T', 'E'] as const;
+const trickById = new Map<number, TrickItem>(TRICKS_DATA.map((t) => [t.id, t]));
+
+const playerLabel = (
+  profile?: ProfileItem,
+  fallbackId?: string,
+  defaultSkater = 'Skater'
+): string => {
+  if (profile?.username) return `@${profile.username}`;
+  if (profile?.display_name) return profile.display_name;
+  return fallbackId ? fallbackId.slice(0, 8) : defaultSkater;
+};
+
+const formatCountdown = (
+  deadlineIso: string | null,
+  nowMs: number
+): { label: string; expired: boolean } => {
+  if (!deadlineIso) return { label: '02:00', expired: false };
+  const diff = Math.max(0, Math.floor((new Date(deadlineIso).getTime() - nowMs) / 1000));
+  const mins = Math.floor(diff / 60);
+  const secs = diff % 60;
+  return {
+    label: `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`,
+    expired: diff <= 0,
+  };
+};
+
+interface DeckGameScreenProps {
+  onBack: () => void;
+  userId: string | null;
+  landedIds: Set<number>;
+  trickPercentages: Map<number, number>;
+  onOpenAuth: () => void;
+  onGoToDeck: () => void;
+  onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
+}
+
+export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
+  onBack,
+  userId,
+  landedIds,
+  trickPercentages,
+  onOpenAuth,
+  onGoToDeck,
+  onRegisterBackHandler,
+}) => {
+  const { t, formatDateTime, getLevelName } = useLanguage();
+  const { getEffectiveLevel } = useCommunityLevels();
+
+  const [tab, setTab] = useState<'battles' | 'ranking' | 'history'>('battles');
+  const [games, setGames] = useState<DeckGameRecord[]>([]);
+  const [friends, setFriends] = useState<ProfileItem[]>([]);
+  const [leaderboard, setLeaderboard] = useState<DeckGameRatingRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
+  const [activeGame, setActiveGame] = useState<DeckGameRecord | null>(null);
+  const [turns, setTurns] = useState<DeckGameTurnRecord[]>([]);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [rollingBanner, setRollingBanner] = useState<string | null>(null);
+  const [deckSearch, setDeckSearch] = useState('');
+  const [showForfeitConfirm, setShowForfeitConfirm] = useState(false);
+  const [expandedHistoryTurns, setExpandedHistoryTurns] = useState<
+    Record<string, DeckGameTurnRecord[]>
+  >({});
+
+  useEffect(() => {
+    const iv = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(iv);
+  }, []);
+
+  useEffect(() => {
+    if (!onRegisterBackHandler) return;
+    onRegisterBackHandler(() => {
+      if (showForfeitConfirm) {
+        setShowForfeitConfirm(false);
+        return true;
+      }
+      if (selectedGameId) {
+        setSelectedGameId(null);
+        setActiveGame(null);
+        setTurns([]);
+        return true;
+      }
+      return false;
+    });
+    return () => onRegisterBackHandler(null);
+  }, [onRegisterBackHandler, selectedGameId, showForfeitConfirm]);
+
+  const loadLobby = useCallback(async () => {
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const [gList, fList, lb] = await Promise.all([
+        listMyDeckGames(userId),
+        getFriendshipsData(userId),
+        fetchDeckGameLeaderboard(),
+      ]);
+      setGames(gList);
+      setLeaderboard(lb);
+      const accepted: ProfileItem[] = [];
+      for (const f of fList) {
+        if (f.status === 'accepted' && f.profile) {
+          accepted.push(f.profile);
+        }
+      }
+      setFriends(accepted);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t.deckBattle.loading);
+    } finally {
+      setLoading(false);
+    }
+  }, [userId, t.deckBattle.loading]);
+
+  useEffect(() => {
+    loadLobby();
+  }, [loadLobby]);
+
+  // Realtime for lobby
+  useEffect(() => {
+    if (!userId) return;
+    const ch = supabase
+      .channel(`deck-games-lobby-${userId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'deck_games' },
+        () => {
+          loadLobby();
+        }
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [userId, loadLobby]);
+
+  const refreshSelectedGame = useCallback(async (gameId: string) => {
+    const [g, tList] = await Promise.all([
+      fetchDeckGameById(gameId),
+      fetchDeckGameTurns(gameId),
+    ]);
+    if (g) setActiveGame(g);
+    setTurns(tList);
+  }, []);
+
+  // Realtime for active battle
+  useEffect(() => {
+    if (!selectedGameId) return;
+    refreshSelectedGame(selectedGameId).catch(() => {});
+
+    const ch = supabase
+      .channel(`deck-game-${selectedGameId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'deck_games',
+          filter: `id=eq.${selectedGameId}`,
+        },
+        () => {
+          refreshSelectedGame(selectedGameId).catch(() => {});
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'deck_game_turns',
+          filter: `game_id=eq.${selectedGameId}`,
+        },
+        () => {
+          refreshSelectedGame(selectedGameId).catch(() => {});
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [selectedGameId, refreshSelectedGame]);
+
+  const approvedDeckTricks = useMemo(() => {
+    const q = deckSearch.trim().toLowerCase();
+    return TRICKS_DATA.filter((tr) => {
+      if (!landedIds.has(tr.id)) return false;
+      if (q && !tr.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [landedIds, deckSearch]);
+
+  const handleChallenge = async (friendId: string) => {
+    setActionBusy(true);
+    setErrorMsg(null);
+    try {
+      const created = await createDeckGameInvite(friendId);
+      setGames((prev) => [created, ...prev]);
+      setSelectedGameId(created.id);
+      setActiveGame(created);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      setErrorMsg(
+        msg.includes('NO_APPROVED_TRICKS') ? t.deckBattle.needApprovedDeckDesc : msg
+      );
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleRespond = async (gameId: string, accept: boolean) => {
+    setActionBusy(true);
+    setErrorMsg(null);
+    try {
+      const updated = await respondDeckGameInvite(gameId, accept);
+      setGames((prev) => prev.map((g) => (g.id === updated.id ? updated : g)));
+      if (accept) {
+        setSelectedGameId(updated.id);
+        setActiveGame(updated);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      setErrorMsg(
+        msg.includes('NO_APPROVED_TRICKS') ? t.deckBattle.needApprovedDeckDesc : msg
+      );
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleCancelInvite = async (gameId: string) => {
+    setActionBusy(true);
+    setErrorMsg(null);
+    try {
+      const updated = await cancelDeckGameInvite(gameId);
+      setGames((prev) => prev.map((g) => (g.id === updated.id ? updated : g)));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handlePlayRps = async (choice: RpsChoice) => {
+    if (!activeGame) return;
+    setActionBusy(true);
+    setErrorMsg(null);
+    try {
+      const updated = await playDeckGameRps(activeGame.id, choice);
+      setActiveGame(updated);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handlePullTrick = async (trickId: number) => {
+    if (!activeGame) return;
+    setActionBusy(true);
+    setErrorMsg(null);
+    setRollingBanner(t.deckBattle.rollingLabel);
+    try {
+      const updated = await pullDeckGameTrick(activeGame.id, trickId);
+      setActiveGame(updated);
+      await refreshSelectedGame(activeGame.id);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '');
+    } finally {
+      setRollingBanner(null);
+      setActionBusy(false);
+    }
+  };
+
+  const handleCopyTrick = async () => {
+    if (!activeGame) return;
+    setActionBusy(true);
+    setErrorMsg(null);
+    setRollingBanner(t.deckBattle.rollingLabel);
+    try {
+      const updated = await copyDeckGameTrick(activeGame.id);
+      setActiveGame(updated);
+      await refreshSelectedGame(activeGame.id);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '');
+    } finally {
+      setRollingBanner(null);
+      setActionBusy(false);
+    }
+  };
+
+  const handleForfeit = async () => {
+    if (!activeGame) return;
+    setActionBusy(true);
+    setErrorMsg(null);
+    try {
+      const updated = await forfeitDeckGame(activeGame.id);
+      setActiveGame(updated);
+      setShowForfeitConfirm(false);
+      loadLobby();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleClaimTimeout = async () => {
+    if (!activeGame) return;
+    setActionBusy(true);
+    setErrorMsg(null);
+    try {
+      const updated = await claimDeckGameTimeout(activeGame.id);
+      setActiveGame(updated);
+      loadLobby();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const renderLetters = (count: number) => (
+    <div className="flex gap-1">
+      {SKATE.map((letter, idx) => (
+        <span
+          key={letter}
+          className={`w-6 h-6 rounded border text-xs font-extrabold flex items-center justify-center ${
+            idx < count
+              ? 'border-miss bg-miss/20 text-miss'
+              : 'border-border bg-surface2 text-muted-foreground/40'
+          }`}
+        >
+          {letter}
+        </span>
+      ))}
+    </div>
+  );
+
+  // If logged out
+  if (!userId) {
+    return (
+      <div className="w-full flex flex-col items-center p-6">
+        <div className="w-full max-w-[700px] flex items-center justify-between mb-6">
+          <button
+            onClick={onBack}
+            className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary"
+          >
+            ← {t.common.back}
+          </button>
+          <h2 className="text-xl font-extrabold text-foreground">
+            {t.deckBattle.title}
+          </h2>
+          <div className="w-[72px]" />
+        </div>
+        <div className="w-full max-w-[700px] bg-card border border-border rounded-2xl p-8 text-center flex flex-col items-center gap-4">
+          <span className="text-4xl">⚔️</span>
+          <p className="text-sm text-muted-foreground max-w-md">
+            {t.deckBattle.signInDesc}
+          </p>
+          <button
+            onClick={onOpenAuth}
+            className="px-6 py-3 rounded-xl bg-primary text-black font-bold text-sm hover:opacity-90"
+          >
+            {t.common.signInOrRegister}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Active Battle View
+  if (selectedGameId && activeGame) {
+    const isHost = activeGame.host_id === userId;
+    const hostName = playerLabel(activeGame.host_profile, activeGame.host_id, t.common.skater);
+    const guestName = playerLabel(activeGame.guest_profile, activeGame.guest_id, t.common.skater);
+    const myRps = isHost ? activeGame.host_rps : activeGame.guest_rps;
+    const oppRps = isHost ? activeGame.guest_rps : activeGame.host_rps;
+    const countdown = formatCountdown(activeGame.turn_deadline_at, nowMs);
+
+    const canClaimTimeout =
+      countdown.expired &&
+      ((activeGame.status === 'active' &&
+        activeGame.turn_user_id !== null &&
+        activeGame.turn_user_id !== userId) ||
+        (activeGame.status === 'rps' && myRps !== null && oppRps === null));
+
+    const lastTurn = turns.length > 0 ? turns[turns.length - 1] : null;
+    const currentTrick = activeGame.current_trick_id
+      ? trickById.get(activeGame.current_trick_id)
+      : undefined;
+
+    return (
+      <div className="w-full flex flex-col items-center p-6">
+        <div className="w-full max-w-[740px] flex items-center justify-between mb-5">
+          <button
+            onClick={() => {
+              setSelectedGameId(null);
+              setActiveGame(null);
+              setTurns([]);
+              loadLobby();
+            }}
+            className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary"
+          >
+            ← {t.common.back}
+          </button>
+          <h2 className="text-lg font-extrabold text-foreground">
+            {hostName} vs {guestName}
+          </h2>
+          {(activeGame.status === 'rps' || activeGame.status === 'active') ? (
+            <button
+              type="button"
+              onClick={() => setShowForfeitConfirm(true)}
+              className="px-3 py-1.5 rounded-lg border border-miss/40 bg-miss/10 text-miss text-xs font-bold hover:bg-miss/20"
+            >
+              {t.deckBattle.forfeitButton}
+            </button>
+          ) : (
+            <div className="w-[72px]" />
+          )}
+        </div>
+
+        <div className="w-full max-w-[740px] flex flex-col gap-4">
+          {errorMsg && (
+            <div className="p-3 rounded-xl border border-miss/40 bg-miss/10 text-miss text-xs">
+              {errorMsg}
+            </div>
+          )}
+
+          {/* Scoreboard */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-card border border-border rounded-xl p-3.5 flex flex-col gap-2">
+              <span className="text-xs font-bold text-foreground truncate">
+                {hostName} {isHost ? `(${t.common.you})` : ''}
+              </span>
+              {renderLetters(activeGame.host_letters)}
+            </div>
+            <div className="bg-card border border-border rounded-xl p-3.5 flex flex-col gap-2">
+              <span className="text-xs font-bold text-foreground truncate">
+                {guestName} {!isHost ? `(${t.common.you})` : ''}
+              </span>
+              {renderLetters(activeGame.guest_letters)}
+            </div>
+          </div>
+
+          {/* Countdown + Timeout Claim */}
+          {(activeGame.status === 'rps' || activeGame.status === 'active') &&
+            activeGame.turn_deadline_at && (
+              <div className="flex items-center justify-between gap-2 flex-wrap bg-surface2 border border-border rounded-xl px-4 py-2.5">
+                <span
+                  className={`text-xs font-bold ${
+                    countdown.expired ? 'text-miss' : 'text-muted-foreground'
+                  }`}
+                >
+                  {countdown.expired
+                    ? t.deckBattle.timeExpired
+                    : t.deckBattle.timeRemaining(countdown.label)}
+                </span>
+                {canClaimTimeout && (
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={handleClaimTimeout}
+                    className="px-3 py-1.5 rounded-lg bg-amber-400 text-black text-xs font-bold hover:opacity-90 disabled:opacity-50"
+                  >
+                    {t.deckBattle.claimTimeoutButton}
+                  </button>
+                )}
+              </div>
+            )}
+
+          {/* Waiting invite */}
+          {activeGame.status === 'waiting' && (
+            <div className="bg-card border border-border rounded-2xl p-6 text-center text-sm text-muted-foreground">
+              ⏳ {t.deckBattle.statusWaiting}
+            </div>
+          )}
+
+          {/* RPS Phase */}
+          {activeGame.status === 'rps' && (
+            <div className="bg-card border border-primary/50 rounded-2xl p-5 flex flex-col gap-4 text-center">
+              <div>
+                <h3 className="text-base font-extrabold text-foreground">
+                  {t.deckBattle.rpsTitle}
+                </h3>
+                <p className="text-xs text-primary font-semibold mt-0.5">
+                  {t.deckBattle.rpsRoundLabel(activeGame.rps_round)}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {t.deckBattle.rpsHint}
+                </p>
+              </div>
+
+              {activeGame.rps_round > 1 &&
+                activeGame.last_rps_host &&
+                activeGame.last_rps_host === activeGame.last_rps_guest && (
+                  <div className="text-xs font-semibold text-amber-300 bg-amber-400/10 border border-amber-400/40 rounded-lg px-3 py-2">
+                    {t.deckBattle.rpsTieNotice(
+                      t.deckBattle.rpsChoices[activeGame.last_rps_host]
+                    )}
+                  </div>
+                )}
+
+              {myRps ? (
+                <div className="text-sm font-semibold text-primary py-2">
+                  {t.deckBattle.rpsWaitingOpponent}
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2.5">
+                  {(['rock', 'paper', 'scissors'] as const).map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={() => handlePlayRps(c)}
+                      className="py-3.5 px-2 rounded-xl border border-border bg-surface2 text-foreground text-sm font-bold hover:border-primary hover:text-primary transition-all disabled:opacity-50"
+                    >
+                      {t.deckBattle.rpsChoices[c]}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Active Phase */}
+          {activeGame.status === 'active' && (
+            <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-4">
+              {rollingBanner && (
+                <div className="p-3 rounded-xl border border-primary/50 bg-primary/10 text-primary text-sm font-bold text-center animate-pulse">
+                  🎲 {rollingBanner}
+                </div>
+              )}
+
+              {lastTurn && (
+                <div className="bg-surface2 border border-border rounded-xl p-3 text-xs flex flex-col gap-1">
+                  <span className="font-bold text-foreground">
+                    #{lastTurn.turn_number} ·{' '}
+                    {trickById.get(lastTurn.trick_id)?.name || `#${lastTurn.trick_id}`}
+                  </span>
+                  <span className={lastTurn.setter_hit ? 'text-hit' : 'text-miss'}>
+                    {t.deckBattle.turnPullLine(
+                      lastTurn.setter_id === activeGame.host_id ? hostName : guestName,
+                      lastTurn.setter_pct,
+                      lastTurn.setter_roll,
+                      lastTurn.setter_hit
+                    )}
+                  </span>
+                  {lastTurn.copier_hit !== null && (
+                    <span className={lastTurn.copier_hit ? 'text-hit' : 'text-miss'}>
+                      {(lastTurn.copier_pct ?? 0) === 0
+                        ? t.deckBattle.turnNoDeckLine(
+                            lastTurn.copier_id === activeGame.host_id
+                              ? hostName
+                              : guestName
+                          )
+                        : t.deckBattle.turnCopyLine(
+                            lastTurn.copier_id === activeGame.host_id
+                              ? hostName
+                              : guestName,
+                            lastTurn.copier_pct ?? 0,
+                            lastTurn.copier_roll ?? 0,
+                            lastTurn.copier_hit
+                          )}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {activeGame.turn_user_id === userId ? (
+                activeGame.turn_phase === 'set' ? (
+                  <div className="flex flex-col gap-3">
+                    <div className="text-sm font-bold text-primary">
+                      {t.deckBattle.yourTurnPull}
+                    </div>
+                    <input
+                      type="text"
+                      value={deckSearch}
+                      onChange={(e) => setDeckSearch(e.target.value)}
+                      placeholder={t.deckBattle.searchDeckPlaceholder}
+                      className="w-full px-3 py-2 rounded-lg border border-border bg-surface2 text-foreground text-xs outline-none focus:border-primary"
+                    />
+                    <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto pr-1">
+                      {approvedDeckTricks.map((tr) => {
+                        const eff = getEffectiveLevel(tr);
+                        const st = LEVEL_STYLES[eff];
+                        const pct = trickPercentages.get(tr.id) ?? 10;
+                        return (
+                          <div
+                            key={tr.id}
+                            className="flex items-center justify-between gap-2 p-2.5 bg-surface2 border border-border rounded-xl"
+                          >
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-sm font-semibold text-foreground truncate">
+                                {tr.name}
+                              </span>
+                              <span className={`text-[0.68rem] ${st.text}`}>
+                                {eff}. {getLevelName(eff)} · {t.stances[tr.stance]} ·{' '}
+                                <strong className="text-[#A3FF12]">{pct}%</strong>
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={actionBusy}
+                              onClick={() => handlePullTrick(tr.id)}
+                              className="px-3.5 py-1.5 rounded-lg bg-primary text-black text-xs font-bold hover:opacity-90 disabled:opacity-50 shrink-0"
+                            >
+                              {t.deckBattle.pullThisTrick}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3 text-center items-center">
+                    <div className="text-sm font-bold text-primary">
+                      {t.deckBattle.yourTurnCopy}
+                    </div>
+                    <p className="text-sm text-foreground">
+                      {t.deckBattle.copyTrickPrompt(
+                        currentTrick?.name || `#${activeGame.current_trick_id}`
+                      )}
+                    </p>
+                    {currentTrick && (trickPercentages.get(currentTrick.id) ?? 0) > 0 ? (
+                      <span className="text-xs font-bold px-3 py-1 rounded-full border border-[#A3FF12]/50 bg-[#A3FF12]/10 text-[#A3FF12]">
+                        {t.deckBattle.yourCopyChance(
+                          trickPercentages.get(currentTrick.id) ?? 10
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-xs font-semibold text-miss bg-miss/10 border border-miss/30 rounded-lg px-3 py-2">
+                        {t.deckBattle.notInYourDeckWarning}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={handleCopyTrick}
+                      className="w-full max-w-[300px] py-3 rounded-xl bg-primary text-black text-sm font-extrabold hover:opacity-90 disabled:opacity-50"
+                    >
+                      {t.deckBattle.rollCopyButton}
+                    </button>
+                  </div>
+                )
+              ) : (
+                <div className="text-center text-sm text-muted-foreground py-4">
+                  {t.deckBattle.waitingOpponentTurn(
+                    activeGame.turn_user_id === activeGame.host_id
+                      ? hostName
+                      : guestName
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Finished Banner */}
+          {activeGame.status === 'finished' && (
+            <div className="bg-card border border-hit/50 rounded-2xl p-5 text-center flex flex-col gap-2">
+              <div className="text-lg font-extrabold text-hit">
+                {t.deckBattle.winnerLabel(
+                  activeGame.winner_id === activeGame.host_id ? hostName : guestName
+                )}
+              </div>
+              {activeGame.end_reason && (
+                <div className="text-xs text-muted-foreground">
+                  {t.deckBattle.endReasons[activeGame.end_reason]}
+                </div>
+              )}
+              {activeGame.points_applied &&
+                activeGame.host_points_before !== null &&
+                activeGame.host_points_after !== null &&
+                activeGame.guest_points_before !== null &&
+                activeGame.guest_points_after !== null && (
+                  <div className="text-xs text-foreground mt-1 flex flex-col gap-1">
+                    <span>
+                      {hostName}:{' '}
+                      {t.deckBattle.pointsChange(
+                        activeGame.host_points_before,
+                        activeGame.host_points_after
+                      )}
+                    </span>
+                    <span>
+                      {guestName}:{' '}
+                      {t.deckBattle.pointsChange(
+                        activeGame.guest_points_before,
+                        activeGame.guest_points_after
+                      )}
+                    </span>
+                  </div>
+                )}
+            </div>
+          )}
+
+          {/* Turn History */}
+          {turns.length > 0 && (
+            <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-2.5">
+              <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                {t.deckBattle.turnsHistoryTitle(turns.length)}
+              </h3>
+              <div className="flex flex-col gap-2 max-h-[260px] overflow-y-auto pr-1">
+                {[...turns].reverse().map((turn) => {
+                  const trName =
+                    trickById.get(turn.trick_id)?.name || `#${turn.trick_id}`;
+                  const setterName =
+                    turn.setter_id === activeGame.host_id ? hostName : guestName;
+                  const copierName =
+                    turn.copier_id === activeGame.host_id ? hostName : guestName;
+                  return (
+                    <div
+                      key={turn.id}
+                      className="bg-surface2 border border-border/70 rounded-xl p-2.5 text-xs flex flex-col gap-1"
+                    >
+                      <span className="font-bold text-foreground">
+                        #{turn.turn_number} · {trName}
+                      </span>
+                      <span className={turn.setter_hit ? 'text-hit' : 'text-miss'}>
+                        {t.deckBattle.turnPullLine(
+                          setterName,
+                          turn.setter_pct,
+                          turn.setter_roll,
+                          turn.setter_hit
+                        )}
+                      </span>
+                      {turn.copier_hit !== null && (
+                        <span className={turn.copier_hit ? 'text-hit' : 'text-miss'}>
+                          {(turn.copier_pct ?? 0) === 0
+                            ? t.deckBattle.turnNoDeckLine(copierName)
+                            : t.deckBattle.turnCopyLine(
+                                copierName,
+                                turn.copier_pct ?? 0,
+                                turn.copier_roll ?? 0,
+                                turn.copier_hit
+                              )}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Forfeit Confirm Modal */}
+        {showForfeitConfirm && (
+          <div
+            className="fixed inset-0 bg-black/75 z-[120] flex items-center justify-center p-4"
+            onClick={() => setShowForfeitConfirm(false)}
+          >
+            <div
+              className="bg-card border border-border rounded-2xl w-full max-w-[340px] p-5 flex flex-col gap-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <p className="text-sm font-bold text-foreground">
+                {t.deckBattle.forfeitConfirm}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowForfeitConfirm(false)}
+                  className="py-2 rounded-xl border border-border bg-surface2 text-xs font-semibold"
+                >
+                  {t.common.cancel}
+                </button>
+                <button
+                  type="button"
+                  disabled={actionBusy}
+                  onClick={handleForfeit}
+                  className="py-2 rounded-xl bg-miss text-white text-xs font-bold"
+                >
+                  {t.deckBattle.forfeitButton}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Lobby / Ranking / History
+  const activeGames = games.filter((g) => g.status === 'rps' || g.status === 'active');
+  const incomingInvites = games.filter(
+    (g) => g.status === 'waiting' && g.guest_id === userId
+  );
+  const outgoingInvites = games.filter(
+    (g) => g.status === 'waiting' && g.host_id === userId
+  );
+  const finishedGames = games.filter((g) => g.status === 'finished');
+
+  return (
+    <div className="w-full flex flex-col items-center p-6">
+      <div className="w-full max-w-[740px] flex items-center justify-between mb-5">
+        <button
+          onClick={onBack}
+          className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary"
+        >
+          ← {t.common.back}
+        </button>
+        <h2 className="text-xl font-extrabold text-foreground">
+          {t.deckBattle.title}
+        </h2>
+        <div className="w-[72px]" />
+      </div>
+
+      {/* Tabs */}
+      <div className="w-full max-w-[740px] grid grid-cols-3 gap-2 p-1 bg-card border border-border rounded-xl mb-5">
+        {(
+          [
+            ['battles', t.deckBattle.tabBattles],
+            ['ranking', t.deckBattle.tabRanking],
+            ['history', t.deckBattle.tabHistory],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={`py-2 rounded-lg text-xs sm:text-sm font-bold transition-all ${
+              tab === key
+                ? 'bg-primary text-black'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="w-full max-w-[740px] flex flex-col gap-4">
+        {errorMsg && (
+          <div className="p-3 rounded-xl border border-miss/40 bg-miss/10 text-miss text-xs">
+            {errorMsg}
+          </div>
+        )}
+
+        {loading ? (
+          <p className="text-center text-muted-foreground text-sm py-8">
+            {t.deckBattle.loading}
+          </p>
+        ) : tab === 'battles' ? (
+          <>
+            {landedIds.size === 0 && (
+              <div className="bg-card border border-amber-400/40 rounded-2xl p-5 flex flex-col gap-2">
+                <span className="text-sm font-bold text-amber-300">
+                  ⚠ {t.deckBattle.needApprovedDeckTitle}
+                </span>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {t.deckBattle.needApprovedDeckDesc}
+                </p>
+                <button
+                  type="button"
+                  onClick={onGoToDeck}
+                  className="self-start px-4 py-2 rounded-lg bg-primary text-black text-xs font-bold mt-1"
+                >
+                  {t.deckBattle.goToDeckButton}
+                </button>
+              </div>
+            )}
+
+            {activeGames.length > 0 && (
+              <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-primary">
+                  {t.deckBattle.activeBattlesTitle(activeGames.length)}
+                </h3>
+                {activeGames.map((g) => {
+                  const isHost = g.host_id === userId;
+                  const opp = isHost
+                    ? playerLabel(g.guest_profile, g.guest_id)
+                    : playerLabel(g.host_profile, g.host_id);
+                  return (
+                    <div
+                      key={g.id}
+                      className="flex items-center justify-between gap-2 p-3 bg-surface2 border border-border rounded-xl"
+                    >
+                      <div className="flex flex-col">
+                        <span className="text-sm font-bold text-foreground">
+                          vs {opp}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {g.status === 'rps'
+                            ? t.deckBattle.statusRps
+                            : t.deckBattle.statusActive}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedGameId(g.id);
+                          setActiveGame(g);
+                        }}
+                        className="px-3.5 py-1.5 rounded-lg bg-primary text-black text-xs font-bold"
+                      >
+                        {t.deckBattle.openBattle}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {incomingInvites.length > 0 && (
+              <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-hit">
+                  {t.deckBattle.incomingInvitesTitle(incomingInvites.length)}
+                </h3>
+                {incomingInvites.map((g) => (
+                  <div
+                    key={g.id}
+                    className="flex items-center justify-between gap-2 p-3 bg-surface2 border border-border rounded-xl"
+                  >
+                    <span className="text-sm font-bold text-foreground">
+                      {playerLabel(g.host_profile, g.host_id)}
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => handleRespond(g.id, false)}
+                        className="px-3 py-1.5 rounded-lg border border-border text-xs text-muted-foreground"
+                      >
+                        {t.deckBattle.decline}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={actionBusy || landedIds.size === 0}
+                        onClick={() => handleRespond(g.id, true)}
+                        className="px-3 py-1.5 rounded-lg bg-hit text-black text-xs font-bold disabled:opacity-50"
+                      >
+                        {t.deckBattle.accept}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {outgoingInvites.length > 0 && (
+              <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                  {t.deckBattle.outgoingInvitesTitle(outgoingInvites.length)}
+                </h3>
+                {outgoingInvites.map((g) => (
+                  <div
+                    key={g.id}
+                    className="flex items-center justify-between gap-2 p-3 bg-surface2 border border-border rounded-xl"
+                  >
+                    <span className="text-sm font-semibold text-foreground">
+                      {playerLabel(g.guest_profile, g.guest_id)} ·{' '}
+                      <span className="text-xs text-muted-foreground">
+                        {t.deckBattle.statusWaiting}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={() => handleCancelInvite(g.id)}
+                      className="px-3 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:text-miss"
+                    >
+                      {t.deckBattle.cancelInvite}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-2.5">
+              <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                {t.deckBattle.challengeFriendTitle(friends.length)}
+              </h3>
+              {friends.length === 0 ? (
+                <p className="text-xs text-muted-foreground py-2">
+                  {t.deckBattle.noFriendsToChallenge}
+                </p>
+              ) : (
+                friends.map((f) => (
+                  <div
+                    key={f.id}
+                    className="flex items-center justify-between gap-2 p-3 bg-surface2 border border-border rounded-xl"
+                  >
+                    <span className="text-sm font-semibold text-foreground">
+                      {playerLabel(f, f.id)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={actionBusy || landedIds.size === 0}
+                      onClick={() => handleChallenge(f.id)}
+                      className="px-3.5 py-1.5 rounded-lg bg-primary text-black text-xs font-bold disabled:opacity-50"
+                    >
+                      {t.deckBattle.challengeButton}
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
+        ) : tab === 'ranking' ? (
+          <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-2.5">
+            <h3 className="text-sm font-bold text-foreground mb-1">
+              {t.deckBattle.rankingTitle}
+            </h3>
+            {leaderboard.length === 0 ? (
+              <p className="text-xs text-muted-foreground py-4 text-center">
+                {t.deckBattle.rankingEmpty}
+              </p>
+            ) : (
+              leaderboard.map((row, idx) => {
+                const isMe = row.user_id === userId;
+                return (
+                  <div
+                    key={row.user_id}
+                    className={`flex items-center justify-between gap-2 p-3 rounded-xl border ${
+                      isMe
+                        ? 'border-primary bg-primary/10'
+                        : 'border-border bg-surface2'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-sm font-extrabold text-primary w-7">
+                        #{idx + 1}
+                      </span>
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-sm font-bold text-foreground truncate">
+                          {playerLabel(row.profile, row.user_id)}
+                          {isMe ? ` (${t.common.you})` : ''}
+                        </span>
+                        <span className="text-[0.68rem] text-muted-foreground">
+                          {t.deckBattle.rankingRecord(row.wins, row.losses)}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="text-sm font-extrabold text-[#A3FF12] shrink-0">
+                      {t.deckBattle.rankingPoints(row.points)}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : (
+          <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-3">
+            <h3 className="text-sm font-bold text-foreground">
+              {t.deckBattle.historyTitle}
+            </h3>
+            {finishedGames.length === 0 ? (
+              <p className="text-xs text-muted-foreground py-4 text-center">
+                {t.deckBattle.historyEmpty}
+              </p>
+            ) : (
+              finishedGames.map((g) => {
+                const isHost = g.host_id === userId;
+                const opp = isHost
+                  ? playerLabel(g.guest_profile, g.guest_id)
+                  : playerLabel(g.host_profile, g.host_id);
+                const myLetters = isHost ? g.host_letters : g.guest_letters;
+                const oppLetters = isHost ? g.guest_letters : g.host_letters;
+                const myBefore = isHost ? g.host_points_before : g.guest_points_before;
+                const myAfter = isHost ? g.host_points_after : g.guest_points_after;
+                const won = g.winner_id === userId;
+                const gameTurns = expandedHistoryTurns[g.id];
+
+                return (
+                  <div
+                    key={g.id}
+                    className="bg-surface2 border border-border rounded-xl p-3 flex flex-col gap-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-sm font-bold text-foreground">
+                        vs {opp} ·{' '}
+                        <span className={won ? 'text-hit' : 'text-miss'}>
+                          {won ? '✓' : '✗'} {myLetters}-{oppLetters}
+                        </span>
+                      </span>
+                      <span className="text-[0.68rem] text-muted-foreground">
+                        {g.finished_at ? formatDateTime(g.finished_at) : ''}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+                      <span className="text-muted-foreground">
+                        {g.end_reason ? t.deckBattle.endReasons[g.end_reason] : ''}
+                        {myBefore !== null && myAfter !== null
+                          ? ` · ${t.deckBattle.pointsChange(myBefore, myAfter)}`
+                          : ''}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (gameTurns) {
+                            setExpandedHistoryTurns((prev) => {
+                              const next = { ...prev };
+                              delete next[g.id];
+                              return next;
+                            });
+                          } else {
+                            const list = await fetchDeckGameTurns(g.id);
+                            setExpandedHistoryTurns((prev) => ({
+                              ...prev,
+                              [g.id]: list,
+                            }));
+                          }
+                        }}
+                        className="text-primary font-semibold hover:underline"
+                      >
+                        {gameTurns ? t.deckBattle.hideTurns : t.deckBattle.viewTurns}
+                      </button>
+                    </div>
+                    {gameTurns && (
+                      <div className="flex flex-col gap-1.5 pt-2 border-t border-border/60">
+                        {gameTurns.map((turn) => (
+                          <div key={turn.id} className="text-[0.7rem] text-muted-foreground">
+                            #{turn.turn_number}{' '}
+                            <strong className="text-foreground">
+                              {trickById.get(turn.trick_id)?.name}
+                            </strong>{' '}
+                            — {turn.setter_pct}% ({turn.setter_roll})
+                            {turn.copier_hit !== null
+                              ? ` / ${turn.copier_pct ?? 0}% (${turn.copier_roll ?? 0})`
+                              : ''}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
