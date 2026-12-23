@@ -5,7 +5,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const OWNER_EMAIL = 'tiago@uberlandia.com';
+const DEFAULT_OWNER_EMAIL = 'tiago@uberlandia.com';
 
 interface ReportPayload {
   reportId: string;
@@ -32,6 +32,7 @@ Deno.serve(async (req) => {
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
     const resendApiKey = Deno.env.get('RESEND_API_KEY') ?? '';
     const fromEmail = Deno.env.get('REPORT_FROM_EMAIL') || 'Skuffle <onboarding@resend.dev>';
+    const toEmail = Deno.env.get('REPORT_TO_EMAIL')?.trim() || DEFAULT_OWNER_EMAIL;
 
     if (supabaseUrl && serviceRoleKey) {
       serviceClient = createClient(supabaseUrl, serviceRoleKey);
@@ -136,7 +137,7 @@ Deno.serve(async (req) => {
       },
       body: JSON.stringify({
         from: fromEmail,
-        to: [OWNER_EMAIL],
+        to: [toEmail],
         subject,
         text: textBody,
       }),
