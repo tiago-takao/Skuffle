@@ -210,7 +210,8 @@ export const createDefaultFilters = (): TrickFilters => ({
 
 export const getPool = (
   filters: TrickFilters,
-  landedIds?: Set<number>
+  landedIds?: Set<number>,
+  effectiveLevels?: Map<number, TrickLevel>
 ): TrickItem[] => {
   if (
     filters.levels.size === 0 ||
@@ -220,7 +221,8 @@ export const getPool = (
     return [];
   }
   return TRICKS_DATA.filter((t) => {
-    if (!filters.levels.has(t.level)) return false;
+    const effectiveLevel = effectiveLevels?.get(t.id) ?? t.level;
+    if (!filters.levels.has(effectiveLevel)) return false;
     if (!filters.stances.has(t.stance)) return false;
     if (!filters.families.has(t.family)) return false;
     if (filters.deckMode === 'landed') {

@@ -1,16 +1,21 @@
 import React, { useMemo, useState } from 'react';
 import { TrickVideoButtons } from './TrickVideoButtons';
 import {
+  CommunityLevelBadge,
+  TrickLevelVoteControl,
+  TrickReportDescriptionControl,
+} from './TrickCommunityControls';
+import {
   FAMILIES,
   LEVELS,
   LEVEL_STYLES,
   STANCES,
-  TRICKS_BY_LEVEL,
   TRICKS_DATA,
   type TrickFamily,
   type TrickLevel,
   type TrickStance,
 } from '../data/tricks';
+import { useCommunityLevels } from '../data/communityLevels';
 import { useLanguage } from '../i18n';
 
 interface DeckViewProps {
@@ -23,6 +28,8 @@ interface DeckViewProps {
   busyTrickId?: number | null;
   onToggleTrick?: (trickId: number) => void;
   onBack: () => void;
+  isLoggedIn?: boolean;
+  onOpenAuth?: () => void;
 }
 
 export const DeckView: React.FC<DeckViewProps> = ({
@@ -35,8 +42,11 @@ export const DeckView: React.FC<DeckViewProps> = ({
   busyTrickId = null,
   onToggleTrick,
   onBack,
+  isLoggedIn = true,
+  onOpenAuth = () => {},
 }) => {
   const { t, formatNumber, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
+  const { getEffectiveLevel, tricksByEffectiveLevel } = useCommunityLevels();
   const [search, setSearch] = useState('');
   const [selectedLevel, setSelectedLevel] = useState<TrickLevel | 'all'>('all');
   const [selectedStance, setSelectedStance] = useState<TrickStance | 'all'>('all');
@@ -52,21 +62,21 @@ export const DeckView: React.FC<DeckViewProps> = ({
       1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0,
     };
     for (const item of landedTricks) {
-      map[item.level]++;
+      map[getEffectiveLevel(item)]++;
     }
     return map;
-  }, [landedTricks]);
+  }, [landedTricks, getEffectiveLevel]);
 
   const filteredLanded = useMemo(() => {
     const q = search.trim().toLowerCase();
     return landedTricks.filter((item) => {
-      if (selectedLevel !== 'all' && item.level !== selectedLevel) return false;
+      if (selectedLevel !== 'all' && getEffectiveLevel(item) !== selectedLevel) return false;
       if (selectedStance !== 'all' && item.stance !== selectedStance) return false;
       if (selectedFamily !== 'all' && item.family !== selectedFamily) return false;
       if (q && !item.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [landedTricks, search, selectedLevel, selectedStance, selectedFamily]);
+  }, [landedTricks, search, selectedLevel, selectedStance, selectedFamily, getEffectiveLevel]);
 
   const totalPct =
     TRICKS_DATA.length > 0
@@ -127,7 +137,7 @@ export const DeckView: React.FC<DeckViewProps> = ({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {LEVELS.map((lvl) => {
-              const total = TRICKS_BY_LEVEL[lvl]?.length ?? 0;
+              const total = tricksByEffectiveLevel[lvl]?.length ?? 0;
               const done = landedByLevel[lvl];
               const pct = total > 0 ? (done / total) * 100 : 0;
               const style = LEVEL_STYLES[lvl];
@@ -194,7 +204,7 @@ export const DeckView: React.FC<DeckViewProps> = ({
               <option value="all">{t.deck.levelAll(LEVELS.length)}</option>
               {LEVELS.map((lvl) => (
                 <option key={lvl} value={lvl}>
-                  {lvl}. {getLevelName(lvl)} ({landedByLevel[lvl]}/{TRICKS_BY_LEVEL[lvl]?.length ?? 0})
+                  {lvl}. {getLevelName(lvl)} ({landedByLevel[lvl]}/{tricksByEffectiveLevel[lvl]?.length ?? 0})
                 </option>
               ))}
             </select>
@@ -235,7 +245,8 @@ export const DeckView: React.FC<DeckViewProps> = ({
           ) : (
             <div className="flex flex-col gap-2 max-h-[420px] overflow-y-auto pr-1">
               {filteredLanded.map((item) => {
-                const style = LEVEL_STYLES[item.level];
+                const effectiveLevel = getEffectiveLevel(item);
+                const style = LEVEL_STYLES[effectiveLevel];
                 const desc = getTrickDescription(item);
                 return (
                   <div
@@ -246,8 +257,9 @@ export const DeckView: React.FC<DeckViewProps> = ({
                       <span className="text-sm font-semibold text-foreground">{item.name}</span>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className={`text-[0.68rem] font-semibold ${style.text}`}>
-                          {item.level}. {getLevelName(item.level)}
+                          {effectiveLevel}. {getLevelName(effectiveLevel)}
                         </span>
+                        <CommunityLevelBadge trick={item} compact />
                         <span className="text-[0.68rem] text-muted-foreground">
                           · {t.stances[item.stance]}
                         </span>
@@ -258,6 +270,20 @@ export const DeckView: React.FC<DeckViewProps> = ({
                       {desc && (
                         <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
                       )}
+                      <TrickReportDescriptionControl
+                        trick={item}
+                        isLoggedIn={isLoggedIn}
+                        onOpenAuth={onOpenAuth}
+                        compact
+                        align="start"
+                      />
+                      <TrickLevelVoteControl
+                        trick={item}
+                        isLoggedIn={isLoggedIn}
+                        onOpenAuth={onOpenAuth}
+                        compact
+                        align="start"
+                      />
                       <TrickVideoButtons trick={item} compact align="start" />
                     </div>
 

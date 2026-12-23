@@ -3,7 +3,6 @@ import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import {
   TRICKS_DATA,
-  TRICKS_BY_LEVEL,
   FAMILIES,
   STANCES,
   LEVELS,
@@ -17,6 +16,7 @@ import {
   type TrickFilters,
   type DeckFilterMode,
 } from "./data/tricks";
+import { useCommunityLevels } from "./data/communityLevels";
 import { useUserDeck } from "./data/userDeck";
 import InstallPrompt from "./components/InstallPrompt";
 import Donate from "./pages/Donate";
@@ -24,6 +24,11 @@ import { AuthModal } from "./components/AuthModal";
 import { Friends } from "./components/Friends";
 import { DeckView } from "./components/DeckView";
 import { TrickVideoButtons } from "./components/TrickVideoButtons";
+import {
+  CommunityLevelBadge,
+  TrickLevelVoteControl,
+  TrickReportDescriptionControl,
+} from "./components/TrickCommunityControls";
 import { FilterPanel } from "./components/FilterPanel";
 import { LocalGameOfSkate } from "./components/LocalGameOfSkate";
 import { OnlineGameOfSkate } from "./components/OnlineGameOfSkate";
@@ -131,6 +136,7 @@ const ClassicScreen = ({
   onOpenAuth,
 }: TrickScreenProps) => {
   const { t, formatNumber, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
+  const { effectiveLevelMap, getEffectiveLevel } = useCommunityLevels();
   const [filters, setFilters] = useState<TrickFilters>(createDefaultFilters);
   const [currentTrick, setCurrentTrick] = useState<TrickItem | null>(null);
   const [isSpinning, setIsSpinning] = useState(false);
@@ -139,7 +145,10 @@ const ClassicScreen = ({
   const [showModal, setShowModal] = useState(false);
   const spinRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const activePool = useMemo(() => getPool(filters, landedIds), [filters, landedIds]);
+  const activePool = useMemo(
+    () => getPool(filters, landedIds, effectiveLevelMap),
+    [filters, landedIds, effectiveLevelMap]
+  );
 
   const roll = useCallback(() => {
     if (isSpinning) return;
@@ -229,15 +238,19 @@ const ClassicScreen = ({
           {currentTrick && (
             <>
               {!isSpinning && (
+                (() => {
+                  const effectiveLevel = getEffectiveLevel(currentTrick);
+                  return (
                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                   <span
-                    className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current opacity-90 ${LEVEL_STYLES[currentTrick.level].text} ${LEVEL_STYLES[currentTrick.level].border}`}
+                    className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current opacity-90 ${LEVEL_STYLES[effectiveLevel].text} ${LEVEL_STYLES[effectiveLevel].border}`}
                   >
                     {t.trickList.levelHeader(
-                      currentTrick.level,
-                      getLevelName(currentTrick.level)
+                      effectiveLevel,
+                      getLevelName(effectiveLevel)
                     )}
                   </span>
+                  <CommunityLevelBadge trick={currentTrick} />
                   <span className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-border text-foreground bg-surface2">
                     {t.stances[currentTrick.stance]}
                   </span>
@@ -245,6 +258,8 @@ const ClassicScreen = ({
                     {getFamilyLabel(currentTrick.family)}
                   </span>
                 </div>
+                  );
+                })()
               )}
               <div
                 className={`text-[2rem] font-extrabold tracking-[-0.5px] leading-[1.2] ${
@@ -262,6 +277,16 @@ const ClassicScreen = ({
                       {getTrickDescription(currentTrick)}
                     </p>
                   )}
+                  <TrickReportDescriptionControl
+                    trick={currentTrick}
+                    isLoggedIn={isLoggedIn}
+                    onOpenAuth={onOpenAuth}
+                  />
+                  <TrickLevelVoteControl
+                    trick={currentTrick}
+                    isLoggedIn={isLoggedIn}
+                    onOpenAuth={onOpenAuth}
+                  />
                   <TrickVideoButtons trick={currentTrick} />
                   <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
                     <TrickDeckToggle
@@ -329,11 +354,16 @@ const ClassicScreen = ({
                     <span className="text-[0.68rem] text-muted-foreground px-1.5 py-[1px] rounded border border-border">
                       {t.stances[h.trick.stance]}
                     </span>
-                    <span
-                      className={`text-[0.7rem] font-medium px-2 py-[2px] rounded-[10px] border border-current opacity-85 ${LEVEL_STYLES[h.trick.level].text} ${LEVEL_STYLES[h.trick.level].border}`}
-                    >
-                      {h.trick.level}. {getLevelName(h.trick.level)}
-                    </span>
+                    {(() => {
+                      const hLvl = getEffectiveLevel(h.trick);
+                      return (
+                        <span
+                          className={`text-[0.7rem] font-medium px-2 py-[2px] rounded-[10px] border border-current opacity-85 ${LEVEL_STYLES[hLvl].text} ${LEVEL_STYLES[hLvl].border}`}
+                        >
+                          {hLvl}. {getLevelName(hLvl)}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
               ))}
@@ -387,6 +417,7 @@ const GameOfSkateScreen = ({
   onRegisterBackHandler,
 }: SoloGosScreenProps) => {
   const { t, formatNumber, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
+  const { effectiveLevelMap, getEffectiveLevel } = useCommunityLevels();
   const [currentSaveId, setCurrentSaveId] = useState<string>(
     () => initialSavedGame?.id || `solo_${Date.now()}`
   );
@@ -497,7 +528,10 @@ const GameOfSkateScreen = ({
     return () => onRegisterBackHandler(null);
   }, [onRegisterBackHandler, showModal, showExitConfirm, started, phase]);
 
-  const filteredPool = useMemo(() => getPool(filters, landedIds), [filters, landedIds]);
+  const filteredPool = useMemo(
+    () => getPool(filters, landedIds, effectiveLevelMap),
+    [filters, landedIds, effectiveLevelMap]
+  );
 
   const startGame = () => {
     if (!filteredPool.length) return;
@@ -682,15 +716,19 @@ const GameOfSkateScreen = ({
             {currentTrick && (
               <>
                 {phase !== "spinning" && (
+                  (() => {
+                    const effectiveLevel = getEffectiveLevel(currentTrick);
+                    return (
                   <div className="flex flex-wrap items-center justify-center gap-1.5">
                     <span
-                      className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current opacity-90 ${LEVEL_STYLES[currentTrick.level].text} ${LEVEL_STYLES[currentTrick.level].border}`}
+                      className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current opacity-90 ${LEVEL_STYLES[effectiveLevel].text} ${LEVEL_STYLES[effectiveLevel].border}`}
                     >
                       {t.trickList.levelHeader(
-                        currentTrick.level,
-                        getLevelName(currentTrick.level)
+                        effectiveLevel,
+                        getLevelName(effectiveLevel)
                       )}
                     </span>
+                    <CommunityLevelBadge trick={currentTrick} />
                     <span className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-border text-foreground bg-surface2">
                       {t.stances[currentTrick.stance]}
                     </span>
@@ -698,6 +736,8 @@ const GameOfSkateScreen = ({
                       {getFamilyLabel(currentTrick.family)}
                     </span>
                   </div>
+                    );
+                  })()
                 )}
                 <div
                   className={`text-[2rem] font-extrabold tracking-[-0.5px] leading-[1.2] ${
@@ -715,6 +755,16 @@ const GameOfSkateScreen = ({
                         {getTrickDescription(currentTrick)}
                       </p>
                     )}
+                    <TrickReportDescriptionControl
+                      trick={currentTrick}
+                      isLoggedIn={isLoggedIn}
+                      onOpenAuth={onOpenAuth}
+                    />
+                    <TrickLevelVoteControl
+                      trick={currentTrick}
+                      isLoggedIn={isLoggedIn}
+                      onOpenAuth={onOpenAuth}
+                    />
                     <TrickVideoButtons trick={currentTrick} />
                     <TrickDeckToggle
                       trickId={currentTrick.id}
@@ -914,11 +964,16 @@ const GameOfSkateScreen = ({
                     <span className="text-[0.68rem] text-muted-foreground px-1.5 py-[1px] rounded border border-border">
                       {t.stances[h.trick.stance]}
                     </span>
-                    <span
-                      className={`text-[0.7rem] font-medium px-2 py-[2px] rounded-[10px] border border-current opacity-85 ${LEVEL_STYLES[h.trick.level].text} ${LEVEL_STYLES[h.trick.level].border}`}
-                    >
-                      {h.trick.level}. {getLevelName(h.trick.level)}
-                    </span>
+                    {(() => {
+                      const hLvl = getEffectiveLevel(h.trick);
+                      return (
+                        <span
+                          className={`text-[0.7rem] font-medium px-2 py-[2px] rounded-[10px] border border-current opacity-85 ${LEVEL_STYLES[hLvl].text} ${LEVEL_STYLES[hLvl].border}`}
+                        >
+                          {hLvl}. {getLevelName(hLvl)}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
               ))}
@@ -991,6 +1046,7 @@ const TrickListModal = ({
   formatNumber,
 }: TrickListModalProps) => {
   const { t, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
+  const { getEffectiveLevel, tricksByEffectiveLevel } = useCommunityLevels();
   const [search, setSearch] = useState("");
   const [selectedLevel, setSelectedLevel] = useState<TrickLevel | "all">("all");
   const [selectedFamily, setSelectedFamily] = useState<TrickFamily | "all">("all");
@@ -1000,7 +1056,7 @@ const TrickListModal = ({
   const filteredTricks = useMemo(() => {
     const q = search.trim().toLowerCase();
     return TRICKS_DATA.filter((item) => {
-      if (selectedLevel !== "all" && item.level !== selectedLevel) return false;
+      if (selectedLevel !== "all" && getEffectiveLevel(item) !== selectedLevel) return false;
       if (selectedFamily !== "all" && item.family !== selectedFamily) return false;
       if (selectedStance !== "all" && item.stance !== selectedStance) return false;
       if (deckMode === "landed" && !landedIds.has(item.id)) return false;
@@ -1008,19 +1064,20 @@ const TrickListModal = ({
       if (q && !item.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [search, selectedLevel, selectedFamily, selectedStance, deckMode, landedIds]);
+  }, [search, selectedLevel, selectedFamily, selectedStance, deckMode, landedIds, getEffectiveLevel]);
 
   const groupedByLevel = useMemo(() => {
     const groups: Partial<Record<TrickLevel, TrickItem[]>> = {};
     for (const item of filteredTricks) {
-      if (!groups[item.level]) groups[item.level] = [];
-      groups[item.level]!.push(item);
+      const lvl = getEffectiveLevel(item);
+      if (!groups[lvl]) groups[lvl] = [];
+      groups[lvl]!.push(item);
     }
     return LEVELS.filter((lvl) => (groups[lvl]?.length ?? 0) > 0).map((lvl) => ({
       level: lvl,
       items: groups[lvl]!,
     }));
-  }, [filteredTricks]);
+  }, [filteredTricks, getEffectiveLevel]);
 
   return (
     <div
@@ -1073,7 +1130,7 @@ const TrickListModal = ({
               <option value="all">{t.deck.levelAll(LEVELS.length)}</option>
               {LEVELS.map((lvl) => (
                 <option key={lvl} value={lvl}>
-                  {lvl}. {getLevelName(lvl)} ({TRICKS_BY_LEVEL[lvl]?.length ?? 0})
+                  {lvl}. {getLevelName(lvl)} ({tricksByEffectiveLevel[lvl]?.length ?? 0})
                 </option>
               ))}
             </select>
@@ -1173,6 +1230,7 @@ const TrickListModal = ({
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${lvlStyle.dot}`} />
                               <span className="text-sm font-bold text-foreground">{item.name}</span>
+                              <CommunityLevelBadge trick={item} compact />
                               <span className="text-[0.68rem] text-muted-foreground">
                                 · {t.stances[item.stance]} · {getFamilyLabel(item.family)}
                               </span>
@@ -1180,6 +1238,20 @@ const TrickListModal = ({
                             {desc && (
                               <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
                             )}
+                            <TrickReportDescriptionControl
+                              trick={item}
+                              isLoggedIn={isLoggedIn}
+                              onOpenAuth={onOpenAuth}
+                              compact
+                              align="start"
+                            />
+                            <TrickLevelVoteControl
+                              trick={item}
+                              isLoggedIn={isLoggedIn}
+                              onOpenAuth={onOpenAuth}
+                              compact
+                              align="start"
+                            />
                             <TrickVideoButtons trick={item} compact align="start" />
                           </div>
 
@@ -1498,19 +1570,23 @@ export default function App() {
   }
   if (screen === "gos-local") {
     return (
-      <LocalGameOfSkate
-        key={resumingGame?.id || "local-new"}
-        onBack={() => {
-          setResumingGame(null);
-          setScreen("gos-menu");
-        }}
-        userId={user?.id ?? null}
-        landedIds={landedIds}
-        markTricksLanded={markTricksLanded}
-        initialSavedGame={resumingGame?.mode === "local" ? resumingGame : null}
-        onSavedGamesChange={refreshSavedGames}
-        onRegisterBackHandler={registerBackHandler}
-      />
+      <>
+        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+        <LocalGameOfSkate
+          key={resumingGame?.id || "local-new"}
+          onBack={() => {
+            setResumingGame(null);
+            setScreen("gos-menu");
+          }}
+          userId={user?.id ?? null}
+          landedIds={landedIds}
+          markTricksLanded={markTricksLanded}
+          initialSavedGame={resumingGame?.mode === "local" ? resumingGame : null}
+          onSavedGamesChange={refreshSavedGames}
+          onRegisterBackHandler={registerBackHandler}
+          onOpenAuth={() => setShowAuthModal(true)}
+        />
+      </>
     );
   }
   if (screen === "deck") {

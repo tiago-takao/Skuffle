@@ -5,7 +5,6 @@ import {
   LEVEL_STYLES,
   STANCES,
   TRICKS_BY_FAMILY,
-  TRICKS_BY_LEVEL,
   TRICKS_DATA,
   type DeckFilterMode,
   type TrickFamily,
@@ -13,6 +12,7 @@ import {
   type TrickLevel,
   type TrickStance,
 } from '../data/tricks';
+import { useCommunityLevels } from '../data/communityLevels';
 import { useLanguage } from '../i18n';
 
 interface FilterPanelProps {
@@ -33,6 +33,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
   showDeckMode = true,
 }) => {
   const { t, getLevelName, getFamilyLabel } = useLanguage();
+  const { tricksByEffectiveLevel } = useCommunityLevels();
   const [showFamilies, setShowFamilies] = useState(false);
 
   const stanceCounts = useMemo(() => {
@@ -177,7 +178,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
           {LEVELS.map((level) => {
             const active = filters.levels.has(level);
             const style = LEVEL_STYLES[level];
-            const count = TRICKS_BY_LEVEL[level]?.length ?? 0;
+            const count = tricksByEffectiveLevel[level]?.length ?? 0;
             return (
               <button
                 key={level}

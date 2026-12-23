@@ -19,6 +19,12 @@ import {
 import { getFriendshipsData, type ProfileItem } from '../social';
 import { FilterPanel } from './FilterPanel';
 import { TrickVideoButtons } from './TrickVideoButtons';
+import {
+  CommunityLevelBadge,
+  TrickLevelVoteControl,
+  TrickReportDescriptionControl,
+} from './TrickCommunityControls';
+import { useCommunityLevels } from '../data/communityLevels';
 import { useLanguage } from '../i18n';
 
 const SKATE = ['S', 'K', 'A', 'T', 'E'] as const;
@@ -37,6 +43,7 @@ interface LocalGameOfSkateProps {
   initialSavedGame?: SavedGameRecord | null;
   onSavedGamesChange?: () => void;
   onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
+  onOpenAuth?: () => void;
 }
 
 export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
@@ -47,8 +54,10 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
   initialSavedGame = null,
   onSavedGamesChange,
   onRegisterBackHandler,
+  onOpenAuth = () => {},
 }) => {
   const { t, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
+  const { effectiveLevelMap, getEffectiveLevel } = useCommunityLevels();
   const isLoggedIn = Boolean(userId);
   const [currentSaveId, setCurrentSaveId] = useState<string>(
     () => initialSavedGame?.id || `local_${Date.now()}`
@@ -169,7 +178,10 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
     }
   }, [snapshot.phase, snapshot.myLandedTrickIds]);
 
-  const pool = useMemo(() => getPool(filters, landedIds), [filters, landedIds]);
+  const pool = useMemo(
+    () => getPool(filters, landedIds, effectiveLevelMap),
+    [filters, landedIds, effectiveLevelMap]
+  );
 
   const validSetupPlayers = useMemo(
     () => setupPlayers.filter((p) => p.name.trim().length > 0),
@@ -603,33 +615,49 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
         {snapshot.phase === 'playing' && currentTrick && (
           <>
             {/* Trick Card */}
-            <div className="bg-card border border-primary/60 rounded-[16px] p-6 text-center flex flex-col items-center gap-3 shadow-[0_0_24px_rgba(249,115,22,0.18)]">
-              <span className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                {t.common.round} {snapshot.round}
-              </span>
-              <div className="flex flex-wrap items-center justify-center gap-1.5">
-                <span
-                  className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current ${LEVEL_STYLES[currentTrick.level].text} ${LEVEL_STYLES[currentTrick.level].border}`}
-                >
-                  {t.trickList.levelHeader(currentTrick.level, getLevelName(currentTrick.level))}
-                </span>
-                <span className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-border text-foreground bg-surface2">
-                  {t.stances[currentTrick.stance]}
-                </span>
-                <span className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-[#A3FF12]/40 text-[#A3FF12]">
-                  {getFamilyLabel(currentTrick.family)}
-                </span>
-              </div>
-              <div className="text-[1.9rem] font-extrabold tracking-[-0.4px] text-foreground leading-tight">
-                {currentTrick.name}
-              </div>
-              {getTrickDescription(currentTrick) && (
-                <p className="text-xs text-muted-foreground leading-relaxed max-w-[560px]">
-                  {getTrickDescription(currentTrick)}
-                </p>
-              )}
-              <TrickVideoButtons trick={currentTrick} />
-            </div>
+            {(() => {
+              const effectiveLevel = getEffectiveLevel(currentTrick);
+              return (
+                <div className="bg-card border border-primary/60 rounded-[16px] p-6 text-center flex flex-col items-center gap-3 shadow-[0_0_24px_rgba(249,115,22,0.18)]">
+                  <span className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
+                    {t.common.round} {snapshot.round}
+                  </span>
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    <span
+                      className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current ${LEVEL_STYLES[effectiveLevel].text} ${LEVEL_STYLES[effectiveLevel].border}`}
+                    >
+                      {t.trickList.levelHeader(effectiveLevel, getLevelName(effectiveLevel))}
+                    </span>
+                    <CommunityLevelBadge trick={currentTrick} />
+                    <span className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-border text-foreground bg-surface2">
+                      {t.stances[currentTrick.stance]}
+                    </span>
+                    <span className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-[#A3FF12]/40 text-[#A3FF12]">
+                      {getFamilyLabel(currentTrick.family)}
+                    </span>
+                  </div>
+                  <div className="text-[1.9rem] font-extrabold tracking-[-0.4px] text-foreground leading-tight">
+                    {currentTrick.name}
+                  </div>
+                  {getTrickDescription(currentTrick) && (
+                    <p className="text-xs text-muted-foreground leading-relaxed max-w-[560px]">
+                      {getTrickDescription(currentTrick)}
+                    </p>
+                  )}
+                  <TrickReportDescriptionControl
+                    trick={currentTrick}
+                    isLoggedIn={isLoggedIn}
+                    onOpenAuth={onOpenAuth}
+                  />
+                  <TrickLevelVoteControl
+                    trick={currentTrick}
+                    isLoggedIn={isLoggedIn}
+                    onOpenAuth={onOpenAuth}
+                  />
+                  <TrickVideoButtons trick={currentTrick} />
+                </div>
+              );
+            })()}
 
             {snapshot.eliminatedNotice && (
               <div className="p-3.5 rounded-xl border border-miss/50 bg-miss/15 text-miss text-sm font-bold text-center">

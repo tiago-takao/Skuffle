@@ -39,6 +39,12 @@ import {
 } from '../data/savedGames';
 import { FilterPanel } from './FilterPanel';
 import { TrickVideoButtons } from './TrickVideoButtons';
+import {
+  CommunityLevelBadge,
+  TrickLevelVoteControl,
+  TrickReportDescriptionControl,
+} from './TrickCommunityControls';
+import { useCommunityLevels } from '../data/communityLevels';
 import { useLanguage } from '../i18n';
 
 const SKATE = ['S', 'K', 'A', 'T', 'E'] as const;
@@ -86,6 +92,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
   onRegisterBackHandler,
 }) => {
   const { t, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
+  const { effectiveLevelMap, getEffectiveLevel } = useCommunityLevels();
   const [games, setGames] = useState<OnlineGameRecord[]>([]);
   const [friends, setFriends] = useState<ProfileItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -387,8 +394,8 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
   };
 
   const invitePool = useMemo(
-    () => getPool(inviteFilters, landedIds),
-    [inviteFilters, landedIds]
+    () => getPool(inviteFilters, landedIds, effectiveLevelMap),
+    [inviteFilters, landedIds, effectiveLevelMap]
   );
 
   const handleSendInvite = async () => {
@@ -450,7 +457,9 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
     setErrorMsg(null);
     try {
       const filters = deserializeFilters(activeGame.filters);
-      const poolIds = getPool({ ...filters, deckMode: 'all' }).map((item) => item.id);
+      const poolIds = getPool({ ...filters, deckMode: 'all' }, undefined, effectiveLevelMap).map(
+        (item) => item.id
+      );
       const updated = await requestOnlineRoll(activeGame.id, poolIds);
       setActiveGame(updated);
       setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
@@ -766,7 +775,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
             const oppSaved = isHost ? activeGame.guest_filters : activeGame.host_filters;
             const oppSerialized = oppSaved || activeGame.filters;
             const intersection = intersectSerializedFilters(mySerialized, oppSerialized);
-            const finalPool = getPool(deserializeFilters(intersection));
+            const finalPool = getPool(deserializeFilters(intersection), undefined, effectiveLevelMap);
             const myReadyStart = Boolean(
               isHost ? activeGame.host_ready_to_start : activeGame.guest_ready_to_start
             );
@@ -1025,16 +1034,20 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       )}
                     </>
                   ) : (
+                    (() => {
+                      const effectiveLevel = getEffectiveLevel(currentTrick);
+                      return (
                     <>
                       <div className="flex flex-wrap items-center justify-center gap-1.5">
                         <span
-                          className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current ${LEVEL_STYLES[currentTrick.level].text} ${LEVEL_STYLES[currentTrick.level].border}`}
+                          className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current ${LEVEL_STYLES[effectiveLevel].text} ${LEVEL_STYLES[effectiveLevel].border}`}
                         >
                           {t.trickList.levelHeader(
-                            currentTrick.level,
-                            getLevelName(currentTrick.level)
+                            effectiveLevel,
+                            getLevelName(effectiveLevel)
                           )}
                         </span>
+                        <CommunityLevelBadge trick={currentTrick} />
                         <span className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-border text-foreground bg-surface2">
                           {t.stances[currentTrick.stance]}
                         </span>
@@ -1050,6 +1063,16 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                           {getTrickDescription(currentTrick)}
                         </p>
                       )}
+                      <TrickReportDescriptionControl
+                        trick={currentTrick}
+                        isLoggedIn={Boolean(userId)}
+                        onOpenAuth={onOpenAuth}
+                      />
+                      <TrickLevelVoteControl
+                        trick={currentTrick}
+                        isLoggedIn={Boolean(userId)}
+                        onOpenAuth={onOpenAuth}
+                      />
                       <TrickVideoButtons trick={currentTrick} />
 
                       <div className="w-full pt-2 border-t border-border flex flex-col gap-2">
@@ -1086,6 +1109,8 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                         )}
                       </div>
                     </>
+                      );
+                    })()
                   )}
                 </div>
               )}

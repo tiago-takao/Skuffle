@@ -436,4 +436,29 @@ export const en: TranslationDict = {
     currentTrick: 'Current trick:',
     resume: '▶ Resume',
   },
+  community: {
+    isLevelRight: 'Is this level right?',
+    communitySetBadge: (votes) => `level set by the community (${votes} votes)`,
+    voteModalTitle: 'Vote on this trick’s level',
+    voteRuleHint:
+      'Another level takes over when it passes the current level with at least 5 votes. Ties keep the current level.',
+    votesCount: (n) => (n === 1 ? '1 vote' : `${n} votes`),
+    yourVote: 'Your vote',
+    loginToVote: 'Sign in to vote on this trick’s level.',
+    voteSaved: 'Vote saved!',
+    voteError: 'Failed to save your vote. Please try again.',
+    reportDescription: 'Report description',
+    reportTitle: 'Suggest description fix',
+    reportPlaceholder:
+      'Write your suggestion or correction for this trick’s description...',
+    reportSend: 'Send',
+    reportSending: 'Sending...',
+    reportCancel: 'Cancel',
+    reportSuccess: 'Thank you! Your suggestion has been sent.',
+    reportDailyLimit:
+      'You have reached the daily limit of 10 reports. Please try again tomorrow.',
+    reportEmpty: 'Please write your suggestion before sending.',
+    reportError: 'Could not send your suggestion. Please try again.',
+    loginToReport: 'Sign in to report an issue with the description.',
+  },
 };

@@ -53,7 +53,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   };
 
   return (
-    <div className="fixed inset-0 bg-black/75 z-[100] flex items-center justify-center p-5 backdrop-blur-[4px]" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/75 z-[200] flex items-center justify-center p-5 backdrop-blur-[4px]" onClick={onClose}>
       <div className="bg-card border border-border rounded-2xl w-full max-w-[400px] p-6 flex flex-col gap-4 animate-modal-in" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-foreground">

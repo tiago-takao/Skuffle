@@ -436,4 +436,29 @@ export const pt: TranslationDict = {
     currentTrick: 'Manobra atual:',
     resume: '▶ Retomar',
   },
+  community: {
+    isLevelRight: 'Este nível está certo?',
+    communitySetBadge: (votes) => `nível definido pela comunidade (${votes} votos)`,
+    voteModalTitle: 'Votar no nível desta manobra',
+    voteRuleHint:
+      'Outro nível assume quando passar os votos do nível vigente com no mínimo 5 votos. Empate mantém o atual.',
+    votesCount: (n) => (n === 1 ? '1 voto' : `${n} votos`),
+    yourVote: 'Seu voto',
+    loginToVote: 'Entre na sua conta para votar no nível desta manobra.',
+    voteSaved: 'Voto registrado!',
+    voteError: 'Erro ao salvar seu voto. Tente novamente.',
+    reportDescription: 'Relatar descrição',
+    reportTitle: 'Sugerir correção na descrição',
+    reportPlaceholder:
+      'Escreva sua sugestão ou correção para a descrição desta manobra...',
+    reportSend: 'Enviar',
+    reportSending: 'Enviando...',
+    reportCancel: 'Cancelar',
+    reportSuccess: 'Obrigado! Sua sugestão foi enviada.',
+    reportDailyLimit:
+      'Você atingiu o limite de 10 relatos por dia. Tente novamente amanhã.',
+    reportEmpty: 'Escreva sua sugestão antes de enviar.',
+    reportError: 'Não foi possível enviar sua sugestão. Tente novamente.',
+    loginToReport: 'Entre na sua conta para relatar um problema na descrição.',
+  },
 };

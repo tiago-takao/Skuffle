@@ -378,4 +378,26 @@ export interface TranslationDict {
     currentTrick: string;
     resume: string;
   };
+  community: {
+    isLevelRight: string;
+    communitySetBadge: (votes: number) => string;
+    voteModalTitle: string;
+    voteRuleHint: string;
+    votesCount: (n: number) => string;
+    yourVote: string;
+    loginToVote: string;
+    voteSaved: string;
+    voteError: string;
+    reportDescription: string;
+    reportTitle: string;
+    reportPlaceholder: string;
+    reportSend: string;
+    reportSending: string;
+    reportCancel: string;
+    reportSuccess: string;
+    reportDailyLimit: string;
+    reportEmpty: string;
+    reportError: string;
+    loginToReport: string;
+  };
 }
