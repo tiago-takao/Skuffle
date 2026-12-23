@@ -51,6 +51,9 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
   const [viewingProofVideos, setViewingProofVideos] = useState<Map<number, UserProofVideo>>(
     new Map()
   );
+  const [viewingPercentages, setViewingPercentages] = useState<Map<number, number>>(
+    new Map()
+  );
   const [loadingViewingDeck, setLoadingViewingDeck] = useState(false);
   const [viewingDeckError, setViewingDeckError] = useState<string | null>(null);
 
@@ -169,7 +172,8 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
     try {
       const state = await fetchUserDeckState(profile.id);
       setViewingDeckIds(state.landedIds);
-      setViewingProofVideos(state.proofVideos);
+      setViewingProofVideos(state.bestApprovedVideos);
+      setViewingPercentages(state.trickPercentages);
     } catch {
       setViewingDeckError(t.deck.loadingDeck);
     } finally {
@@ -189,6 +193,7 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
         subtitle={viewingUser.display_name || undefined}
         landedIds={viewingDeckIds}
         proofVideos={viewingProofVideos}
+        trickPercentages={viewingPercentages}
         loading={loadingViewingDeck}
         errorMsg={viewingDeckError}
         readOnly

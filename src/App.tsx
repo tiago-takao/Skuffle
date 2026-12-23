@@ -26,6 +26,8 @@ import { DeckView } from "./components/DeckView";
 import { TrickVideoButtons } from "./components/TrickVideoButtons";
 import { TrickDetailModal } from "./components/TrickDetailModal";
 import { FeedScreen } from "./components/FeedScreen";
+import { AdminValidationQueue } from "./components/AdminValidationQueue";
+import { fetchPendingValidationCount } from "./data/trickVideos";
 import {
   CommunityLevelBadge,
   TrickLevelVoteControl,
@@ -1337,6 +1339,7 @@ type Screen =
   | "gos-saved"
   | "deck"
   | "feed"
+  | "admin-validation"
   | "donate"
   | "friends"
   | "settings";
@@ -1416,29 +1419,52 @@ export default function App() {
 
   const {
     user,
+    isAdmin,
     landedIds,
     unverifiedIds,
     proofVideos,
+    consistencyVideos,
+    bestApprovedVideos,
+    trickPercentages,
     loading: deckLoading,
     busyTrickId,
     deckError,
     isLanded,
     toggleTrick,
     saveProofVideo,
+    saveConsistencyVideo,
     removeProofVideo,
     markTricksLanded,
   } = useUserDeck();
 
   const [detailTrick, setDetailTrick] = useState<TrickItem | null>(null);
   const [feedRevision, setFeedRevision] = useState(0);
+  const [pendingAdminCount, setPendingAdminCount] = useState(0);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setPendingAdminCount(0);
+      return;
+    }
+    fetchPendingValidationCount().then(setPendingAdminCount).catch(() => {});
+  }, [isAdmin, feedRevision]);
 
   const handleSaveProofVideo = useCallback(
-    async (trickId: number, url: string) => {
-      const saved = await saveProofVideo(trickId, url);
+    async (trick: TrickItem, effectiveLevel: TrickLevel, url: string) => {
+      const saved = await saveProofVideo(trick, effectiveLevel, url);
       setFeedRevision((r) => r + 1);
       return saved;
     },
     [saveProofVideo]
+  );
+
+  const handleSaveConsistencyVideo = useCallback(
+    async (trick: TrickItem, effectiveLevel: TrickLevel, url: string) => {
+      const saved = await saveConsistencyVideo(trick, effectiveLevel, url);
+      setFeedRevision((r) => r + 1);
+      return saved;
+    },
+    [saveConsistencyVideo]
   );
 
   const handleRemoveProofVideo = useCallback(
@@ -1471,8 +1497,11 @@ export default function App() {
       onClose={() => setDetailTrick(null)}
       userId={user?.id ?? null}
       myProofVideo={detailTrick ? proofVideos.get(detailTrick.id) : undefined}
+      myConsistencyVideo={detailTrick ? consistencyVideos.get(detailTrick.id) : undefined}
+      effectivePct={detailTrick ? trickPercentages.get(detailTrick.id) ?? 0 : 0}
       isUnverified={detailTrick ? unverifiedIds.has(detailTrick.id) : false}
       onSaveProofVideo={handleSaveProofVideo}
+      onSaveConsistencyVideo={handleSaveConsistencyVideo}
       onRemoveProofVideo={handleRemoveProofVideo}
       onOpenAuth={() => setShowAuthModal(true)}
     />
@@ -1723,7 +1752,9 @@ export default function App() {
           subtitle={user.email || undefined}
           landedIds={landedIds}
           unverifiedIds={unverifiedIds}
-          proofVideos={proofVideos}
+          proofVideos={bestApprovedVideos}
+          consistencyVideos={consistencyVideos}
+          trickPercentages={trickPercentages}
           loading={deckLoading}
           errorMsg={deckError}
           busyTrickId={busyTrickId}
@@ -1751,6 +1782,17 @@ export default function App() {
       </>
     );
   }
+  if (screen === "admin-validation" && isAdmin) {
+    return (
+      <AdminValidationQueue
+        onBack={() => {
+          setFeedRevision((r) => r + 1);
+          setScreen("home");
+        }}
+        onPendingCountChange={setPendingAdminCount}
+      />
+    );
+  }
   if (screen === "donate") return <Donate onBack={() => setScreen("home")} />;
   if (screen === "friends") {
     return (
@@ -1766,14 +1808,24 @@ export default function App() {
       <InstallPrompt />
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => setScreen("friends")} />
 
-      {/* Top Bar: Settings + Auth/Friends */}
-      <div className="w-full max-w-[700px] px-6 pt-4 flex items-center justify-between gap-2">
-        <button
-          onClick={() => setScreen("settings")}
-          className="px-3 py-1.5 rounded-lg border border-border bg-card text-muted-foreground text-xs font-semibold hover:border-primary hover:text-primary transition-all"
-        >
-          ⚙️ {t.home.settings}
-        </button>
+      {/* Top Bar: Settings + Admin Queue (if admin) + Auth/Friends */}
+      <div className="w-full max-w-[700px] px-6 pt-4 flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setScreen("settings")}
+            className="px-3 py-1.5 rounded-lg border border-border bg-card text-muted-foreground text-xs font-semibold hover:border-primary hover:text-primary transition-all"
+          >
+            ⚙️ {t.home.settings}
+          </button>
+          {isAdmin && (
+            <button
+              onClick={() => setScreen("admin-validation")}
+              className="px-3 py-1.5 rounded-lg border border-amber-400/50 bg-amber-400/10 text-amber-300 text-xs font-bold hover:bg-amber-400/20 transition-all"
+            >
+              🛡️ {t.deckGame.adminButton(pendingAdminCount)}
+            </button>
+          )}
+        </div>
 
         {user ? (
           <button

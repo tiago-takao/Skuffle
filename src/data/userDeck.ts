@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabase';
+import type { TrickItem, TrickLevel } from './tricks';
 import {
   deleteMyTrickVideo,
-  fetchUserProofVideos,
-  upsertMyTrickVideo,
+  fetchIsAdmin,
+  fetchUserAllVideos,
+  submitTrickVideo,
   type UserProofVideo,
 } from './trickVideos';
 
@@ -23,33 +25,83 @@ export interface UserDeckSnapshot {
   landedIds: Set<number>;
   unverifiedIds: Set<number>;
   proofVideos: Map<number, UserProofVideo>;
+  consistencyVideos: Map<number, UserProofVideo>;
+  bestApprovedVideos: Map<number, UserProofVideo>;
+  trickPercentages: Map<number, number>;
 }
 
 export async function fetchUserDeckState(userId: string): Promise<UserDeckSnapshot> {
-  const [tricksRes, videosMap] = await Promise.all([
+  const [tricksRes, allVideos] = await Promise.all([
     supabase
       .from('user_tricks')
-      .select('trick_id')
+      .select('trick_id, landed, proof_status, effective_pct')
       .eq('user_id', userId)
       .eq('landed', true),
-    fetchUserProofVideos(userId),
+    fetchUserAllVideos(userId),
   ]);
 
   if (tricksRes.error) throw tricksRes.error;
 
+  const proofVideos = new Map<number, UserProofVideo>();
+  const consistencyVideos = new Map<number, UserProofVideo>();
+  const bestApprovedVideos = new Map<number, UserProofVideo>();
+  const bestApprovedPct = new Map<number, number>();
+  const anyVideoTricks = new Set<number>();
+
+  for (const v of allVideos) {
+    anyVideoTricks.add(v.trick_id);
+    if (v.video_type === 'proof' && !proofVideos.has(v.trick_id)) {
+      proofVideos.set(v.trick_id, v);
+    }
+    if (v.video_type === 'consistency' && !consistencyVideos.has(v.trick_id)) {
+      consistencyVideos.set(v.trick_id, v);
+    }
+    if (v.status === 'approved') {
+      const pct =
+        v.video_type === 'consistency'
+          ? Math.max(10, (v.consistency_hits ?? 0) * 10)
+          : 10;
+      const curBest = bestApprovedPct.get(v.trick_id) ?? 0;
+      if (!bestApprovedVideos.has(v.trick_id) || pct > curBest) {
+        bestApprovedVideos.set(v.trick_id, v);
+        bestApprovedPct.set(v.trick_id, pct);
+      }
+    }
+  }
+
   const landedIds = new Set<number>();
-  for (const trickId of videosMap.keys()) {
+  const trickPercentages = new Map<number, number>();
+  for (const [trickId, pct] of bestApprovedPct.entries()) {
     landedIds.add(trickId);
+    trickPercentages.set(trickId, pct);
   }
 
   const unverifiedIds = new Set<number>();
-  for (const row of (tricksRes.data as { trick_id: number }[]) || []) {
-    if (!videosMap.has(row.trick_id)) {
+  for (const row of (tricksRes.data as Array<{
+    trick_id: number;
+    proof_status: string | null;
+    effective_pct?: number;
+  }>) || []) {
+    if (landedIds.has(row.trick_id)) {
+      if (typeof row.effective_pct === 'number' && row.effective_pct >= 10) {
+        trickPercentages.set(
+          row.trick_id,
+          Math.max(trickPercentages.get(row.trick_id) ?? 10, row.effective_pct)
+        );
+      }
+    } else if (!anyVideoTricks.has(row.trick_id)) {
       unverifiedIds.add(row.trick_id);
     }
   }
 
-  return { landedIds, unverifiedIds, proofVideos: videosMap };
+  return {
+    landedIds,
+    unverifiedIds,
+    proofVideos,
+    consistencyVideos,
+    bestApprovedVideos,
+    trickPercentages,
+  };
 }
 
 export async function fetchUserLandedTricks(userId: string): Promise<Set<number>> {
@@ -59,30 +111,56 @@ export async function fetchUserLandedTricks(userId: string): Promise<Set<number>
 
 export function useUserDeck() {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [landedIds, setLandedIds] = useState<Set<number>>(new Set());
   const [unverifiedIds, setUnverifiedIds] = useState<Set<number>>(new Set());
   const [proofVideos, setProofVideos] = useState<Map<number, UserProofVideo>>(new Map());
+  const [consistencyVideos, setConsistencyVideos] = useState<Map<number, UserProofVideo>>(
+    new Map()
+  );
+  const [bestApprovedVideos, setBestApprovedVideos] = useState<Map<number, UserProofVideo>>(
+    new Map()
+  );
+  const [trickPercentages, setTrickPercentages] = useState<Map<number, number>>(new Map());
   const [loading, setLoading] = useState(true);
   const [busyTrickId, setBusyTrickId] = useState<number | null>(null);
   const [deckError, setDeckError] = useState<string | null>(null);
 
-  const loadDeck = useCallback(async (uid: string) => {
-    setLoading(true);
-    setDeckError(null);
-    try {
-      const state = await fetchUserDeckState(uid);
-      setLandedIds(state.landedIds);
-      setUnverifiedIds(state.unverifiedIds);
-      setProofVideos(state.proofVideos);
-    } catch (err) {
-      setDeckError(formatSupabaseError(err));
-      setLandedIds(new Set());
-      setUnverifiedIds(new Set());
-      setProofVideos(new Map());
-    } finally {
-      setLoading(false);
-    }
+  const resetDeckState = useCallback(() => {
+    setIsAdmin(false);
+    setLandedIds(new Set());
+    setUnverifiedIds(new Set());
+    setProofVideos(new Map());
+    setConsistencyVideos(new Map());
+    setBestApprovedVideos(new Map());
+    setTrickPercentages(new Map());
   }, []);
+
+  const loadDeck = useCallback(
+    async (uid: string) => {
+      setLoading(true);
+      setDeckError(null);
+      try {
+        const [state, adminFlag] = await Promise.all([
+          fetchUserDeckState(uid),
+          fetchIsAdmin(uid),
+        ]);
+        setIsAdmin(adminFlag);
+        setLandedIds(state.landedIds);
+        setUnverifiedIds(state.unverifiedIds);
+        setProofVideos(state.proofVideos);
+        setConsistencyVideos(state.consistencyVideos);
+        setBestApprovedVideos(state.bestApprovedVideos);
+        setTrickPercentages(state.trickPercentages);
+      } catch (err) {
+        setDeckError(formatSupabaseError(err));
+        resetDeckState();
+      } finally {
+        setLoading(false);
+      }
+    },
+    [resetDeckState]
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -96,9 +174,7 @@ export function useUserDeck() {
         if (u) {
           loadDeck(u.id);
         } else {
-          setLandedIds(new Set());
-          setUnverifiedIds(new Set());
-          setProofVideos(new Map());
+          resetDeckState();
           setLoading(false);
         }
       })
@@ -116,9 +192,7 @@ export function useUserDeck() {
         if (u) {
           loadDeck(u.id);
         } else {
-          setLandedIds(new Set());
-          setUnverifiedIds(new Set());
-          setProofVideos(new Map());
+          resetDeckState();
           setDeckError(null);
           setLoading(false);
         }
@@ -129,7 +203,7 @@ export function useUserDeck() {
       mounted = false;
       subscription.subscription.unsubscribe();
     };
-  }, [loadDeck]);
+  }, [loadDeck, resetDeckState]);
 
   const isLanded = useCallback(
     (trickId: number): boolean => landedIds.has(trickId),
@@ -137,34 +211,53 @@ export function useUserDeck() {
   );
 
   const saveProofVideo = useCallback(
-    async (trickId: number, rawUrl: string): Promise<UserProofVideo> => {
+    async (
+      trick: TrickItem,
+      effectiveLevel: TrickLevel,
+      rawUrl: string
+    ): Promise<UserProofVideo> => {
       if (!user) throw new Error('AUTH_REQUIRED');
-      setBusyTrickId(trickId);
+      setBusyTrickId(trick.id);
       setDeckError(null);
       try {
-        const saved = await upsertMyTrickVideo(trickId, rawUrl);
-        setProofVideos((prev) => {
-          const next = new Map(prev);
-          next.set(trickId, saved);
-          return next;
+        const saved = await submitTrickVideo({
+          trick,
+          effectiveLevel,
+          rawUrl,
+          videoType: 'proof',
         });
-        setLandedIds((prev) => {
-          const next = new Set(prev);
-          next.add(trickId);
-          return next;
-        });
-        setUnverifiedIds((prev) => {
-          if (!prev.has(trickId)) return prev;
-          const next = new Set(prev);
-          next.delete(trickId);
-          return next;
-        });
+        await loadDeck(user.id);
         return saved;
       } finally {
         setBusyTrickId(null);
       }
     },
-    [user]
+    [user, loadDeck]
+  );
+
+  const saveConsistencyVideo = useCallback(
+    async (
+      trick: TrickItem,
+      effectiveLevel: TrickLevel,
+      rawUrl: string
+    ): Promise<UserProofVideo> => {
+      if (!user) throw new Error('AUTH_REQUIRED');
+      setBusyTrickId(trick.id);
+      setDeckError(null);
+      try {
+        const saved = await submitTrickVideo({
+          trick,
+          effectiveLevel,
+          rawUrl,
+          videoType: 'consistency',
+        });
+        await loadDeck(user.id);
+        return saved;
+      } finally {
+        setBusyTrickId(null);
+      }
+    },
+    [user, loadDeck]
   );
 
   const removeProofVideo = useCallback(
@@ -173,23 +266,8 @@ export function useUserDeck() {
       setBusyTrickId(trickId);
       setDeckError(null);
       try {
-        await deleteMyTrickVideo(trickId);
-        setProofVideos((prev) => {
-          const next = new Map(prev);
-          next.delete(trickId);
-          return next;
-        });
-        setLandedIds((prev) => {
-          const next = new Set(prev);
-          next.delete(trickId);
-          return next;
-        });
-        setUnverifiedIds((prev) => {
-          if (!prev.has(trickId)) return prev;
-          const next = new Set(prev);
-          next.delete(trickId);
-          return next;
-        });
+        await deleteMyTrickVideo(trickId, 'proof');
+        await loadDeck(user.id);
       } catch (err) {
         setDeckError(formatSupabaseError(err));
         throw err;
@@ -197,7 +275,7 @@ export function useUserDeck() {
         setBusyTrickId(null);
       }
     },
-    [user]
+    [user, loadDeck]
   );
 
   const toggleTrick = useCallback(
@@ -233,23 +311,26 @@ export function useUserDeck() {
         setDeckError(formatSupabaseError(error));
         throw error;
       }
-      // Tricks without proof video go to unverifiedIds and do NOT count as landed until a link is added.
       setUnverifiedIds((prev) => {
         const next = new Set(prev);
         for (const id of trickIds) {
-          if (!proofVideos.has(id)) next.add(id);
+          if (!landedIds.has(id)) next.add(id);
         }
         return next;
       });
     },
-    [user, proofVideos]
+    [user, landedIds]
   );
 
   return {
     user,
+    isAdmin,
     landedIds,
     unverifiedIds,
     proofVideos,
+    consistencyVideos,
+    bestApprovedVideos,
+    trickPercentages,
     loading,
     busyTrickId,
     deckError,
@@ -257,6 +338,7 @@ export function useUserDeck() {
     isLanded,
     toggleTrick,
     saveProofVideo,
+    saveConsistencyVideo,
     removeProofVideo,
     markTricksLanded,
     refreshDeck,

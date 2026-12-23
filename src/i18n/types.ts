@@ -468,4 +468,36 @@ export interface TranslationDict {
     emptyFriendsNoVideosDesc: string;
     addFriendsButton: string;
   };
+  deckGame: {
+    statusPending: string;
+    statusApproved: string;
+    statusRejected: string;
+    rejectedReasonLabel: (reason: string) => string;
+    pctBadge: (pct: number) => string;
+    consistencyButton: string;
+    consistencyTitle: string;
+    consistencyRules: string;
+    consistencySubmit: string;
+    consistencySubmitting: string;
+    consistencySubmitted: string;
+    proofSubmittedPending: string;
+    currentEffectivePct: (pct: number) => string;
+    hitsResult: (hits: number) => string;
+    pendingSectionTitle: (n: number) => string;
+    pendingSectionDesc: string;
+    openToResubmit: string;
+    adminButton: (pendingCount: number) => string;
+    adminTitle: string;
+    adminEmpty: string;
+    adminLoading: string;
+    adminTypeProof: string;
+    adminTypeConsistency: string;
+    adminHitsLabel: string;
+    adminApprove: string;
+    adminReject: string;
+    adminRejectPlaceholder: string;
+    adminRejectReasonRequired: string;
+    adminConfirmReject: string;
+    adminReviewError: string;
+  };
 }

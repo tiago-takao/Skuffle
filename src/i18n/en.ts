@@ -536,4 +536,41 @@ export const en: TranslationDict = {
       'When you or your friends post proof videos, they will show up here.',
     addFriendsButton: 'Add friends',
   },
+  deckGame: {
+    statusPending: 'Awaiting review',
+    statusApproved: 'Approved',
+    statusRejected: 'Rejected',
+    rejectedReasonLabel: (reason) => `Reason: ${reason}`,
+    pctBadge: (pct) => `${pct}% in game`,
+    consistencyButton: 'Consistency challenge',
+    consistencyTitle: 'Consistency challenge (10 attempts)',
+    consistencyRules:
+      'Record a single uncut video (max 15 minutes) with 10 consecutive attempts of this trick. Each approved land is worth 10% (e.g. 6/10 = 60%). Your best approved score counts, with a 10% minimum.',
+    consistencySubmit: 'Submit consistency challenge',
+    consistencySubmitting: 'Submitting...',
+    consistencySubmitted:
+      'Challenge submitted! It is awaiting admin review and your current percentage will not change until approved.',
+    proofSubmittedPending:
+      'Video submitted! It is awaiting admin review. The trick will be marked in your deck once approved.',
+    currentEffectivePct: (pct) => `Current percentage: ${pct}%`,
+    hitsResult: (hits) => `${hits}/10 landed`,
+    pendingSectionTitle: (n) => `Videos in review / rejected (${n})`,
+    pendingSectionDesc:
+      'Pending or rejected videos do not count as landed until approved.',
+    openToResubmit: 'Open / Resubmit',
+    adminButton: (pendingCount) =>
+      pendingCount > 0 ? `Validation (${pendingCount})` : 'Validation',
+    adminTitle: 'Validation queue (Admin)',
+    adminEmpty: 'No pending videos in the queue!',
+    adminLoading: 'Loading validation queue...',
+    adminTypeProof: 'Simple proof (10%)',
+    adminTypeConsistency: 'Consistency challenge (0–10)',
+    adminHitsLabel: 'Landed (0 to 10):',
+    adminApprove: 'Approve',
+    adminReject: 'Reject',
+    adminRejectPlaceholder: 'Short rejection reason...',
+    adminRejectReasonRequired: 'Please enter a short rejection reason.',
+    adminConfirmReject: 'Confirm rejection',
+    adminReviewError: 'Could not complete the review.',
+  },
 };

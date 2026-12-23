@@ -536,4 +536,41 @@ export const pt: TranslationDict = {
       'Quando você ou seus amigos postarem vídeos de comprovação, eles aparecerão aqui.',
     addFriendsButton: 'Adicionar amigos',
   },
+  deckGame: {
+    statusPending: 'Aguardando validação',
+    statusApproved: 'Aprovado',
+    statusRejected: 'Rejeitado',
+    rejectedReasonLabel: (reason) => `Motivo: ${reason}`,
+    pctBadge: (pct) => `${pct}% no game`,
+    consistencyButton: 'Desafio de consistência',
+    consistencyTitle: 'Desafio de consistência (10 tentativas)',
+    consistencyRules:
+      'Grave um vídeo de no máximo 15 minutos, sem cortes, com 10 tentativas seguidas desta manobra. Cada acerto aprovado vale 10% (ex.: 6/10 = 60%). Vale seu melhor resultado aprovado, com mínimo de 10%.',
+    consistencySubmit: 'Enviar desafio de consistência',
+    consistencySubmitting: 'Enviando...',
+    consistencySubmitted:
+      'Desafio enviado! Ele ficará aguardando validação do admin e sua porcentagem atual não muda até a aprovação.',
+    proofSubmittedPending:
+      'Vídeo enviado! Ele está aguardando validação do admin. A manobra será marcada no seu deck assim que for aprovada.',
+    currentEffectivePct: (pct) => `Porcentagem vigente: ${pct}%`,
+    hitsResult: (hits) => `${hits}/10 acertos`,
+    pendingSectionTitle: (n) => `Vídeos em validação / revisão (${n})`,
+    pendingSectionDesc:
+      'Vídeos pendentes ou rejeitados ainda não contam como mandados até aprovação.',
+    openToResubmit: 'Abrir / Reenviar',
+    adminButton: (pendingCount) =>
+      pendingCount > 0 ? `Validação (${pendingCount})` : 'Validação',
+    adminTitle: 'Fila de validação (Admin)',
+    adminEmpty: 'Nenhum vídeo pendente na fila!',
+    adminLoading: 'Carregando fila de validação...',
+    adminTypeProof: 'Comprovação simples (10%)',
+    adminTypeConsistency: 'Desafio de consistência (0–10)',
+    adminHitsLabel: 'Acertos (0 a 10):',
+    adminApprove: 'Aprovar',
+    adminReject: 'Rejeitar',
+    adminRejectPlaceholder: 'Motivo curto da rejeição...',
+    adminRejectReasonRequired: 'Informe um motivo curto para rejeitar.',
+    adminConfirmReject: 'Confirmar rejeição',
+    adminReviewError: 'Não foi possível concluir a revisão.',
+  },
 };

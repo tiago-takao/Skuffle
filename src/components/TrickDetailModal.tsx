@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { LEVEL_STYLES, type TrickItem } from '../data/tricks';
+import { LEVEL_STYLES, type TrickItem, type TrickLevel } from '../data/tricks';
 import { useCommunityLevels } from '../data/communityLevels';
 import {
   fetchTrickVideos,
@@ -21,8 +21,19 @@ interface TrickDetailModalProps {
   onClose: () => void;
   userId: string | null;
   myProofVideo?: UserProofVideo;
+  myConsistencyVideo?: UserProofVideo;
+  effectivePct?: number;
   isUnverified?: boolean;
-  onSaveProofVideo: (trickId: number, url: string) => Promise<UserProofVideo>;
+  onSaveProofVideo: (
+    trick: TrickItem,
+    effectiveLevel: TrickLevel,
+    url: string
+  ) => Promise<UserProofVideo>;
+  onSaveConsistencyVideo: (
+    trick: TrickItem,
+    effectiveLevel: TrickLevel,
+    url: string
+  ) => Promise<UserProofVideo>;
   onRemoveProofVideo: (trickId: number) => Promise<void>;
   onOpenAuth: () => void;
 }
@@ -33,8 +44,11 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
   onClose,
   userId,
   myProofVideo,
+  myConsistencyVideo,
+  effectivePct = 0,
   isUnverified = false,
   onSaveProofVideo,
+  onSaveConsistencyVideo,
   onRemoveProofVideo,
   onOpenAuth,
 }) => {
@@ -48,6 +62,13 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
   const [urlFeedback, setUrlFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null
   );
+
+  const [consistencyInput, setConsistencyInput] = useState('');
+  const [savingConsistency, setSavingConsistency] = useState(false);
+  const [consistencyFeedback, setConsistencyFeedback] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
 
   const [videos, setVideos] = useState<TrickVideoItem[]>([]);
   const [loadingVideos, setLoadingVideos] = useState(false);
@@ -70,10 +91,14 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
     if (isOpen && trick) {
       setUrlInput(myProofVideo?.video_url || '');
       setUrlFeedback(null);
+      setConsistencyInput(
+        myConsistencyVideo?.status === 'pending' ? myConsistencyVideo.video_url : ''
+      );
+      setConsistencyFeedback(null);
       setSearchUser('');
       loadVideos();
     }
-  }, [isOpen, trick, myProofVideo?.video_url, loadVideos]);
+  }, [isOpen, trick, myProofVideo?.video_url, myConsistencyVideo?.video_url, myConsistencyVideo?.status, loadVideos]);
 
   const filteredVideos = useMemo(() => {
     const q = searchUser.trim().toLowerCase().replace(/^@/, '');
@@ -91,6 +116,32 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
   const lvlStyle = LEVEL_STYLES[effectiveLevel];
   const desc = getTrickDescription(trick);
 
+  const renderStatusBadge = (video?: UserProofVideo) => {
+    if (!video) return null;
+    if (video.status === 'approved') {
+      return (
+        <span className="text-[0.68rem] font-semibold px-2 py-0.5 rounded-full border border-hit/40 bg-hit/10 text-hit">
+          ✓ {t.deckGame.statusApproved}
+          {video.video_type === 'consistency' && video.consistency_hits !== null
+            ? ` · ${t.deckGame.hitsResult(video.consistency_hits)}`
+            : ''}
+        </span>
+      );
+    }
+    if (video.status === 'pending') {
+      return (
+        <span className="text-[0.68rem] font-semibold px-2 py-0.5 rounded-full border border-amber-400/40 bg-amber-400/10 text-amber-300">
+          ⏳ {t.deckGame.statusPending}
+        </span>
+      );
+    }
+    return (
+      <span className="text-[0.68rem] font-semibold px-2 py-0.5 rounded-full border border-miss/40 bg-miss/10 text-miss">
+        ✕ {t.deckGame.statusRejected}
+      </span>
+    );
+  };
+
   const handleSaveLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isLoggedIn) {
@@ -100,8 +151,8 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
     setSavingUrl(true);
     setUrlFeedback(null);
     try {
-      await onSaveProofVideo(trick.id, urlInput);
-      setUrlFeedback({ type: 'ok', text: t.proofVideos.linkSaved });
+      await onSaveProofVideo(trick, effectiveLevel, urlInput);
+      setUrlFeedback({ type: 'ok', text: t.deckGame.proofSubmittedPending });
       await loadVideos();
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
@@ -114,6 +165,32 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
       }
     } finally {
       setSavingUrl(false);
+    }
+  };
+
+  const handleSaveConsistency = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isLoggedIn) {
+      onOpenAuth();
+      return;
+    }
+    setSavingConsistency(true);
+    setConsistencyFeedback(null);
+    try {
+      await onSaveConsistencyVideo(trick, effectiveLevel, consistencyInput);
+      setConsistencyFeedback({ type: 'ok', text: t.deckGame.consistencySubmitted });
+      await loadVideos();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'AUTH_REQUIRED') {
+        onOpenAuth();
+      } else if (msg === 'INVALID_URL') {
+        setConsistencyFeedback({ type: 'err', text: t.proofVideos.invalidUrlError });
+      } else {
+        setConsistencyFeedback({ type: 'err', text: t.proofVideos.saveError });
+      }
+    } finally {
+      setSavingConsistency(false);
     }
   };
 
@@ -155,6 +232,11 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
                 {t.trickList.levelHeader(effectiveLevel, getLevelName(effectiveLevel))}
               </span>
               <CommunityLevelBadge trick={trick} compact />
+              {effectivePct >= 10 && (
+                <span className="text-[0.68rem] font-bold px-2.5 py-[2px] rounded-[20px] border border-[#A3FF12]/50 bg-[#A3FF12]/10 text-[#A3FF12]">
+                  {t.deckGame.pctBadge(effectivePct)}
+                </span>
+              )}
               <span className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] px-2 py-[2px] rounded-[20px] border border-border text-foreground bg-surface2">
                 {t.stances[trick.stance]}
               </span>
@@ -211,12 +293,20 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
               <h3 className="text-sm font-bold text-foreground">
                 {t.proofVideos.myProofTitle}
               </h3>
-              {isUnverified && !myProofVideo && (
-                <span className="text-[0.68rem] font-semibold px-2 py-0.5 rounded-full border border-amber-400/50 bg-amber-400/10 text-amber-300">
-                  ⚠ {t.proofVideos.unverifiedBadge}
-                </span>
-              )}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {renderStatusBadge(myProofVideo)}
+                {isUnverified && !myProofVideo && (
+                  <span className="text-[0.68rem] font-semibold px-2 py-0.5 rounded-full border border-amber-400/50 bg-amber-400/10 text-amber-300">
+                    ⚠ {t.proofVideos.unverifiedBadge}
+                  </span>
+                )}
+              </div>
             </div>
+            {myProofVideo?.status === 'rejected' && myProofVideo.rejection_reason && (
+              <div className="text-xs text-miss bg-miss/10 border border-miss/30 rounded-lg px-3 py-2">
+                {t.deckGame.rejectedReasonLabel(myProofVideo.rejection_reason)}
+              </div>
+            )}
             <p className="text-xs text-muted-foreground leading-relaxed">
               {t.proofVideos.proofRequiredHint}
             </p>
@@ -275,6 +365,72 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
                   )}
                 </div>
               </form>
+            )}
+          </div>
+
+          {/* Consistency Challenge Box */}
+          <div className="bg-surface2 border border-[#A3FF12]/40 rounded-xl p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h3 className="text-sm font-bold text-[#A3FF12]">
+                🎯 {t.deckGame.consistencyTitle}
+              </h3>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {effectivePct >= 10 && (
+                  <span className="text-[0.68rem] font-bold text-foreground">
+                    {t.deckGame.currentEffectivePct(effectivePct)}
+                  </span>
+                )}
+                {renderStatusBadge(myConsistencyVideo)}
+              </div>
+            </div>
+            {myConsistencyVideo?.status === 'rejected' &&
+              myConsistencyVideo.rejection_reason && (
+                <div className="text-xs text-miss bg-miss/10 border border-miss/30 rounded-lg px-3 py-2">
+                  {t.deckGame.rejectedReasonLabel(myConsistencyVideo.rejection_reason)}
+                </div>
+              )}
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {t.deckGame.consistencyRules}
+            </p>
+
+            {isLoggedIn ? (
+              <form onSubmit={handleSaveConsistency} className="flex flex-col gap-2.5">
+                <input
+                  type="url"
+                  value={consistencyInput}
+                  onChange={(e) => setConsistencyInput(e.target.value)}
+                  placeholder={t.proofVideos.pasteUrlPlaceholder}
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-card text-foreground text-xs focus:border-[#A3FF12] outline-none"
+                />
+                {consistencyFeedback && (
+                  <div
+                    className={`text-xs font-medium px-3 py-2 rounded-lg border ${
+                      consistencyFeedback.type === 'ok'
+                        ? 'border-hit/40 bg-hit/10 text-hit'
+                        : 'border-miss/40 bg-miss/10 text-miss'
+                    }`}
+                  >
+                    {consistencyFeedback.text}
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={savingConsistency}
+                  className="self-start px-4 py-2 rounded-lg bg-[#A3FF12] text-black text-xs font-bold hover:opacity-90 disabled:opacity-50"
+                >
+                  {savingConsistency
+                    ? t.deckGame.consistencySubmitting
+                    : t.deckGame.consistencySubmit}
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="self-start px-4 py-2 rounded-lg border border-[#A3FF12]/50 text-[#A3FF12] text-xs font-bold hover:bg-[#A3FF12]/10"
+              >
+                {t.proofVideos.loginToPost}
+              </button>
             )}
           </div>
 

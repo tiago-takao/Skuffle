@@ -1,6 +1,9 @@
 import { supabase } from '../supabase';
+import type { TrickItem, TrickLevel } from './tricks';
 
 export type VideoPlatform = 'instagram' | 'youtube' | 'tiktok' | 'other';
+export type VideoType = 'proof' | 'consistency';
+export type VideoStatus = 'pending' | 'approved' | 'rejected';
 
 export interface VideoAuthorProfile {
   id: string;
@@ -24,6 +27,10 @@ export interface TrickVideoItem {
   trick_id: number;
   video_url: string;
   platform: VideoPlatform;
+  video_type: VideoType;
+  status: VideoStatus;
+  consistency_hits: number | null;
+  rejection_reason: string | null;
   created_at: string;
   updated_at: string;
   author?: VideoAuthorProfile;
@@ -37,6 +44,10 @@ export interface UserProofVideo {
   trick_id: number;
   video_url: string;
   platform: VideoPlatform;
+  video_type: VideoType;
+  status: VideoStatus;
+  consistency_hits: number | null;
+  rejection_reason: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -157,19 +168,30 @@ export function getVideoEmbedInfo(
   }
 }
 
+export async function fetchUserAllVideos(
+  userId: string
+): Promise<UserProofVideo[]> {
+  const { data, error } = await supabase
+    .from('trick_videos')
+    .select(
+      'id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, created_at, updated_at'
+    )
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return (data as UserProofVideo[]) || [];
+}
+
 export async function fetchUserProofVideos(
   userId: string
 ): Promise<Map<number, UserProofVideo>> {
-  const { data, error } = await supabase
-    .from('trick_videos')
-    .select('id, trick_id, video_url, platform, created_at, updated_at')
-    .eq('user_id', userId);
-
-  if (error) throw error;
-
+  const rows = await fetchUserAllVideos(userId);
   const map = new Map<number, UserProofVideo>();
-  for (const row of (data as UserProofVideo[]) || []) {
-    map.set(row.trick_id, row);
+  for (const row of rows) {
+    if (row.status === 'approved' && !map.has(row.trick_id)) {
+      map.set(row.trick_id, row);
+    }
   }
   return map;
 }
@@ -180,6 +202,10 @@ type RawTrickVideoRow = {
   trick_id: number;
   video_url: string;
   platform: VideoPlatform;
+  video_type: VideoType;
+  status: VideoStatus;
+  consistency_hits: number | null;
+  rejection_reason: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -267,8 +293,11 @@ export async function fetchTrickVideos(
 ): Promise<TrickVideoItem[]> {
   const { data: videosRaw, error: videosError } = await supabase
     .from('trick_videos')
-    .select('id, user_id, trick_id, video_url, platform, created_at, updated_at')
+    .select(
+      'id, user_id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, created_at, updated_at'
+    )
     .eq('trick_id', trickId)
+    .eq('status', 'approved')
     .order('created_at', { ascending: false });
 
   if (videosError) throw videosError;
@@ -289,7 +318,10 @@ export async function fetchFeedVideos(params: {
 
   let query = supabase
     .from('trick_videos')
-    .select('id, user_id, trick_id, video_url, platform, created_at, updated_at');
+    .select(
+      'id, user_id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, created_at, updated_at'
+    )
+    .eq('status', 'approved');
 
   if (params.mode === 'friends') {
     if (!params.userId) {
@@ -313,36 +345,98 @@ export async function fetchFeedVideos(params: {
   return { items, hasMore };
 }
 
-export async function upsertMyTrickVideo(
-  trickId: number,
-  rawUrl: string
-): Promise<UserProofVideo> {
-  const { url, platform } = validateAndParseVideoUrl(rawUrl);
+const VIDEO_SELECT_COLS =
+  'id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, created_at, updated_at';
+
+export async function submitTrickVideo(params: {
+  trick: TrickItem;
+  effectiveLevel: TrickLevel;
+  rawUrl: string;
+  videoType: VideoType;
+}): Promise<UserProofVideo> {
+  const { url, platform } = validateAndParseVideoUrl(params.rawUrl);
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error('AUTH_REQUIRED');
 
-  const { data, error } = await supabase
-    .from('trick_videos')
-    .upsert(
-      {
-        user_id: user.id,
-        trick_id: trickId,
+  let existingId: string | null = null;
+  if (params.videoType === 'proof') {
+    const { data: existing } = await supabase
+      .from('trick_videos')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('trick_id', params.trick.id)
+      .eq('video_type', 'proof')
+      .maybeSingle();
+    existingId = (existing as { id: string } | null)?.id ?? null;
+  } else {
+    const { data: existing } = await supabase
+      .from('trick_videos')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('trick_id', params.trick.id)
+      .eq('video_type', 'consistency')
+      .eq('status', 'pending')
+      .maybeSingle();
+    existingId = (existing as { id: string } | null)?.id ?? null;
+  }
+
+  let saved: UserProofVideo;
+  if (existingId) {
+    const { data, error } = await supabase
+      .from('trick_videos')
+      .update({
         video_url: url,
         platform,
-      },
-      { onConflict: 'user_id,trick_id' }
-    )
-    .select('id, trick_id, video_url, platform, created_at, updated_at')
-    .single();
+        video_type: params.videoType,
+      })
+      .eq('id', existingId)
+      .select(VIDEO_SELECT_COLS)
+      .single();
+    if (error) throw error;
+    saved = data as UserProofVideo;
+  } else {
+    const { data, error } = await supabase
+      .from('trick_videos')
+      .insert({
+        user_id: user.id,
+        trick_id: params.trick.id,
+        video_url: url,
+        platform,
+        video_type: params.videoType,
+      })
+      .select(VIDEO_SELECT_COLS)
+      .single();
+    if (error) throw error;
+    saved = data as UserProofVideo;
+  }
 
-  if (error) throw error;
-  return data as UserProofVideo;
+  // Notifica o dono por e-mail sem bloquear o cadastro caso falhe
+  try {
+    await supabase.functions.invoke('notify-new-video', {
+      body: {
+        videoId: saved.id,
+        trickId: params.trick.id,
+        trickName: params.trick.name,
+        trickStance: params.trick.stance,
+        effectiveLevel: params.effectiveLevel,
+        videoType: params.videoType,
+        videoUrl: saved.video_url,
+      },
+    });
+  } catch {
+    // Vídeo já está salvo como pending no Supabase.
+  }
+
+  return saved;
 }
 
-export async function deleteMyTrickVideo(trickId: number): Promise<void> {
+export async function deleteMyTrickVideo(
+  trickId: number,
+  videoType: VideoType = 'proof'
+): Promise<void> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -352,8 +446,56 @@ export async function deleteMyTrickVideo(trickId: number): Promise<void> {
     .from('trick_videos')
     .delete()
     .eq('user_id', user.id)
-    .eq('trick_id', trickId);
+    .eq('trick_id', trickId)
+    .eq('video_type', videoType);
 
+  if (error) throw error;
+}
+
+export async function fetchIsAdmin(userId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('is_admin')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error || !data) return false;
+  return Boolean((data as { is_admin?: boolean }).is_admin);
+}
+
+export async function fetchPendingValidationCount(): Promise<number> {
+  const { count, error } = await supabase
+    .from('trick_videos')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'pending');
+  if (error) return 0;
+  return count ?? 0;
+}
+
+export async function fetchPendingValidationVideos(): Promise<TrickVideoItem[]> {
+  const { data, error } = await supabase
+    .from('trick_videos')
+    .select(
+      'id, user_id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, created_at, updated_at'
+    )
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true });
+
+  if (error) throw error;
+  return enrichTrickVideos((data as RawTrickVideoRow[]) || [], null);
+}
+
+export async function reviewTrickVideo(params: {
+  videoId: string;
+  decision: 'approved' | 'rejected';
+  hits?: number;
+  reason?: string;
+}): Promise<void> {
+  const { error } = await supabase.rpc('review_trick_video', {
+    p_video_id: params.videoId,
+    p_decision: params.decision,
+    p_hits: params.decision === 'approved' ? params.hits ?? null : null,
+    p_reason: params.decision === 'rejected' ? params.reason?.trim() || null : null,
+  });
   if (error) throw error;
 }
 

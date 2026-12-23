@@ -27,6 +27,8 @@ interface DeckViewProps {
   landedIds: Set<number>;
   unverifiedIds?: Set<number>;
   proofVideos?: Map<number, UserProofVideo>;
+  consistencyVideos?: Map<number, UserProofVideo>;
+  trickPercentages?: Map<number, number>;
   loading?: boolean;
   errorMsg?: string | null;
   readOnly?: boolean;
@@ -44,6 +46,8 @@ export const DeckView: React.FC<DeckViewProps> = ({
   landedIds,
   unverifiedIds,
   proofVideos,
+  consistencyVideos,
+  trickPercentages,
   loading = false,
   errorMsg = null,
   readOnly = false,
@@ -73,6 +77,28 @@ export const DeckView: React.FC<DeckViewProps> = ({
         : [],
     [unverifiedIds]
   );
+
+  const pendingOrRejectedItems = useMemo(() => {
+    if (readOnly) return [];
+    const list: Array<{ trick: TrickItem; video: UserProofVideo }> = [];
+    const seen = new Set<number>();
+    const checkMap = (m?: Map<number, UserProofVideo>) => {
+      if (!m) return;
+      for (const [trickId, video] of m.entries()) {
+        if (landedIds.has(trickId) || seen.has(trickId)) continue;
+        if (video.status === 'pending' || video.status === 'rejected') {
+          const trick = TRICKS_DATA.find((x) => x.id === trickId);
+          if (trick) {
+            seen.add(trickId);
+            list.push({ trick, video });
+          }
+        }
+      }
+    };
+    checkMap(consistencyVideos);
+    checkMap(proofVideos);
+    return list;
+  }, [readOnly, landedIds, proofVideos, consistencyVideos]);
 
   const landedByLevel = useMemo(() => {
     const map: Record<TrickLevel, number> = {
@@ -266,6 +292,8 @@ export const DeckView: React.FC<DeckViewProps> = ({
                 const style = LEVEL_STYLES[effectiveLevel];
                 const desc = getTrickDescription(item);
                 const proof = proofVideos?.get(item.id);
+                const consistency = consistencyVideos?.get(item.id);
+                const pct = trickPercentages?.get(item.id) ?? 10;
                 return (
                   <div
                     key={item.id}
@@ -273,7 +301,29 @@ export const DeckView: React.FC<DeckViewProps> = ({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-col min-w-0 gap-1.5">
-                        <span className="text-sm font-semibold text-foreground">{item.name}</span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-semibold text-foreground">{item.name}</span>
+                          <span className="text-[0.68rem] font-bold px-2 py-0.5 rounded-full border border-[#A3FF12]/50 bg-[#A3FF12]/10 text-[#A3FF12]">
+                            {pct}%
+                          </span>
+                          {!readOnly && consistency?.status === 'pending' && (
+                            <span className="text-[0.65rem] font-semibold px-2 py-0.5 rounded-full border border-amber-400/40 bg-amber-400/10 text-amber-300">
+                              ⏳ {t.deckGame.statusPending}
+                            </span>
+                          )}
+                          {!readOnly && consistency?.status === 'rejected' && (
+                            <span className="text-[0.65rem] font-semibold px-2 py-0.5 rounded-full border border-miss/40 bg-miss/10 text-miss">
+                              ✕ {t.deckGame.statusRejected}
+                            </span>
+                          )}
+                        </div>
+                        {!readOnly &&
+                          consistency?.status === 'rejected' &&
+                          consistency.rejection_reason && (
+                            <span className="text-[0.7rem] text-miss">
+                              {t.deckGame.rejectedReasonLabel(consistency.rejection_reason)}
+                            </span>
+                          )}
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className={`text-[0.68rem] font-semibold ${style.text}`}>
                             {effectiveLevel}. {getLevelName(effectiveLevel)}
@@ -309,9 +359,9 @@ export const DeckView: React.FC<DeckViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onOpenTrickDetail(item)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-primary/40 bg-primary/10 text-primary text-[0.7rem] font-semibold hover:bg-primary/20 transition-all"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#A3FF12]/40 bg-[#A3FF12]/10 text-[#A3FF12] text-[0.7rem] font-semibold hover:bg-[#A3FF12]/20 transition-all"
                             >
-                              🎬 {t.proofVideos.openDetailButton}
+                              🎯 {t.deckGame.consistencyButton}
                             </button>
                           )}
                         </div>
@@ -343,6 +393,68 @@ export const DeckView: React.FC<DeckViewProps> = ({
             </div>
           )}
         </div>
+
+        {/* Pending / Rejected videos not yet landed */}
+        {!readOnly && pendingOrRejectedItems.length > 0 && (
+          <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-[0.08em] text-amber-300">
+                ⏳ {t.deckGame.pendingSectionTitle(pendingOrRejectedItems.length)}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                {t.deckGame.pendingSectionDesc}
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 max-h-[260px] overflow-y-auto pr-1">
+              {pendingOrRejectedItems.map(({ trick: item, video }) => {
+                const eff = getEffectiveLevel(item);
+                const st = LEVEL_STYLES[eff];
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 p-2.5 bg-surface2 rounded-xl border border-border"
+                  >
+                    <div className="flex flex-col min-w-0 gap-0.5">
+                      <span className="text-sm font-semibold text-foreground truncate">
+                        {item.name}
+                      </span>
+                      <span className={`text-[0.68rem] ${st.text}`}>
+                        {eff}. {getLevelName(eff)} · {t.stances[item.stance]}
+                      </span>
+                      {video.status === 'rejected' && video.rejection_reason && (
+                        <span className="text-[0.7rem] text-miss">
+                          {t.deckGame.rejectedReasonLabel(video.rejection_reason)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`text-[0.65rem] font-semibold px-2 py-0.5 rounded-full border ${
+                          video.status === 'pending'
+                            ? 'border-amber-400/40 bg-amber-400/10 text-amber-300'
+                            : 'border-miss/40 bg-miss/10 text-miss'
+                        }`}
+                      >
+                        {video.status === 'pending'
+                          ? t.deckGame.statusPending
+                          : t.deckGame.statusRejected}
+                      </span>
+                      {onOpenTrickDetail && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenTrickDetail(item)}
+                          className="px-2.5 py-1 rounded-lg bg-primary text-black text-xs font-bold hover:opacity-90"
+                        >
+                          {t.deckGame.openToResubmit}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Unverified older marks (without proof link) */}
         {!readOnly && unverifiedTricks.length > 0 && (

@@ -73,9 +73,10 @@ export const Friends: React.FC<{
   const [busyId, setBusyId] = useState<string | null>(null);
   const [viewingFriend, setViewingFriend] = useState<ProfileItem | null>(null);
   const [friendDeckIds, setFriendDeckIds] = useState<Set<number>>(new Set());
-  const [friendProofVideos, setFriendProofVideos] = useState<Map<number, UserProofVideo>>(
+  const [friendBestVideos, setFriendBestVideos] = useState<Map<number, UserProofVideo>>(
     new Map()
   );
+  const [friendPercentages, setFriendPercentages] = useState<Map<number, number>>(new Map());
   const [loadingFriendDeck, setLoadingFriendDeck] = useState(false);
   const [friendDeckError, setFriendDeckError] = useState<string | null>(null);
 
@@ -318,13 +319,15 @@ export const Friends: React.FC<{
   const handleOpenFriendDeck = async (profile: ProfileItem) => {
     setViewingFriend(profile);
     setFriendDeckIds(new Set());
-    setFriendProofVideos(new Map());
+    setFriendBestVideos(new Map());
+    setFriendPercentages(new Map());
     setFriendDeckError(null);
     setLoadingFriendDeck(true);
     try {
       const state = await fetchUserDeckState(profile.id);
       setFriendDeckIds(state.landedIds);
-      setFriendProofVideos(state.proofVideos);
+      setFriendBestVideos(state.bestApprovedVideos);
+      setFriendPercentages(state.trickPercentages);
     } catch (err) {
       setFriendDeckError(formatError(err, t.deck.loadingDeck));
     } finally {
@@ -361,7 +364,8 @@ export const Friends: React.FC<{
         title={t.friends.deckTitle(viewingFriend.username || t.common.skater.toLowerCase())}
         subtitle={subtitleParts.length > 0 ? subtitleParts.join(' · ') : undefined}
         landedIds={friendDeckIds}
-        proofVideos={friendProofVideos}
+        proofVideos={friendBestVideos}
+        trickPercentages={friendPercentages}
         loading={loadingFriendDeck}
         errorMsg={friendDeckError}
         readOnly
