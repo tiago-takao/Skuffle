@@ -37,6 +37,7 @@ export interface TrickItem {
   level: TrickLevel;
   level_name: string;
   description: string;
+  description_en: string | null;
   jamie_video_url: string | null;
   tutorial_search_url: string;
   tiago_instagram_url: string | null;
@@ -151,6 +152,7 @@ interface RawCatalogTrick {
   level: number;
   level_name: string;
   description: string;
+  description_en?: string | null;
   jamie_video_url: string | null;
   tutorial_search_url: string;
   tiago_instagram_url: string | null;
@@ -166,6 +168,7 @@ export const TRICKS_DATA: TrickItem[] = (officialTricks as RawCatalogTrick[]).ma
   level: item.level as TrickLevel,
   level_name: item.level_name || LEVEL_NAMES[item.level as TrickLevel],
   description: item.description || '',
+  description_en: item.description_en ?? null,
   jamie_video_url: item.jamie_video_url ?? null,
   tutorial_search_url: item.tutorial_search_url,
   tiago_instagram_url: item.tiago_instagram_url ?? null,

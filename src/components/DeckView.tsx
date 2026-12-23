@@ -2,18 +2,16 @@ import React, { useMemo, useState } from 'react';
 import { TrickVideoButtons } from './TrickVideoButtons';
 import {
   FAMILIES,
-  FAMILY_LABELS,
   LEVELS,
-  LEVEL_NAMES,
   LEVEL_STYLES,
   STANCES,
-  STANCE_LABELS,
   TRICKS_BY_LEVEL,
   TRICKS_DATA,
   type TrickFamily,
   type TrickLevel,
   type TrickStance,
 } from '../data/tricks';
+import { useLanguage } from '../i18n';
 
 interface DeckViewProps {
   title: string;
@@ -38,13 +36,14 @@ export const DeckView: React.FC<DeckViewProps> = ({
   onToggleTrick,
   onBack,
 }) => {
+  const { t, formatNumber, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
   const [search, setSearch] = useState('');
   const [selectedLevel, setSelectedLevel] = useState<TrickLevel | 'all'>('all');
   const [selectedStance, setSelectedStance] = useState<TrickStance | 'all'>('all');
   const [selectedFamily, setSelectedFamily] = useState<TrickFamily | 'all'>('all');
 
   const landedTricks = useMemo(
-    () => TRICKS_DATA.filter((t) => landedIds.has(t.id)),
+    () => TRICKS_DATA.filter((item) => landedIds.has(item.id)),
     [landedIds]
   );
 
@@ -52,26 +51,27 @@ export const DeckView: React.FC<DeckViewProps> = ({
     const map: Record<TrickLevel, number> = {
       1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0,
     };
-    for (const t of landedTricks) {
-      map[t.level]++;
+    for (const item of landedTricks) {
+      map[item.level]++;
     }
     return map;
   }, [landedTricks]);
 
   const filteredLanded = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return landedTricks.filter((t) => {
-      if (selectedLevel !== 'all' && t.level !== selectedLevel) return false;
-      if (selectedStance !== 'all' && t.stance !== selectedStance) return false;
-      if (selectedFamily !== 'all' && t.family !== selectedFamily) return false;
-      if (q && !t.name.toLowerCase().includes(q)) return false;
+    return landedTricks.filter((item) => {
+      if (selectedLevel !== 'all' && item.level !== selectedLevel) return false;
+      if (selectedStance !== 'all' && item.stance !== selectedStance) return false;
+      if (selectedFamily !== 'all' && item.family !== selectedFamily) return false;
+      if (q && !item.name.toLowerCase().includes(q)) return false;
       return true;
     });
   }, [landedTricks, search, selectedLevel, selectedStance, selectedFamily]);
 
-  const totalPct = TRICKS_DATA.length > 0
-    ? Math.round((landedTricks.length / TRICKS_DATA.length) * 1000) / 10
-    : 0;
+  const totalPct =
+    TRICKS_DATA.length > 0
+      ? Math.round((landedTricks.length / TRICKS_DATA.length) * 1000) / 10
+      : 0;
 
   return (
     <div className="w-full flex flex-col items-center p-6">
@@ -80,7 +80,7 @@ export const DeckView: React.FC<DeckViewProps> = ({
           onClick={onBack}
           className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary transition-all"
         >
-          ← Voltar
+          ← {t.common.back}
         </button>
         <div className="text-center">
           <h2 className="text-xl font-extrabold text-foreground">{title}</h2>
@@ -92,7 +92,7 @@ export const DeckView: React.FC<DeckViewProps> = ({
       <div className="w-full max-w-[760px] flex flex-col gap-5">
         {errorMsg && (
           <div className="p-3.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-sm">
-            <strong>Erro:</strong> {errorMsg}
+            <strong>{t.common.errorPrefix}</strong> {errorMsg}
           </div>
         )}
 
@@ -101,13 +101,12 @@ export const DeckView: React.FC<DeckViewProps> = ({
           <div className="flex items-end justify-between gap-2">
             <div>
               <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Total no Deck
+                {t.deck.totalTitle}
               </div>
               <div className="text-3xl font-black text-foreground mt-1">
-                <span className="text-hit">{landedTricks.length}</span>
+                <span className="text-hit">{formatNumber(landedTricks.length)}</span>
                 <span className="text-base font-semibold text-muted-foreground">
-                  {' '}
-                  / {TRICKS_DATA.length} manobras
+                  {t.deck.tricksSuffix(TRICKS_DATA.length)}
                 </span>
               </div>
             </div>
@@ -124,7 +123,7 @@ export const DeckView: React.FC<DeckViewProps> = ({
         {/* 10 Levels Progress */}
         <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
           <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Progresso por Nível
+            {t.deck.progressByLevel}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {LEVELS.map((lvl) => {
@@ -144,7 +143,7 @@ export const DeckView: React.FC<DeckViewProps> = ({
                   <div className="flex items-center justify-between text-xs font-semibold mb-1.5">
                     <span className={`flex items-center gap-1.5 ${style.text}`}>
                       <span className={`w-2 h-2 rounded-full ${style.dot}`} />
-                      {lvl}. {LEVEL_NAMES[lvl]}
+                      {lvl}. {getLevelName(lvl)}
                     </span>
                     <span className="text-foreground">
                       {done}/{total}
@@ -166,11 +165,11 @@ export const DeckView: React.FC<DeckViewProps> = ({
         <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Manobras que mando ({filteredLanded.length})
+              {t.deck.landedListTitle(filteredLanded.length)}
             </span>
             {readOnly && (
               <span className="text-[0.7rem] text-muted-foreground px-2 py-0.5 rounded border border-border">
-                Somente leitura
+                {t.common.readOnly}
               </span>
             )}
           </div>
@@ -179,7 +178,7 @@ export const DeckView: React.FC<DeckViewProps> = ({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar no deck..."
+            placeholder={t.deck.searchPlaceholder}
             className="w-full px-3.5 py-2 rounded-xl border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
           />
 
@@ -192,10 +191,10 @@ export const DeckView: React.FC<DeckViewProps> = ({
               }}
               className="px-2.5 py-2 rounded-lg border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
             >
-              <option value="all">Nível: Todos (10)</option>
+              <option value="all">{t.deck.levelAll(LEVELS.length)}</option>
               {LEVELS.map((lvl) => (
                 <option key={lvl} value={lvl}>
-                  {lvl}. {LEVEL_NAMES[lvl]} ({landedByLevel[lvl]}/{TRICKS_BY_LEVEL[lvl]?.length ?? 0})
+                  {lvl}. {getLevelName(lvl)} ({landedByLevel[lvl]}/{TRICKS_BY_LEVEL[lvl]?.length ?? 0})
                 </option>
               ))}
             </select>
@@ -205,10 +204,10 @@ export const DeckView: React.FC<DeckViewProps> = ({
               onChange={(e) => setSelectedStance(e.target.value as TrickStance | 'all')}
               className="px-2.5 py-2 rounded-lg border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
             >
-              <option value="all">Stance: Todas</option>
+              <option value="all">{t.deck.stanceAll}</option>
               {STANCES.map((s) => (
                 <option key={s} value={s}>
-                  {STANCE_LABELS[s]}
+                  {t.stances[s]}
                 </option>
               ))}
             </select>
@@ -218,56 +217,59 @@ export const DeckView: React.FC<DeckViewProps> = ({
               onChange={(e) => setSelectedFamily(e.target.value as TrickFamily | 'all')}
               className="px-2.5 py-2 rounded-lg border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
             >
-              <option value="all">Categoria: Todas ({FAMILIES.length})</option>
+              <option value="all">{t.deck.familyAll(FAMILIES.length)}</option>
               {FAMILIES.map((f) => (
                 <option key={f} value={f}>
-                  {FAMILY_LABELS[f]}
+                  {getFamilyLabel(f)}
                 </option>
               ))}
             </select>
           </div>
 
           {loading ? (
-            <p className="text-center text-muted-foreground text-sm py-6">Carregando deck...</p>
+            <p className="text-center text-muted-foreground text-sm py-6">{t.deck.loadingDeck}</p>
           ) : filteredLanded.length === 0 ? (
             <p className="text-center text-muted-foreground text-sm py-6">
-              {landedTricks.length === 0
-                ? 'Nenhuma manobra marcada como "Mando" ainda.'
-                : 'Nenhuma manobra encontrada com esses filtros.'}
+              {landedTricks.length === 0 ? t.deck.emptyDeck : t.deck.emptyFilter}
             </p>
           ) : (
             <div className="flex flex-col gap-2 max-h-[420px] overflow-y-auto pr-1">
-              {filteredLanded.map((t) => {
-                const style = LEVEL_STYLES[t.level];
+              {filteredLanded.map((item) => {
+                const style = LEVEL_STYLES[item.level];
+                const desc = getTrickDescription(item);
                 return (
                   <div
-                    key={t.id}
+                    key={item.id}
                     className="flex items-center justify-between gap-2 p-3 bg-surface2 rounded-xl border border-border"
                   >
                     <div className="flex flex-col min-w-0 gap-1.5">
-                      <span className="text-sm font-semibold text-foreground">{t.name}</span>
+                      <span className="text-sm font-semibold text-foreground">{item.name}</span>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className={`text-[0.68rem] font-semibold ${style.text}`}>
-                          {t.level}. {t.level_name}
+                          {item.level}. {getLevelName(item.level)}
                         </span>
-                        <span className="text-[0.68rem] text-muted-foreground">· {STANCE_LABELS[t.stance]}</span>
-                        <span className="text-[0.68rem] text-muted-foreground">· {FAMILY_LABELS[t.family]}</span>
+                        <span className="text-[0.68rem] text-muted-foreground">
+                          · {t.stances[item.stance]}
+                        </span>
+                        <span className="text-[0.68rem] text-muted-foreground">
+                          · {getFamilyLabel(item.family)}
+                        </span>
                       </div>
-                      {t.description && (
-                        <p className="text-xs text-muted-foreground leading-relaxed">{t.description}</p>
+                      {desc && (
+                        <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
                       )}
-                      <TrickVideoButtons trick={t} compact align="start" />
+                      <TrickVideoButtons trick={item} compact align="start" />
                     </div>
 
                     {!readOnly && onToggleTrick && (
                       <button
                         type="button"
-                        disabled={busyTrickId === t.id}
-                        onClick={() => onToggleTrick(t.id)}
+                        disabled={busyTrickId === item.id}
+                        onClick={() => onToggleTrick(item.id)}
                         className="px-3 py-1.5 rounded-lg border border-hit/50 bg-hit/10 text-hit text-xs font-bold hover:bg-miss/10 hover:border-miss/50 hover:text-miss transition-all shrink-0 disabled:opacity-50"
-                        title="Clique para remover do Meu Deck"
+                        title={t.deck.removeFromDeckTitle}
                       >
-                        {busyTrickId === t.id ? '...' : '✓ Mando'}
+                        {busyTrickId === item.id ? '...' : t.deck.landedBadge}
                       </button>
                     )}
                   </div>

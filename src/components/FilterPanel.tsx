@@ -1,12 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
   FAMILIES,
-  FAMILY_LABELS,
   LEVELS,
-  LEVEL_NAMES,
   LEVEL_STYLES,
   STANCES,
-  STANCE_LABELS,
   TRICKS_BY_FAMILY,
   TRICKS_BY_LEVEL,
   TRICKS_DATA,
@@ -16,6 +13,7 @@ import {
   type TrickLevel,
   type TrickStance,
 } from '../data/tricks';
+import { useLanguage } from '../i18n';
 
 interface FilterPanelProps {
   filters: TrickFilters;
@@ -34,11 +32,12 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
   landedCount,
   showDeckMode = true,
 }) => {
+  const { t, getLevelName, getFamilyLabel } = useLanguage();
   const [showFamilies, setShowFamilies] = useState(false);
 
   const stanceCounts = useMemo(() => {
     const map: Record<TrickStance, number> = { regular: 0, fakie: 0, nollie: 0, switch: 0 };
-    for (const t of TRICKS_DATA) map[t.stance]++;
+    for (const item of TRICKS_DATA) map[item.stance]++;
     return map;
   }, []);
 
@@ -115,19 +114,19 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
         <div>
           <div className="flex items-center justify-between mb-2">
             <div className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Meu Deck
+              {t.filters.myDeck}
             </div>
             {!isLoggedIn && (
               <span className="text-[0.7rem] text-muted-foreground">
-                Entre na conta para filtrar por Meu Deck
+                {t.filters.signInToFilterDeck}
               </span>
             )}
           </div>
           <div className="grid grid-cols-3 gap-2">
             {[
-              { id: 'all' as const, label: 'Todas' },
-              { id: 'landed' as const, label: `Só que eu mando (${landedCount})` },
-              { id: 'not_landed' as const, label: 'Só que não mando' },
+              { id: 'all' as const, label: t.filters.all },
+              { id: 'landed' as const, label: t.filters.onlyLanded(landedCount) },
+              { id: 'not_landed' as const, label: t.filters.onlyNotLanded },
             ].map((opt) => {
               const disabled = !isLoggedIn && opt.id !== 'all';
               const active = filters.deckMode === opt.id;
@@ -155,7 +154,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
       <div>
         <div className="flex items-center justify-between mb-2.5 gap-2 flex-wrap">
           <div className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Nível / Level ({filters.levels.size}/{LEVELS.length}){locked ? ' — locked' : ''}
+            {t.filters.levelLabel(filters.levels.size, LEVELS.length, locked)}
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -163,14 +162,14 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
               onClick={selectAllLevels}
               className="text-[0.7rem] px-2 py-1 rounded border border-border bg-surface2 text-muted-foreground hover:text-primary hover:border-primary transition-colors"
             >
-              Todos / All
+              {t.filters.allLevels}
             </button>
             <button
               type="button"
               onClick={selectOnlyMirim}
               className="text-[0.7rem] px-2 py-1 rounded border border-border bg-surface2 text-muted-foreground hover:text-primary hover:border-primary transition-colors"
             >
-              Só Mirim
+              {t.filters.onlyMirim}
             </button>
           </div>
         </div>
@@ -192,7 +191,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
               >
                 <span className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} />
                 <span className="truncate">
-                  {level}. {LEVEL_NAMES[level]}
+                  {level}. {getLevelName(level)}
                 </span>
                 <span className="ml-auto text-[0.68rem] opacity-65 shrink-0">{count}</span>
               </button>
@@ -204,7 +203,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
       {/* Stance */}
       <div>
         <div className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2.5">
-          Stance
+          {t.filters.stanceLabel}
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {STANCES.map((stance) => {
@@ -220,7 +219,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                     : 'border-border text-muted-foreground hover:border-[#444] hover:text-foreground'
                 }`}
               >
-                <span>{STANCE_LABELS[stance]}</span>
+                <span>{t.stances[stance]}</span>
                 <span className="ml-auto text-[0.7rem] opacity-60">{stanceCounts[stance]}</span>
               </button>
             );
@@ -236,11 +235,9 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
             onClick={() => setShowFamilies((v) => !v)}
             className="flex items-center gap-2 text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground hover:text-foreground transition-colors"
           >
-            <span>
-              Categorias / Families ({filters.families.size}/{FAMILIES.length})
-            </span>
+            <span>{t.filters.familiesLabel(filters.families.size, FAMILIES.length)}</span>
             <span className="text-[0.7rem] text-primary">
-              {showFamilies ? '▲ Ocultar' : '▼ Expandir'}
+              {showFamilies ? t.filters.hide : t.filters.expand}
             </span>
           </button>
           <div className="flex items-center gap-2">
@@ -249,14 +246,14 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
               onClick={selectAllFamilies}
               className="text-[0.7rem] px-2 py-1 rounded border border-border bg-surface2 text-muted-foreground hover:text-primary hover:border-primary transition-colors"
             >
-              Todas / All
+              {t.filters.allFamilies}
             </button>
             <button
               type="button"
               onClick={selectSingleFamily}
               className="text-[0.7rem] px-2 py-1 rounded border border-border bg-surface2 text-muted-foreground hover:text-primary hover:border-primary transition-colors"
             >
-              Só Ollie
+              {t.filters.onlyOllie}
             </button>
           </div>
         </div>
@@ -276,7 +273,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                       : 'border-border text-muted-foreground hover:border-[#444] hover:text-foreground'
                   }`}
                 >
-                  <span className="truncate">{FAMILY_LABELS[family]}</span>
+                  <span className="truncate">{getFamilyLabel(family)}</span>
                   <span className="ml-auto text-[0.7rem] opacity-60 shrink-0">
                     {TRICKS_BY_FAMILY[family]?.length ?? 0}
                   </span>

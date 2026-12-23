@@ -14,7 +14,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Ollie+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 84
+    "jamie_timestamp_seconds": 84,
+    "description_en": "In regular stance, the fundamental skate jump: pop the tail, level the board in the air, and land with both feet over the trucks."
   },
   {
     "id": 2,
@@ -31,7 +32,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Fakie+Ollie+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 86
+    "jamie_timestamp_seconds": 86,
+    "description_en": "In fakie stance, the fundamental skate jump: pop the tail, level the board in the air, and land with both feet over the trucks."
   },
   {
     "id": 3,
@@ -48,7 +50,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Nollie+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 89
+    "jamie_timestamp_seconds": 89,
+    "description_en": "In nollie stance, popping the nose with your front foot: the board rises and levels in the air, and you land with both feet over the trucks."
   },
   {
     "id": 4,
@@ -65,7 +68,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Switch+Ollie+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 91
+    "jamie_timestamp_seconds": 91,
+    "description_en": "In switch stance, the fundamental skate jump: pop the tail, level the board in the air, and land with both feet over the trucks."
   },
   {
     "id": 5,
@@ -82,7 +86,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Fs+Ollie+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 93
+    "jamie_timestamp_seconds": 93,
+    "description_en": "In regular stance, an ollie with a 180° frontside body and board rotation: pop the tail, guide the turn with your shoulders, and land."
   },
   {
     "id": 6,
@@ -99,7 +104,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Fakie+Fs+Ollie+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 101
+    "jamie_timestamp_seconds": 101,
+    "description_en": "In fakie stance, an ollie with a 180° frontside body and board rotation: pop the tail, guide the turn, and land."
   },
   {
     "id": 7,
@@ -116,7 +122,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Nollie+Bs+Ollie+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 106
+    "jamie_timestamp_seconds": 106,
+    "description_en": "In nollie stance, popping the nose with a 180° backside body and board rotation in the air."
   },
   {
     "id": 8,
@@ -133,7 +140,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Switch+Fs+Ollie+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 110
+    "jamie_timestamp_seconds": 110,
+    "description_en": "In switch stance, an ollie with a 180° frontside body and board rotation in the air."
   },
   {
     "id": 9,
@@ -150,7 +158,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Bs+Ollie+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 96
+    "jamie_timestamp_seconds": 96,
+    "description_en": "In regular stance, an ollie with a 180° backside body and board rotation: pop the tail, turn your shoulders backside, and land."
   },
   {
     "id": 10,
@@ -167,7 +176,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Fakie+Bs+Ollie+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 98
+    "jamie_timestamp_seconds": 98,
+    "description_en": "In fakie stance, an ollie with a 180° backside body and board rotation in the air."
   },
   {
     "id": 11,
@@ -184,7 +194,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Nollie+Fs+Ollie+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 103
+    "jamie_timestamp_seconds": 103,
+    "description_en": "In nollie stance, popping the nose with a 180° frontside body and board rotation in the air."
   },
   {
     "id": 12,
@@ -201,7 +212,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Switch+Bs+Ollie+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 108
+    "jamie_timestamp_seconds": 108,
+    "description_en": "In switch stance, an ollie with a 180° backside body and board rotation in the air."
   },
   {
     "id": 13,
@@ -218,7 +230,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Bs+Shove+It+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 192
+    "jamie_timestamp_seconds": 192,
+    "description_en": "In regular stance, the board spins 180° backside beneath you without flipping and without your body rotating."
   },
   {
     "id": 14,
@@ -235,7 +248,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Fakie+Bs+Shove+It+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 194
+    "jamie_timestamp_seconds": 194,
+    "description_en": "In fakie stance, the board spins 180° backside beneath you without flipping and without your body rotating."
   },
   {
     "id": 15,
@@ -252,7 +266,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Nollie+Fs+Shove+It+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 196
+    "jamie_timestamp_seconds": 196,
+    "description_en": "In nollie stance, popping the nose so the board spins 180° frontside beneath you without flipping and without your body rotating."
   },
   {
     "id": 16,
@@ -269,7 +284,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Switch+Bs+Shove+It+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 199
+    "jamie_timestamp_seconds": 199,
+    "description_en": "In switch stance, the board spins 180° backside beneath you without flipping and without your body rotating."
   },
   {
     "id": 17,
@@ -286,7 +302,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Fs+Shove+It+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 201
+    "jamie_timestamp_seconds": 201,
+    "description_en": "In regular stance, the board spins 180° frontside beneath you without flipping and without your body rotating."
   },
   {
     "id": 18,
@@ -303,7 +320,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Fakie+Fs+Shove+It+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 203
+    "jamie_timestamp_seconds": 203,
+    "description_en": "In fakie stance, the board spins 180° frontside beneath you without flipping and without your body rotating."
   },
   {
     "id": 19,
@@ -320,7 +338,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Nollie+Bs+Shove+It+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 205
+    "jamie_timestamp_seconds": 205,
+    "description_en": "In nollie stance, popping the nose so the board spins 180° backside beneath you without flipping and without your body rotating."
   },
   {
     "id": 20,
@@ -337,7 +356,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Switch+Fs+Shove+It+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 207
+    "jamie_timestamp_seconds": 207,
+    "description_en": "In switch stance, the board spins 180° frontside beneath you without flipping and without your body rotating."
   },
   {
     "id": 21,
@@ -354,7 +374,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Kickflip+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 113
+    "jamie_timestamp_seconds": 113,
+    "description_en": "In regular stance, your front foot flicks the board toward your heel side so it flips along its axis; catch it in the air and land on top."
   },
   {
     "id": 22,
@@ -371,7 +392,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Fakie+Kickflip+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 115
+    "jamie_timestamp_seconds": 115,
+    "description_en": "In fakie stance, your front foot flicks the board toward your heel side so it flips along its axis; catch it in the air and land on top."
   },
   {
     "id": 23,
@@ -422,7 +444,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Heelflip+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 121
+    "jamie_timestamp_seconds": 121,
+    "description_en": "In regular stance, your front heel kicks the board toward the toe side so it flips along its axis in the opposite direction of a kickflip."
   },
   {
     "id": 26,
@@ -439,7 +462,8 @@
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Fakie+Heelflip+skateboard+tutorial",
     "tiago_instagram_url": null,
     "jamie_part": 1,
-    "jamie_timestamp_seconds": 124
+    "jamie_timestamp_seconds": 124,
+    "description_en": "In fakie stance, your front heel kicks the board toward the toe side so it flips along its axis in the opposite direction of a kickflip."
   },
   {
     "id": 27,
@@ -13837,7 +13861,8 @@
     "jamie_number": null,
     "jamie_video_url": null,
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Old+School+Heelflip+skateboard+tutorial",
-    "tiago_instagram_url": null
+    "tiago_instagram_url": null,
+    "description_en": "In regular stance, an old-school heelflip where your foot comes from under the board to push the flip."
   },
   {
     "id": 817,
@@ -13852,7 +13877,8 @@
     "jamie_number": null,
     "jamie_video_url": null,
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Fakie+Old+School+Heelflip+skateboard+tutorial",
-    "tiago_instagram_url": null
+    "tiago_instagram_url": null,
+    "description_en": "In fakie stance, an old-school heelflip where your foot comes from under the board to push the flip."
   },
   {
     "id": 818,
@@ -13897,7 +13923,8 @@
     "jamie_number": null,
     "jamie_video_url": null,
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Old+School+Kickflip+skateboard+tutorial",
-    "tiago_instagram_url": null
+    "tiago_instagram_url": null,
+    "description_en": "In regular stance, an old-school kickflip where your foot comes from under the board to push the flip."
   },
   {
     "id": 821,
@@ -13912,7 +13939,8 @@
     "jamie_number": null,
     "jamie_video_url": null,
     "tutorial_search_url": "https://www.youtube.com/results?search_query=Fakie+Old+School+Kickflip+skateboard+tutorial",
-    "tiago_instagram_url": null
+    "tiago_instagram_url": null,
+    "description_en": "In fakie stance, an old-school kickflip where your foot comes from under the board to push the flip."
   },
   {
     "id": 822,

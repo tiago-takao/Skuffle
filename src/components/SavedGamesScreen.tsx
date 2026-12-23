@@ -1,22 +1,10 @@
 import React, { useState } from 'react';
 import { TRICKS_DATA, type TrickItem } from '../data/tricks';
 import type { SavedGameRecord } from '../data/savedGames';
+import { useLanguage } from '../i18n';
 
 const SKATE = ['S', 'K', 'A', 'T', 'E'];
 const trickById = new Map<number, TrickItem>(TRICKS_DATA.map((t) => [t.id, t]));
-
-const formatDate = (iso: string): string => {
-  try {
-    return new Date(iso).toLocaleString('pt-BR', {
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return iso;
-  }
-};
 
 interface SavedGamesScreenProps {
   games: SavedGameRecord[];
@@ -31,6 +19,7 @@ export const SavedGamesScreen: React.FC<SavedGamesScreenProps> = ({
   onDelete,
   onBack,
 }) => {
+  const { t, formatDateTime } = useLanguage();
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   return (
@@ -40,11 +29,9 @@ export const SavedGamesScreen: React.FC<SavedGamesScreenProps> = ({
           onClick={onBack}
           className="px-3.5 py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium hover:border-primary hover:text-primary transition-all"
         >
-          ← Voltar
+          ← {t.common.back}
         </button>
-        <h1 className="text-xl font-extrabold tracking-[-0.4px]">
-          Games <span className="text-primary">salvos</span>
-        </h1>
+        <h1 className="text-xl font-extrabold tracking-[-0.4px]">{t.savedGames.title}</h1>
         <div className="w-[76px]" />
       </div>
 
@@ -57,17 +44,15 @@ export const SavedGamesScreen: React.FC<SavedGamesScreenProps> = ({
             className="bg-card border border-border rounded-2xl w-full max-w-[360px] p-6 flex flex-col gap-4 animate-modal-in"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-bold text-foreground">Excluir este game salvo?</h3>
-            <p className="text-xs text-muted-foreground">
-              Essa ação remove a partida salva deste aparelho e não pode ser desfeita.
-            </p>
+            <h3 className="text-base font-bold text-foreground">{t.savedGames.deleteTitle}</h3>
+            <p className="text-xs text-muted-foreground">{t.savedGames.deleteDesc}</p>
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteId(null)}
                 className="py-2.5 rounded-xl border border-border bg-surface2 text-foreground text-sm font-semibold hover:border-primary"
               >
-                Cancelar
+                {t.common.cancel}
               </button>
               <button
                 type="button"
@@ -77,7 +62,7 @@ export const SavedGamesScreen: React.FC<SavedGamesScreenProps> = ({
                 }}
                 className="py-2.5 rounded-xl bg-miss text-white text-sm font-bold hover:opacity-90"
               >
-                Excluir
+                {t.common.delete}
               </button>
             </div>
           </div>
@@ -88,10 +73,8 @@ export const SavedGamesScreen: React.FC<SavedGamesScreenProps> = ({
         {games.length === 0 ? (
           <div className="bg-card border border-border rounded-2xl p-8 text-center flex flex-col items-center gap-2">
             <span className="text-3xl">💾</span>
-            <p className="text-sm font-bold text-foreground">Nenhum game salvo</p>
-            <p className="text-xs text-muted-foreground max-w-sm">
-              Ao sair de uma partida Solo ou Local em andamento, escolha &quot;Salvar e sair&quot; para retomá-la depois aqui.
-            </p>
+            <p className="text-sm font-bold text-foreground">{t.savedGames.emptyTitle}</p>
+            <p className="text-xs text-muted-foreground max-w-sm">{t.savedGames.emptyDesc}</p>
           </div>
         ) : (
           games.map((g) => {
@@ -116,27 +99,33 @@ export const SavedGamesScreen: React.FC<SavedGamesScreenProps> = ({
                           : 'border-primary/50 bg-primary/10 text-primary'
                       }`}
                     >
-                      {isSolo ? 'Solo' : 'Local'}
+                      {isSolo ? t.savedGames.modeSolo : t.savedGames.modeLocal}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      Salvo em {formatDate(g.savedAt)}
+                      {t.savedGames.savedAt(formatDateTime(g.savedAt))}
                     </span>
                   </div>
                   <span className="text-xs font-semibold text-muted-foreground">
                     {isSolo
-                      ? `${g.solo?.stats.rolled ?? 0}/${g.solo?.totalTricks ?? 0} manobras`
-                      : `Rodada ${g.local?.snapshot.round ?? 1}`}
+                      ? t.savedGames.soloProgress(g.solo?.stats.rolled ?? 0, g.solo?.totalTricks ?? 0)
+                      : t.savedGames.localRound(g.local?.snapshot.round ?? 1)}
                   </span>
                 </div>
 
                 {isSolo && g.solo ? (
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="text-foreground font-semibold">Letras:</span>
-                    <span className={g.solo.letters.length > 0 ? 'text-miss font-bold' : 'text-hit font-semibold'}>
-                      {g.solo.letters.length > 0 ? g.solo.letters.join('.') : 'Limpo (0)'}
+                    <span className="text-foreground font-semibold">{t.savedGames.lettersLabel}</span>
+                    <span
+                      className={
+                        g.solo.letters.length > 0 ? 'text-miss font-bold' : 'text-hit font-semibold'
+                      }
+                    >
+                      {g.solo.letters.length > 0
+                        ? g.solo.letters.join('.')
+                        : t.savedGames.cleanLetters}
                     </span>
                     <span className="text-muted-foreground">
-                      · {g.solo.stats.hit} acertos · {g.solo.stats.missed} erros
+                      {t.savedGames.hitsMisses(g.solo.stats.hit, g.solo.stats.missed)}
                     </span>
                   </div>
                 ) : g.local ? (
@@ -164,7 +153,8 @@ export const SavedGamesScreen: React.FC<SavedGamesScreenProps> = ({
 
                 {currentTrick && (
                   <div className="text-xs text-muted-foreground">
-                    Manobra atual: <span className="text-foreground font-semibold">{currentTrick.name}</span>
+                    {t.savedGames.currentTrick}{' '}
+                    <span className="text-foreground font-semibold">{currentTrick.name}</span>
                   </div>
                 )}
 
@@ -174,14 +164,14 @@ export const SavedGamesScreen: React.FC<SavedGamesScreenProps> = ({
                     onClick={() => onResume(g)}
                     className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 transition-all"
                   >
-                    ▶ Retomar
+                    {t.savedGames.resume}
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteId(g.id)}
                     className="px-3.5 py-2.5 rounded-xl border border-border bg-surface2 text-muted-foreground text-xs font-semibold hover:border-miss hover:text-miss transition-all"
                   >
-                    Excluir
+                    {t.common.delete}
                   </button>
                 </div>
               </div>

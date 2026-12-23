@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { signInWithEmail, signUpWithEmail } from '../auth';
 import { SKATER_STANCE_LABELS, type SkaterStance } from '../social';
+import { useLanguage } from '../i18n';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -9,6 +10,7 @@ interface AuthModalProps {
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => {
+  const { t } = useLanguage();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
@@ -26,7 +28,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     setInfo('');
 
     if (isSignUp && !stance) {
-      setError('Escolha sua base: Regular ou Goofy.');
+      setError(t.auth.chooseStanceError);
       return;
     }
 
@@ -35,7 +37,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       if (isSignUp) {
         const res = await signUpWithEmail(email, password, username, stance);
         if (!res.session) {
-          setInfo('Conta criada! Verifique seu e-mail para confirmar o cadastro e depois faça login.');
+          setInfo(t.auth.emailConfirmInfo);
           return;
         }
       } else {
@@ -44,7 +46,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       onSuccess();
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Authentication failed');
+      setError(err.message || t.auth.authFailed);
     } finally {
       setLoading(false);
     }
@@ -54,7 +56,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     <div className="fixed inset-0 bg-black/75 z-[100] flex items-center justify-center p-5 backdrop-blur-[4px]" onClick={onClose}>
       <div className="bg-card border border-border rounded-2xl w-full max-w-[400px] p-6 flex flex-col gap-4 animate-modal-in" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-foreground">{isSignUp ? 'Criar Conta Skuffle' : 'Entrar no Skuffle'}</h2>
+          <h2 className="text-lg font-bold text-foreground">
+            {isSignUp ? t.auth.signUpTitle : t.auth.signInTitle}
+          </h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground">✕</button>
         </div>
         {error && <div className="p-3 bg-miss/10 border border-miss/30 text-miss rounded-lg text-sm">{error}</div>}
@@ -64,14 +68,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             <>
               <input
                 type="text"
-                placeholder="@username (ex: tiago_skate)"
+                placeholder={t.auth.usernamePlaceholder}
                 value={username}
                 onChange={e => setUsername(e.target.value)}
                 required
                 className="px-3.5 py-2.5 rounded-lg border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
               />
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-muted-foreground">Sua base</span>
+                <span className="text-xs font-semibold text-muted-foreground">{t.auth.stanceLabel}</span>
                 <div className="grid grid-cols-2 gap-2">
                   {(['regular', 'goofy'] as const).map((option) => {
                     const selected = stance === option;
@@ -96,7 +100,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           )}
           <input
             type="email"
-            placeholder="E-mail"
+            placeholder={t.auth.emailPlaceholder}
             value={email}
             onChange={e => setEmail(e.target.value)}
             required
@@ -104,7 +108,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           />
           <input
             type="password"
-            placeholder="Senha"
+            placeholder={t.auth.passwordPlaceholder}
             value={password}
             onChange={e => setPassword(e.target.value)}
             required
@@ -115,7 +119,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             disabled={loading}
             className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-bold text-sm transition-all hover:opacity-90 disabled:opacity-50"
           >
-            {loading ? 'Processando...' : isSignUp ? 'Cadastrar' : 'Entrar'}
+            {loading ? t.auth.processing : isSignUp ? t.auth.signUpButton : t.auth.signInButton}
           </button>
         </form>
         <button
@@ -127,7 +131,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           }}
           className="text-xs text-muted-foreground hover:text-primary text-center mt-2"
         >
-          {isSignUp ? 'Já tem uma conta? Entre aqui' : 'Não tem conta? Cadastre-se'}
+          {isSignUp ? t.auth.hasAccount : t.auth.noAccount}
         </button>
       </div>
     </div>

@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  FAMILY_LABELS,
   LEVEL_STYLES,
-  STANCE_LABELS,
   TRICKS_DATA,
   createDefaultFilters,
   getPool,
@@ -21,6 +19,7 @@ import {
 import { getFriendshipsData, type ProfileItem } from '../social';
 import { FilterPanel } from './FilterPanel';
 import { TrickVideoButtons } from './TrickVideoButtons';
+import { useLanguage } from '../i18n';
 
 const SKATE = ['S', 'K', 'A', 'T', 'E'] as const;
 
@@ -49,6 +48,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
   onSavedGamesChange,
   onRegisterBackHandler,
 }) => {
+  const { t, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
   const isLoggedIn = Boolean(userId);
   const [currentSaveId, setCurrentSaveId] = useState<string>(
     () => initialSavedGame?.id || `local_${Date.now()}`
@@ -63,8 +63,8 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
     initialSavedGame?.local?.snapshot.players?.length
       ? initialSavedGame.local.snapshot.players
       : [
-          { id: 'p1', name: 'Skatista 1', letters: 0, isSelf: Boolean(userId) },
-          { id: 'p2', name: 'Skatista 2', letters: 0, isSelf: false },
+          { id: 'p1', name: t.gosLocal.skaterPlaceholder(1), letters: 0, isSelf: Boolean(userId) },
+          { id: 'p2', name: t.gosLocal.skaterPlaceholder(2), letters: 0, isSelf: false },
         ]
   );
 
@@ -114,10 +114,10 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
         const msg =
           err && typeof err === 'object' && 'message' in err
             ? String((err as { message: unknown }).message)
-            : 'Não foi possível carregar amigos.';
+            : t.common.loading;
         setFriendsError(msg);
       });
-  }, [userId]);
+  }, [userId, t.common.loading]);
 
   // Remove from saved games when finished
   useEffect(() => {
@@ -179,7 +179,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
   const drawNextTrick = (usedIds: number[]): { trick: TrickItem; nextUsed: number[] } | null => {
     if (pool.length === 0) return null;
     const usedSet = new Set(usedIds);
-    let available = pool.filter((t) => !usedSet.has(t.id));
+    let available = pool.filter((item) => !usedSet.has(item.id));
     let nextUsed = [...usedIds];
     if (available.length === 0) {
       available = pool;
@@ -197,7 +197,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
       ...prev,
       {
         id: `p${Date.now()}_${idx}`,
-        name: prefillName || `Skatista ${idx}`,
+        name: prefillName || t.gosLocal.skaterPlaceholder(idx),
         letters: 0,
         isSelf: false,
       },
@@ -205,8 +205,10 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
   };
 
   const handleUseFriend = (friend: ProfileItem) => {
-    const label = friend.display_name || (friend.username ? `@${friend.username}` : 'Amigo');
-    const emptyIdx = setupPlayers.findIndex((p) => !p.name.trim() || /^Skatista \d+$/.test(p.name.trim()));
+    const label = friend.display_name || (friend.username ? `@${friend.username}` : t.common.skater);
+    const emptyIdx = setupPlayers.findIndex(
+      (p) => !p.name.trim() || /^(Skatista|Skater) \d+$/.test(p.name.trim())
+    );
     if (emptyIdx !== -1) {
       setSetupPlayers((prev) =>
         prev.map((p, i) => (i === emptyIdx ? { ...p, name: label } : p))
@@ -292,7 +294,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
       if (p.id !== playerId) return p;
       const nextLetters = result === 'miss' ? Math.min(5, p.letters + 1) : p.letters;
       if (result === 'miss' && nextLetters === 5 && p.letters < 5) {
-        eliminatedMsg = `🚫 ${p.name} completou S.K.A.T.E e saiu do game!`;
+        eliminatedMsg = p.name;
       }
       return { ...p, letters: nextLetters };
     });
@@ -309,7 +311,6 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
       nextMyLanded.push(snapshot.currentTrickId);
     }
 
-    // Check if all players who started this round alive have now been marked
     const roundDone = aliveAtRoundStart.every((p) => nextMarks[p.id] !== undefined);
     let nextPhase: LocalGosPhase = 'playing';
     let nextWinners: string[] = [];
@@ -320,7 +321,6 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
         nextPhase = 'finished';
         nextWinners = [aliveNow[0].id];
       } else if (aliveNow.length === 0) {
-        // All remaining skaters completed S.K.A.T.E in the same round -> those with fewer letters before the round win together
         const minLetters = Math.min(
           ...aliveAtRoundStart.map((p) => snapshot.lettersAtRoundStart[p.id] ?? 0)
         );
@@ -400,7 +400,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
       const msg =
         err && typeof err === 'object' && 'message' in err
           ? String((err as { message: unknown }).message)
-          : 'Erro ao salvar no Meu Deck.';
+          : t.common.loading;
       setDeckSaveError(msg);
     } finally {
       setSavingDeck(false);
@@ -420,13 +420,13 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
           onClick={handleBackClick}
           className="px-3.5 py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium hover:border-primary hover:text-primary transition-all"
         >
-          ← Voltar
+          ← {t.common.back}
         </button>
         <div className="text-center">
           <h1 className="text-[1.45rem] font-extrabold tracking-[-0.4px]">
-            Game of <span className="text-primary">Skate Local</span>
+            {t.gosMenu.title} <span className="text-primary">{t.gosMenu.localTitle}</span>
           </h1>
-          <p className="text-xs text-muted-foreground">2 a 5 skatistas · um celular na pista</p>
+          <p className="text-xs text-muted-foreground">{t.gosLocal.subtitle}</p>
         </div>
         {snapshot.phase === 'playing' || (snapshot.phase === 'finished' && undoStack.length > 0) ? (
           <button
@@ -435,7 +435,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
             onClick={handleUndo}
             className="px-3 py-2 rounded-lg border border-border bg-card text-xs font-semibold text-foreground hover:border-primary hover:text-primary disabled:opacity-40 transition-all"
           >
-            ↩ Desfazer
+            {t.gosLocal.undo}
           </button>
         ) : (
           <div className="w-[76px]" />
@@ -452,9 +452,9 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
             className="bg-card border border-border rounded-2xl w-full max-w-[400px] p-6 flex flex-col gap-4 animate-modal-in"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-bold text-foreground">Sair da partida?</h3>
+            <h3 className="text-base font-bold text-foreground">{t.exitGame.title}</h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Você pode salvar esta partida para retomar depois em <strong>Games salvos</strong>, ou sair sem salvar (outros games salvos continuam lá).
+              {t.exitGame.description}
             </p>
             <div className="flex flex-col gap-2">
               <button
@@ -462,14 +462,14 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                 onClick={() => setShowExitConfirm(false)}
                 className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold"
               >
-                Continuar jogando
+                {t.exitGame.continuePlaying}
               </button>
               <button
                 type="button"
                 onClick={handleSaveAndExit}
                 className="w-full py-2.5 rounded-xl border border-hit/50 bg-hit/15 text-hit text-sm font-bold hover:bg-hit/25"
               >
-                Salvar e sair
+                {t.exitGame.saveAndExit}
               </button>
               <button
                 type="button"
@@ -479,7 +479,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                 }}
                 className="w-full py-2.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-sm font-semibold"
               >
-                Sair sem salvar
+                {t.exitGame.exitWithoutSaving}
               </button>
             </div>
           </div>
@@ -493,7 +493,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
             <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  Skatistas ({setupPlayers.length}/5)
+                  {t.gosLocal.skatersCount(setupPlayers.length)}
                 </span>
                 {setupPlayers.length < 5 && (
                   <button
@@ -501,7 +501,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                     onClick={() => handleAddSetupPlayer()}
                     className="px-3 py-1.5 rounded-lg border border-primary/50 bg-primary/10 text-primary text-xs font-bold hover:bg-primary/20"
                   >
-                    + Adicionar skatista
+                    {t.gosLocal.addSkater}
                   </button>
                 )}
               </div>
@@ -522,7 +522,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                           )
                         )
                       }
-                      placeholder={`Skatista ${idx + 1}`}
+                      placeholder={t.gosLocal.skaterPlaceholder(idx + 1)}
                       maxLength={24}
                       className="flex-1 px-3 py-2 rounded-xl border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
                     />
@@ -535,9 +535,9 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                             ? 'border-hit bg-hit/15 text-hit'
                             : 'border-border bg-surface2 text-muted-foreground hover:text-foreground'
                         }`}
-                        title="Marcar como minha conta para salvar acertos no Meu Deck"
+                        title={t.gosLocal.isMeTitle}
                       >
-                        {p.isSelf ? '✓ Sou eu' : 'Sou eu'}
+                        {p.isSelf ? t.gosLocal.isMeActive : t.gosLocal.isMe}
                       </button>
                     )}
                     {setupPlayers.length > 2 && (
@@ -545,7 +545,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                         type="button"
                         onClick={() => handleRemoveSetupPlayer(p.id)}
                         className="px-2.5 py-2 rounded-xl border border-border bg-surface2 text-muted-foreground text-xs hover:border-miss hover:text-miss"
-                        title="Remover skatista"
+                        title={t.gosLocal.removeSkater}
                       >
                         ✕
                       </button>
@@ -554,14 +554,12 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                 ))}
               </div>
 
-              {friendsError && (
-                <div className="text-xs text-miss">{friendsError}</div>
-              )}
+              {friendsError && <div className="text-xs text-miss">{friendsError}</div>}
 
               {isLoggedIn && friends.length > 0 && (
                 <div className="pt-1 border-t border-border">
                   <div className="text-[0.7rem] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-2">
-                    Preencher com amigos:
+                    {t.gosLocal.fillWithFriends}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {friends.map((f) => (
@@ -593,10 +591,10 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
               className="w-full p-4 rounded-xl border-2 border-[#A3FF12] bg-[rgba(163,255,18,0.08)] text-[#A3FF12] text-[1.05rem] font-extrabold transition-all hover:bg-[rgba(163,255,18,0.16)] disabled:opacity-35 disabled:cursor-not-allowed"
             >
               {validSetupPlayers.length < 2
-                ? 'Adicione pelo menos 2 skatistas'
+                ? t.gosLocal.needTwoSkaters
                 : pool.length === 0
-                  ? 'Nenhuma manobra nos filtros'
-                  : `Começar o game (${validSetupPlayers.length} skatistas · ${pool.length} manobras)`}
+                  ? t.gosLocal.noTricksInFilters
+                  : t.gosLocal.startGame(validSetupPlayers.length, pool.length)}
             </button>
           </>
         )}
@@ -607,27 +605,27 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
             {/* Trick Card */}
             <div className="bg-card border border-primary/60 rounded-[16px] p-6 text-center flex flex-col items-center gap-3 shadow-[0_0_24px_rgba(249,115,22,0.18)]">
               <span className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                Rodada {snapshot.round}
+                {t.common.round} {snapshot.round}
               </span>
               <div className="flex flex-wrap items-center justify-center gap-1.5">
                 <span
                   className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current ${LEVEL_STYLES[currentTrick.level].text} ${LEVEL_STYLES[currentTrick.level].border}`}
                 >
-                  Nível {currentTrick.level} · {currentTrick.level_name}
+                  {t.trickList.levelHeader(currentTrick.level, getLevelName(currentTrick.level))}
                 </span>
                 <span className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-border text-foreground bg-surface2">
-                  {STANCE_LABELS[currentTrick.stance]}
+                  {t.stances[currentTrick.stance]}
                 </span>
                 <span className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-[#A3FF12]/40 text-[#A3FF12]">
-                  {FAMILY_LABELS[currentTrick.family]}
+                  {getFamilyLabel(currentTrick.family)}
                 </span>
               </div>
               <div className="text-[1.9rem] font-extrabold tracking-[-0.4px] text-foreground leading-tight">
                 {currentTrick.name}
               </div>
-              {currentTrick.description && (
+              {getTrickDescription(currentTrick) && (
                 <p className="text-xs text-muted-foreground leading-relaxed max-w-[560px]">
-                  {currentTrick.description}
+                  {getTrickDescription(currentTrick)}
                 </p>
               )}
               <TrickVideoButtons trick={currentTrick} />
@@ -635,7 +633,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
 
             {snapshot.eliminatedNotice && (
               <div className="p-3.5 rounded-xl border border-miss/50 bg-miss/15 text-miss text-sm font-bold text-center">
-                {snapshot.eliminatedNotice}
+                {t.gosLocal.eliminatedNotice(snapshot.eliminatedNotice)}
               </div>
             )}
 
@@ -643,10 +641,13 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
             <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  Marcação da Rodada
+                  {t.gosLocal.roundMarking}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {Object.keys(snapshot.roundMarks).length}/{aliveAtRoundStart.length} marcados
+                  {t.gosLocal.markedProgress(
+                    Object.keys(snapshot.roundMarks).length,
+                    aliveAtRoundStart.length
+                  )}
                 </span>
               </div>
 
@@ -675,17 +676,17 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                           </span>
                           {p.isSelf && (
                             <span className="text-[0.65rem] px-1.5 py-0.5 rounded bg-hit/15 text-hit font-semibold">
-                              Meu Deck
+                              {t.deck.myDeckTitle}
                             </span>
                           )}
                           {atRisk && !eliminated && (
                             <span className="text-[0.68rem] px-2 py-0.5 rounded-full bg-miss/15 border border-miss/40 text-miss font-bold animate-pulse">
-                              ⚡ Em risco (4 letras)
+                              {t.gosLocal.atRisk}
                             </span>
                           )}
                           {eliminated && (
                             <span className="text-[0.68rem] px-2 py-0.5 rounded-full bg-miss/15 text-miss font-bold">
-                              Eliminado
+                              {t.gosLocal.eliminated}
                             </span>
                           )}
                         </div>
@@ -709,7 +710,6 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                         </div>
                       </div>
 
-                      {/* Action buttons for skaters alive at start of this round */}
                       {wasAliveAtStart && (
                         <div className="flex items-center gap-2 shrink-0">
                           {mark === undefined ? (
@@ -719,14 +719,14 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                                 onClick={() => markPlayer(p.id, 'hit')}
                                 className="px-3.5 py-2 rounded-xl border border-hit bg-hit/10 text-hit text-xs font-bold hover:bg-hit/20 transition-all"
                               >
-                                ✓ Acertou
+                                {t.gosLocal.hitButton}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => markPlayer(p.id, 'miss')}
                                 className="px-3.5 py-2 rounded-xl border border-miss bg-miss/10 text-miss text-xs font-bold hover:bg-miss/20 transition-all"
                               >
-                                ✗ Errou
+                                {t.gosLocal.missButton}
                               </button>
                             </>
                           ) : (
@@ -737,7 +737,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                                   : 'border-miss/50 bg-miss/10 text-miss'
                               }`}
                             >
-                              {mark === 'hit' ? '✓ Acertou' : '✗ Errou (+1 letra)'}
+                              {mark === 'hit' ? t.gosLocal.hitLabel : t.gosLocal.missLabel}
                             </span>
                           )}
                         </div>
@@ -754,9 +754,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
               onClick={nextRound}
               className="w-full p-4 rounded-xl bg-primary text-primary-foreground text-[1.05rem] font-extrabold transition-all hover:bg-[#ea6c0a] disabled:bg-[#333] disabled:text-muted-foreground disabled:cursor-not-allowed"
             >
-              {allMarkedThisRound
-                ? 'Sortear próxima manobra →'
-                : 'Marque todos os skatistas vivos para continuar'}
+              {allMarkedThisRound ? t.gosLocal.nextTrick : t.gosLocal.markAllAlivePrompt}
             </button>
           </>
         )}
@@ -768,13 +766,13 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
               <span className="text-4xl">🏆</span>
               <h2 className="text-2xl font-black text-[#A3FF12]">
                 {winners.length > 1
-                  ? `Empate: ${winners.map((w) => w.name).join(' & ')}!`
+                  ? t.gosLocal.tieTitle(winners.map((w) => w.name).join(' & '))
                   : winners.length === 1
-                    ? `Vencedor: ${winners[0].name}!`
-                    : 'Fim de Game!'}
+                    ? t.gosLocal.winnerTitle(winners[0].name)
+                    : t.gosLocal.gameOverTitle}
               </h2>
               <p className="text-xs text-muted-foreground">
-                {snapshot.round} {snapshot.round === 1 ? 'rodada jogada' : 'rodadas jogadas'}
+                {t.common.roundsPlayed(snapshot.round)}
               </p>
 
               {/* Final Scoreboard */}
@@ -785,7 +783,9 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                   .map((p) => {
                     const isWinner = snapshot.winnerIds.includes(p.id);
                     const lettersStr =
-                      p.letters === 0 ? 'Limpo (0 letras)' : SKATE.slice(0, p.letters).join('.');
+                      p.letters === 0
+                        ? t.gosLocal.cleanLetters
+                        : SKATE.slice(0, p.letters).join('.');
                     return (
                       <div
                         key={p.id}
@@ -801,7 +801,11 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                         </span>
                         <span
                           className={`text-xs font-extrabold ${
-                            p.letters === 5 ? 'text-miss' : isWinner ? 'text-[#A3FF12]' : 'text-foreground'
+                            p.letters === 5
+                              ? 'text-miss'
+                              : isWinner
+                                ? 'text-[#A3FF12]'
+                                : 'text-foreground'
                           }`}
                         >
                           {lettersStr}
@@ -812,15 +816,10 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
               </div>
             </div>
 
-            {/* Optional Meu Deck sync for logged-in owner */}
             {isLoggedIn && snapshot.myLandedTrickIds.length > 0 && (
               <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
-                <div className="text-sm font-bold text-foreground">
-                  🛹 Salvar acertos no Meu Deck
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Marque as manobras que você acertou neste game para salvar na sua conta:
-                </p>
+                <div className="text-sm font-bold text-foreground">{t.deck.saveToMyDeck}</div>
+                <p className="text-xs text-muted-foreground">{t.deck.saveToMyDeckDesc}</p>
                 {deckSaveError && (
                   <div className="p-2.5 rounded-lg border border-miss/40 bg-miss/10 text-miss text-xs">
                     {deckSaveError}
@@ -857,7 +856,9 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                           </span>
                         </div>
                         {alreadyInDeck && (
-                          <span className="text-[0.68rem] text-hit shrink-0">Já no Deck</span>
+                          <span className="text-[0.68rem] text-hit shrink-0">
+                            {t.deck.alreadyInDeck}
+                          </span>
                         )}
                       </label>
                     );
@@ -865,7 +866,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                 </div>
                 {deckSaved ? (
                   <div className="p-2.5 rounded-xl bg-hit/15 border border-hit/40 text-hit text-xs font-bold text-center">
-                    ✓ Salvo no Meu Deck!
+                    {t.deck.savedToMyDeck}
                   </div>
                 ) : (
                   <button
@@ -875,8 +876,8 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                     className="w-full py-2.5 rounded-xl bg-hit text-black text-xs font-extrabold hover:opacity-90 disabled:opacity-40"
                   >
                     {savingDeck
-                      ? 'Salvando...'
-                      : `Confirmar no Meu Deck (${selectedDeckIds.size})`}
+                      ? t.deck.saving
+                      : t.deck.confirmSaveToDeck(selectedDeckIds.size)}
                   </button>
                 )}
               </div>
@@ -888,14 +889,14 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                 onClick={() => startGame(snapshot.players)}
                 className="py-3.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:opacity-90"
               >
-                Jogar de novo
+                {t.gosLocal.playAgain}
               </button>
               <button
                 type="button"
                 onClick={onBack}
                 className="py-3.5 rounded-xl border border-border bg-card text-foreground text-sm font-bold hover:border-primary hover:text-primary"
               >
-                Voltar
+                {t.common.back}
               </button>
             </div>
           </div>

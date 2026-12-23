@@ -2,12 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase';
 import {
   FAMILIES,
-  FAMILY_LABELS,
   LEVELS,
-  LEVEL_NAMES,
   LEVEL_STYLES,
   STANCES,
-  STANCE_LABELS,
   TRICKS_DATA,
   createDefaultFilters,
   getPool,
@@ -42,15 +39,16 @@ import {
 } from '../data/savedGames';
 import { FilterPanel } from './FilterPanel';
 import { TrickVideoButtons } from './TrickVideoButtons';
+import { useLanguage } from '../i18n';
 
 const SKATE = ['S', 'K', 'A', 'T', 'E'] as const;
 const trickById = new Map<number, TrickItem>(TRICKS_DATA.map((t) => [t.id, t]));
 
-const formatError = (err: unknown): string => {
+const formatError = (err: unknown, fallback: string): string => {
   if (err && typeof err === 'object' && 'message' in err) {
     return String((err as { message: unknown }).message);
   }
-  return 'Erro inesperado ao comunicar com o Supabase.';
+  return fallback;
 };
 
 const formatCountdown = (expiresAt: string, nowMs: number): { label: string; expired: boolean } => {
@@ -64,36 +62,10 @@ const formatCountdown = (expiresAt: string, nowMs: number): { label: string; exp
   };
 };
 
-const summarizeFilters = (f?: SerializedFilters | null): string => {
-  if (!f) return 'Filtros padrão';
-  const levels = f.levels || [];
-  const stances = f.stances || [];
-  const families = f.families || [];
-
-  const lvlText =
-    levels.length === LEVELS.length
-      ? 'Todos os níveis'
-      : levels.length <= 2
-        ? levels.map((l) => LEVEL_NAMES[l]).join(', ')
-        : `${levels.length} níveis`;
-
-  const stText =
-    stances.length === STANCES.length
-      ? 'todas as bases'
-      : stances.map((s) => STANCE_LABELS[s]).join('/');
-
-  const famText =
-    families.length === FAMILIES.length
-      ? 'todas as categorias'
-      : `${families.length} categorias`;
-
-  return `${lvlText} · ${stText} · ${famText}`;
-};
-
-const playerLabel = (profile?: ProfileItem, fallbackId?: string): string => {
+const playerLabel = (profile?: ProfileItem, fallbackId?: string, defaultSkater = 'Skater'): string => {
   if (profile?.username) return `@${profile.username}`;
   if (profile?.display_name) return profile.display_name;
-  return fallbackId ? fallbackId.slice(0, 8) : 'Skatista';
+  return fallbackId ? fallbackId.slice(0, 8) : defaultSkater;
 };
 
 interface OnlineGameOfSkateProps {
@@ -113,40 +85,66 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
   onOpenAuth,
   onRegisterBackHandler,
 }) => {
+  const { t, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
   const [games, setGames] = useState<OnlineGameRecord[]>([]);
   const [friends, setFriends] = useState<ProfileItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // Invite creation state
   const [invitingFriend, setInvitingFriend] = useState<ProfileItem | null>(null);
   const [inviteFilters, setInviteFilters] = useState<TrickFilters>(createDefaultFilters);
   const [sendingInvite, setSendingInvite] = useState(false);
 
-  // Active game view state
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [activeGame, setActiveGame] = useState<OnlineGameRecord | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [showAbandonConfirm, setShowAbandonConfirm] = useState(false);
 
-  // Chat state
   const [messages, setMessages] = useState<GameMessageRecord[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [sendingMsg, setSendingMsg] = useState(false);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
-  // End-of-game Meu Deck sync
   const [selectedDeckIds, setSelectedDeckIds] = useState<Set<number>>(new Set());
   const [savingDeck, setSavingDeck] = useState(false);
   const [deckSaved, setDeckSaved] = useState(false);
 
-  // Setup phase local editable copy of MY filters
   const [mySetupFilters, setMySetupFilters] = useState<TrickFilters>(createDefaultFilters);
   const setupSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const setupInitGameIdRef = useRef<string | null>(null);
 
-  // Hardware back button handler (for modals / sub-views inside Online)
+  const summarizeFilters = useCallback(
+    (f?: SerializedFilters | null): string => {
+      if (!f) return '';
+      const levels = f.levels || [];
+      const stances = f.stances || [];
+      const families = f.families || [];
+
+      const lvlText =
+        levels.length === LEVELS.length
+          ? t.gosOnline.allLevels
+          : levels.length === 1
+            ? t.gosOnline.levelSingle(levels[0], getLevelName(levels[0]))
+            : levels.length === 2
+              ? levels.map((l) => getLevelName(l)).join(', ')
+              : t.gosOnline.levelsCount(levels.length);
+
+      const stText =
+        stances.length === STANCES.length
+          ? t.gosOnline.allStances
+          : stances.map((s) => t.stances[s]).join('/');
+
+      const famText =
+        families.length === FAMILIES.length
+          ? t.gosOnline.allFamilies
+          : t.gosOnline.familiesCount(families.length);
+
+      return `${lvlText} · ${stText} · ${famText}`;
+    },
+    [t, getLevelName]
+  );
+
   useEffect(() => {
     if (!onRegisterBackHandler) return;
     onRegisterBackHandler(() => {
@@ -168,29 +166,31 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
     return () => onRegisterBackHandler(null);
   }, [onRegisterBackHandler, showAbandonConfirm, selectedGameId, invitingFriend]);
 
-  // Countdown tick every second
   useEffect(() => {
     const iv = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(iv);
   }, []);
 
-  const loadLobby = useCallback(async (uid: string) => {
-    setErrorMsg(null);
-    try {
-      const [gList, fList] = await Promise.all([
-        listMyOnlineGames(uid),
-        getFriendshipsData(uid),
-      ]);
-      setGames(gList);
-      setFriends(
-        fList.filter((f) => f.status === 'accepted' && f.profile).map((f) => f.profile!)
-      );
-    } catch (err) {
-      setErrorMsg(formatError(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadLobby = useCallback(
+    async (uid: string) => {
+      setErrorMsg(null);
+      try {
+        const [gList, fList] = await Promise.all([
+          listMyOnlineGames(uid),
+          getFriendshipsData(uid),
+        ]);
+        setGames(gList);
+        setFriends(
+          fList.filter((f) => f.status === 'accepted' && f.profile).map((f) => f.profile!)
+        );
+      } catch (err) {
+        setErrorMsg(formatError(err, t.gosOnline.loadingGames));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [t.gosOnline.loadingGames]
+  );
 
   useEffect(() => {
     if (!userId) {
@@ -215,7 +215,6 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
     };
   }, [userId, loadLobby]);
 
-  // Auto-expire waiting games when countdown finishes
   useEffect(() => {
     if (!userId) return;
     const toExpire = games.filter(
@@ -230,12 +229,11 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
           setActiveGame((prev) => (prev && prev.id === updated.id ? updated : prev));
         })
         .catch(() => {
-          // Ignore race if opponent already updated it
+          // Ignore race
         });
     }
   }, [games, nowMs, userId]);
 
-  // Load selected game + messages + Realtime subscription
   useEffect(() => {
     if (!selectedGameId || !userId) return;
     let mounted = true;
@@ -255,7 +253,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
           setDeckSaved(false);
         }
       } catch (err) {
-        if (mounted) setErrorMsg(formatError(err));
+        if (mounted) setErrorMsg(formatError(err, t.gosOnline.loadingGames));
       }
     }
     loadGameAndChat();
@@ -301,7 +299,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
       mounted = false;
       supabase.removeChannel(gameChannel);
     };
-  }, [selectedGameId, userId]);
+  }, [selectedGameId, userId, t.gosOnline.loadingGames]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -316,7 +314,6 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
     }
   }, [activeGame?.status, activeGame?.id, userId]);
 
-  // Initialize local editable copy of MY filters when entering setup for a game
   useEffect(() => {
     if (!activeGame || !userId || activeGame.status !== 'setup') {
       setupInitGameIdRef.current = null;
@@ -348,7 +345,6 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
     const isHost = activeGame.host_id === userId;
     const serialized = serializeFilters(cleanNext);
 
-    // Optimistically update my filters and drop my ready flag immediately
     setActiveGame((prev) => {
       if (!prev || prev.id !== activeGame.id) return prev;
       return isHost
@@ -365,7 +361,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
           setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
         })
         .catch((err) => {
-          setErrorMsg(formatError(err));
+          setErrorMsg(formatError(err, t.common.loading));
         });
     }, 150);
   };
@@ -384,7 +380,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
       setActiveGame(updated);
       setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.gosOnline.confirming));
     } finally {
       setActionBusy(false);
     }
@@ -410,7 +406,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
       setSelectedGameId(created.id);
       setActiveGame(created);
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.gosOnline.sendingInvite));
     } finally {
       setSendingInvite(false);
     }
@@ -425,7 +421,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
       setSelectedGameId(updated.id);
       setActiveGame(updated);
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.friends.accept));
     } finally {
       setActionBusy(false);
     }
@@ -442,7 +438,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
       setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
       if (selectedGameId === updated.id) setActiveGame(updated);
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.common.cancel));
     } finally {
       setActionBusy(false);
     }
@@ -454,12 +450,12 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
     setErrorMsg(null);
     try {
       const filters = deserializeFilters(activeGame.filters);
-      const poolIds = getPool({ ...filters, deckMode: 'all' }).map((t) => t.id);
+      const poolIds = getPool({ ...filters, deckMode: 'all' }).map((item) => item.id);
       const updated = await requestOnlineRoll(activeGame.id, poolIds);
       setActiveGame(updated);
       setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.gosOnline.rolling));
     } finally {
       setActionBusy(false);
     }
@@ -474,7 +470,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
       setActiveGame(updated);
       setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.common.loading));
     } finally {
       setActionBusy(false);
     }
@@ -498,7 +494,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
       }
       setShowAbandonConfirm(false);
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.gosOnline.abandonButton));
     } finally {
       setActionBusy(false);
     }
@@ -516,7 +512,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
       setSelectedGameId(created.id);
       setActiveGame(created);
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.gosOnline.rematch));
     } finally {
       setActionBusy(false);
     }
@@ -532,7 +528,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
       setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
       setChatInput('');
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.gosOnline.send));
     } finally {
       setSendingMsg(false);
     }
@@ -546,7 +542,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
       await markTricksLanded(Array.from(selectedDeckIds));
       setDeckSaved(true);
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.deck.saving));
     } finally {
       setSavingDeck(false);
     }
@@ -560,35 +556,33 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
             onClick={onBack}
             className="px-3.5 py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium hover:border-primary hover:text-primary transition-all"
           >
-            ← Voltar
+            ← {t.common.back}
           </button>
-          <h1 className="text-xl font-extrabold">
-            Game of Skate <span className="text-primary">Online</span>
-          </h1>
+          <h1 className="text-xl font-extrabold">{t.gosOnline.title}</h1>
           <div className="w-[76px]" />
         </div>
         <div className="w-full max-w-[720px] bg-card border border-border rounded-2xl p-8 text-center flex flex-col items-center gap-4">
           <span className="text-4xl">🌐</span>
-          <h2 className="text-lg font-bold text-foreground">Entre para jogar Online 1x1</h2>
-          <p className="text-xs text-muted-foreground max-w-sm">
-            Convide amigos aceitos, sorteie manobras sincronizadas e converse no chat ao vivo durante a partida.
-          </p>
+          <h2 className="text-lg font-bold text-foreground">{t.gosOnline.signInTitle}</h2>
+          <p className="text-xs text-muted-foreground max-w-sm">{t.gosOnline.signInDesc}</p>
           <button
             onClick={onOpenAuth}
             className="px-6 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-bold"
           >
-            Entrar / Criar Conta
+            {t.common.signInOrRegister}
           </button>
         </div>
       </div>
     );
   }
 
-  // ===== Active / Waiting / Finished Game View =====
+  // ===== Active / Setup / Waiting / Finished Game View =====
   if (selectedGameId && activeGame) {
     const isHost = activeGame.host_id === userId;
     const myProfile = isHost ? activeGame.host_profile : activeGame.guest_profile;
     const oppProfile = isHost ? activeGame.guest_profile : activeGame.host_profile;
+    const oppName = playerLabel(oppProfile, undefined, t.common.skater);
+    const myName = playerLabel(myProfile, userId, t.common.skater);
     const myLetters = isHost ? activeGame.host_letters : activeGame.guest_letters;
     const oppLetters = isHost ? activeGame.guest_letters : activeGame.host_letters;
     const myReady = isHost ? activeGame.host_ready_to_roll : activeGame.guest_ready_to_roll;
@@ -607,32 +601,29 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
         <div className="w-full max-w-[740px] flex items-center justify-between mb-5">
           <button
             onClick={() => {
-              // Back inside Online NEVER abandons an active game
               setSelectedGameId(null);
               setActiveGame(null);
             }}
             className="px-3.5 py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium hover:border-primary hover:text-primary transition-all"
           >
-            ← Voltar
+            ← {t.common.back}
           </button>
           <div className="text-center">
-            <h1 className="text-lg font-extrabold">
-              Online <span className="text-primary">1x1</span>
-            </h1>
+            <h1 className="text-lg font-extrabold">{t.gosOnline.subTitleOnline}</h1>
             <p className="text-[0.72rem] text-muted-foreground">
               {activeGame.status === 'active'
-                ? `Rodada ${activeGame.round}${activeGame.tiebreak_round ? ' · Desempate' : ''}`
+                ? `${t.common.round} ${activeGame.round}${activeGame.tiebreak_round ? ' · Tiebreak' : ''}`
                 : activeGame.status === 'setup'
-                  ? 'Escolhendo filtros'
+                  ? t.gosOnline.setupStatus
                   : activeGame.status === 'waiting'
-                    ? 'Aguardando resposta'
+                    ? t.gosOnline.waitingStatus
                     : activeGame.status === 'finished'
-                      ? 'Partida encerrada'
+                      ? t.gosOnline.finishedStatus
                       : activeGame.status === 'expired'
-                        ? 'Convite expirado'
+                        ? t.gosOnline.expiredStatus
                         : activeGame.status === 'declined'
-                          ? 'Convite recusado'
-                          : 'Convite cancelado'}
+                          ? t.gosOnline.declinedStatus
+                          : t.gosOnline.cancelledStatus}
             </p>
           </div>
           {activeGame.status === 'active' || activeGame.status === 'setup' ? (
@@ -641,14 +632,13 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
               onClick={() => setShowAbandonConfirm(true)}
               className="px-2.5 py-2 rounded-lg border border-miss/40 bg-miss/10 text-miss text-[0.72rem] font-bold hover:bg-miss/20"
             >
-              {activeGame.status === 'setup' ? 'Cancelar' : 'Abandonar'}
+              {activeGame.status === 'setup' ? t.gosOnline.cancelButton : t.gosOnline.abandonButton}
             </button>
           ) : (
             <div className="w-[72px]" />
           )}
         </div>
 
-        {/* Abandon confirmation modal */}
         {showAbandonConfirm && (
           <div
             className="fixed inset-0 bg-black/75 z-[100] flex items-center justify-center p-4 backdrop-blur-[4px]"
@@ -659,18 +649,14 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
               onClick={(e) => e.stopPropagation()}
             >
               <h3 className="text-base font-bold text-foreground">
-                {activeGame.status === 'setup' ? 'Cancelar preparação?' : 'Abandonar partida ativa?'}
+                {activeGame.status === 'setup'
+                  ? t.gosOnline.abandonTitleSetup
+                  : t.gosOnline.abandonTitleActive}
               </h3>
               <p className="text-xs text-muted-foreground">
-                {activeGame.status === 'setup' ? (
-                  <>
-                    A partida será cancelada para os dois jogadores. Se quiser apenas sair e voltar depois, use o botão <strong>← Voltar</strong>.
-                  </>
-                ) : (
-                  <>
-                    Abandonar conta como <strong>derrota</strong> para você e vitória para {playerLabel(oppProfile)}. Se quiser apenas sair e voltar depois, use o botão <strong>← Voltar</strong>.
-                  </>
-                )}
+                {activeGame.status === 'setup'
+                  ? t.gosOnline.abandonDescSetup
+                  : t.gosOnline.abandonDescActive(oppName)}
               </p>
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -678,7 +664,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                   onClick={() => setShowAbandonConfirm(false)}
                   className="py-2.5 rounded-xl border border-border bg-surface2 text-foreground text-sm font-semibold"
                 >
-                  Cancelar
+                  {t.common.cancel}
                 </button>
                 <button
                   type="button"
@@ -686,7 +672,9 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                   onClick={handleAbandon}
                   className="py-2.5 rounded-xl bg-miss text-white text-sm font-bold disabled:opacity-50"
                 >
-                  Abandonar
+                  {activeGame.status === 'setup'
+                    ? t.gosOnline.cancelButton
+                    : t.gosOnline.abandonButton}
                 </button>
               </div>
             </div>
@@ -696,7 +684,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
         <div className="w-full max-w-[740px] flex flex-col gap-4">
           {errorMsg && (
             <div className="p-3 rounded-xl border border-miss/40 bg-miss/10 text-miss text-xs">
-              <strong>Erro:</strong> {errorMsg}
+              <strong>{t.common.errorPrefix}</strong> {errorMsg}
             </div>
           )}
 
@@ -706,14 +694,14 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
               <span className="text-3xl">⏳</span>
               <h2 className="text-base font-bold text-foreground">
                 {isHost
-                  ? `Aguardando ${playerLabel(oppProfile)} aceitar...`
-                  : `${playerLabel(oppProfile)} te chamou para um Game of Skate!`}
+                  ? t.gosOnline.waitingHostMsg(oppName)
+                  : t.gosOnline.waitingGuestMsg(oppName)}
               </h2>
               <p className="text-xs text-muted-foreground">
                 {summarizeFilters(activeGame.filters)}
               </p>
               <div className="text-2xl font-black text-primary font-mono">
-                {countdown.expired ? 'Expirado' : countdown.label}
+                {countdown.expired ? t.gosOnline.expiredLabel : countdown.label}
               </div>
               {isHost ? (
                 <button
@@ -722,7 +710,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                   onClick={() => handleDeclineOrCancel(activeGame, 'cancelled')}
                   className="px-5 py-2.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-xs font-bold disabled:opacity-50"
                 >
-                  Cancelar convite
+                  {t.gosOnline.cancelInvite}
                 </button>
               ) : (
                 <div className="flex gap-2.5">
@@ -732,7 +720,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                     onClick={() => handleAcceptInvite(activeGame)}
                     className="px-6 py-2.5 rounded-xl bg-hit text-black text-xs font-extrabold disabled:opacity-40"
                   >
-                    Aceitar
+                    {t.friends.accept}
                   </button>
                   <button
                     type="button"
@@ -740,7 +728,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                     onClick={() => handleDeclineOrCancel(activeGame, 'declined')}
                     className="px-5 py-2.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-xs font-bold disabled:opacity-50"
                   >
-                    Recusar
+                    {t.friends.decline}
                   </button>
                 </div>
               )}
@@ -754,10 +742,10 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
             <div className="bg-card border border-border rounded-2xl p-6 text-center flex flex-col items-center gap-3">
               <p className="text-sm font-bold text-foreground">
                 {activeGame.status === 'expired'
-                  ? 'Este convite expirou após 15 minutos.'
+                  ? t.gosOnline.expiredLong
                   : activeGame.status === 'declined'
-                    ? 'O convite foi recusado.'
-                    : 'O convite foi cancelado.'}
+                    ? t.gosOnline.declinedLong
+                    : t.gosOnline.cancelledLong}
               </p>
               <button
                 type="button"
@@ -767,12 +755,12 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                 }}
                 className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
               >
-                Voltar ao Lobby
+                {t.gosOnline.backToLobby}
               </button>
             </div>
           )}
 
-          {/* SETUP PHASE (both players pick filters + live intersection + chat) */}
+          {/* SETUP PHASE */}
           {activeGame.status === 'setup' && (() => {
             const mySerialized = serializeFilters({ ...mySetupFilters, deckMode: 'all' });
             const oppSaved = isHost ? activeGame.guest_filters : activeGame.host_filters;
@@ -788,11 +776,10 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
 
             return (
               <>
-                {/* Live summary comparison */}
                 <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                      Filtros dos dois jogadores
+                      {t.gosOnline.bothFiltersTitle}
                     </span>
                     <span
                       className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full border ${
@@ -801,7 +788,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                           : 'border-[#A3FF12]/50 bg-[#A3FF12]/10 text-[#A3FF12]'
                       }`}
                     >
-                      {finalPool.length} manobras no pool final
+                      {t.gosOnline.finalPoolCount(finalPool.length)}
                     </span>
                   </div>
 
@@ -812,9 +799,9 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1 font-bold text-foreground mb-1">
-                        <span>Você ({playerLabel(myProfile, userId)})</span>
+                        <span>{t.gosOnline.youWithLabel(myName)}</span>
                         <span className={myReadyStart ? 'text-hit' : 'text-muted-foreground'}>
-                          {myReadyStart ? '✓ Pronto' : 'Editando...'}
+                          {myReadyStart ? t.gosOnline.readyBadge : t.gosOnline.editingBadge}
                         </span>
                       </div>
                       <p className="text-muted-foreground leading-snug">
@@ -828,9 +815,9 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1 font-bold text-foreground mb-1">
-                        <span>{playerLabel(oppProfile)}</span>
+                        <span>{oppName}</span>
                         <span className={oppReadyStart ? 'text-hit' : 'text-muted-foreground'}>
-                          {oppReadyStart ? '✓ Pronto' : 'Editando...'}
+                          {oppReadyStart ? t.gosOnline.readyBadge : t.gosOnline.editingBadge}
                         </span>
                       </div>
                       <p className="text-muted-foreground leading-snug">
@@ -841,14 +828,14 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
 
                   {finalPool.length === 0 && (
                     <div className="p-3 rounded-xl border border-miss/50 bg-miss/10 text-miss text-xs font-bold text-center">
-                      Nenhuma manobra passa nos filtros dos dois — afrouxem algum filtro
+                      {t.gosOnline.emptyIntersection}
                     </div>
                   )}
 
                   {myReadyStart ? (
                     <div className="flex flex-col sm:flex-row gap-2">
                       <div className="flex-1 py-3 px-4 rounded-xl border border-primary/40 bg-primary/10 text-primary text-xs font-bold text-center">
-                        ⏳ Esperando {playerLabel(oppProfile)} iniciar...
+                        {t.gosOnline.waitingStartMsg(oppName)}
                       </div>
                       <button
                         type="button"
@@ -856,7 +843,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                         onClick={() => handleSetupReadyToggle(false, finalPool.length)}
                         className="px-4 py-3 rounded-xl border border-border bg-surface2 text-foreground text-xs font-bold hover:border-primary disabled:opacity-50"
                       >
-                        Desfazer (editar filtros)
+                        {t.gosOnline.undoEditFilters}
                       </button>
                     </div>
                   ) : (
@@ -867,16 +854,15 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       className="w-full py-3.5 rounded-xl bg-[#A3FF12] text-black text-sm font-extrabold hover:opacity-90 disabled:opacity-35 disabled:cursor-not-allowed"
                     >
                       {actionBusy
-                        ? 'Confirmando...'
-                        : `Iniciar game (${finalPool.length} manobras)`}
+                        ? t.gosOnline.confirming
+                        : t.gosOnline.startGameButton(finalPool.length)}
                     </button>
                   )}
                 </div>
 
-                {/* Only MY own FilterPanel (deckMode hidden on Online) */}
                 <div className="flex flex-col gap-1.5">
                   <span className="text-xs font-semibold text-muted-foreground px-1">
-                    Seus filtros (alterar qualquer filtro cancela seu &quot;Pronto&quot; automaticamente):
+                    {t.gosOnline.yourFiltersHint}
                   </span>
                   <FilterPanel
                     filters={mySetupFilters}
@@ -887,15 +873,14 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                   />
                 </div>
 
-                {/* Live Chat during setup */}
                 <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-3">
                   <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                    Chat ao vivo (combinar filtros)
+                    {t.gosOnline.chatTitleSetup}
                   </div>
                   <div className="max-h-[180px] overflow-y-auto flex flex-col gap-2 pr-1">
                     {messages.length === 0 ? (
                       <p className="text-xs text-muted-foreground text-center py-3">
-                        Use o chat para combinar os filtros!
+                        {t.gosOnline.chatEmptySetup}
                       </p>
                     ) : (
                       messages.map((m) => {
@@ -910,7 +895,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                             }`}
                           >
                             <span className="text-[0.65rem] text-muted-foreground font-semibold mb-0.5">
-                              {mine ? 'Você' : playerLabel(oppProfile)}
+                              {mine ? t.common.you : oppName}
                             </span>
                             <span className="break-words">{m.body}</span>
                           </div>
@@ -924,7 +909,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       type="text"
                       value={chatInput}
                       onChange={(e) => setChatInput(e.target.value)}
-                      placeholder="Escreva uma mensagem..."
+                      placeholder={t.gosOnline.chatPlaceholder}
                       maxLength={500}
                       className="flex-1 px-3 py-2 rounded-xl border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
                     />
@@ -933,7 +918,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       disabled={sendingMsg || !chatInput.trim()}
                       className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold disabled:opacity-40"
                     >
-                      Enviar
+                      {t.gosOnline.send}
                     </button>
                   </form>
                 </div>
@@ -941,21 +926,20 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
             );
           })()}
 
-          {/* ACTIVE STATE */}
+          {/* ACTIVE / FINISHED STATE */}
           {(activeGame.status === 'active' || activeGame.status === 'finished') && (
             <>
-              {/* Scoreboard */}
               <div className="grid grid-cols-2 gap-3">
                 {[
                   {
-                    label: playerLabel(myProfile, userId),
+                    label: myName,
                     stance: formatSkaterStance(myProfile?.stance),
                     letters: myLetters,
                     isMe: true,
                     winner: activeGame.winner_id === userId,
                   },
                   {
-                    label: playerLabel(oppProfile),
+                    label: oppName,
                     stance: formatSkaterStance(oppProfile?.stance),
                     letters: oppLetters,
                     isMe: false,
@@ -977,7 +961,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-xs font-bold text-foreground truncate">
                           {side.winner ? '🏆 ' : ''}
-                          {side.isMe ? `Você (${side.label})` : side.label}
+                          {side.isMe ? t.gosOnline.youWithLabel(side.label) : side.label}
                         </span>
                         {side.stance && (
                           <span className="text-[0.65rem] text-muted-foreground shrink-0">
@@ -1001,7 +985,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       </div>
                       {atRisk && (
                         <span className="text-[0.66rem] text-miss font-bold animate-pulse">
-                          ⚡ Em risco (4 letras)
+                          {t.gosLocal.atRisk}
                         </span>
                       )}
                     </div>
@@ -1011,25 +995,23 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
 
               {activeGame.tiebreak_round && activeGame.status === 'active' && (
                 <div className="p-2.5 rounded-xl border border-amateur3/50 bg-amateur3/10 text-amateur3 text-xs font-bold text-center">
-                  ⚡ Rodada extra de desempate! Quem errar sozinho perde.
+                  {t.gosOnline.tiebreakNotice}
                 </div>
               )}
 
-              {/* Active Round Controls */}
               {activeGame.status === 'active' && (
                 <div className="bg-card border border-border rounded-2xl p-5 flex flex-col items-center gap-3 text-center">
                   {!currentTrick ? (
                     <>
                       <p className="text-sm font-bold text-foreground">
-                        Rodada {activeGame.round}: os dois precisam apertar Sortear
+                        {t.gosOnline.roundRollPrompt(activeGame.round)}
                       </p>
                       <div className="text-xs text-muted-foreground">
-                        Você: {myReady ? '✓ Pronto' : 'Aguardando'} · {playerLabel(oppProfile)}:{' '}
-                        {oppReady ? '✓ Pronto' : 'Aguardando'}
+                        {t.gosOnline.readyStatusLine(oppName, myReady, oppReady)}
                       </div>
                       {myReady ? (
                         <div className="w-full py-3.5 rounded-xl border border-primary/40 bg-primary/10 text-primary text-sm font-bold">
-                          ⏳ Esperando {playerLabel(oppProfile)} apertar Sortear...
+                          {t.gosOnline.waitingOpponentRoll(oppName)}
                         </div>
                       ) : (
                         <button
@@ -1038,7 +1020,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                           onClick={handleRoll}
                           className="w-full py-3.5 rounded-xl bg-primary text-primary-foreground text-base font-extrabold hover:opacity-90 disabled:opacity-50"
                         >
-                          {actionBusy ? 'Sorteando...' : '🎲 Sortear manobra'}
+                          {actionBusy ? t.gosOnline.rolling : t.gosOnline.rollTrick}
                         </button>
                       )}
                     </>
@@ -1048,21 +1030,24 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                         <span
                           className={`text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-current ${LEVEL_STYLES[currentTrick.level].text} ${LEVEL_STYLES[currentTrick.level].border}`}
                         >
-                          Nível {currentTrick.level} · {currentTrick.level_name}
+                          {t.trickList.levelHeader(
+                            currentTrick.level,
+                            getLevelName(currentTrick.level)
+                          )}
                         </span>
                         <span className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-border text-foreground bg-surface2">
-                          {STANCE_LABELS[currentTrick.stance]}
+                          {t.stances[currentTrick.stance]}
                         </span>
                         <span className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] px-2.5 py-[3px] rounded-[20px] border border-[#A3FF12]/40 text-[#A3FF12]">
-                          {FAMILY_LABELS[currentTrick.family]}
+                          {getFamilyLabel(currentTrick.family)}
                         </span>
                       </div>
                       <div className="text-[1.85rem] font-extrabold text-foreground leading-tight">
                         {currentTrick.name}
                       </div>
-                      {currentTrick.description && (
+                      {getTrickDescription(currentTrick) && (
                         <p className="text-xs text-muted-foreground leading-relaxed max-w-[560px]">
-                          {currentTrick.description}
+                          {getTrickDescription(currentTrick)}
                         </p>
                       )}
                       <TrickVideoButtons trick={currentTrick} />
@@ -1076,7 +1061,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                               onClick={() => handleMark('hit')}
                               className="py-3 rounded-xl border-2 border-hit bg-hit/10 text-hit text-sm font-bold hover:bg-hit/20 disabled:opacity-50"
                             >
-                              ✓ Acertei
+                              {t.gosSolo.landedIt}
                             </button>
                             <button
                               type="button"
@@ -1084,16 +1069,19 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                               onClick={() => handleMark('miss')}
                               className="py-3 rounded-xl border-2 border-miss bg-miss/10 text-miss text-sm font-bold hover:bg-miss/20 disabled:opacity-50"
                             >
-                              ✗ Errei
+                              {t.gosSolo.missedIt}
                             </button>
                           </div>
                         ) : (
                           <div className="text-xs font-bold text-muted-foreground">
-                            Você marcou:{' '}
+                            {t.gosOnline.youMarked}{' '}
                             <span className={myMark === 'hit' ? 'text-hit' : 'text-miss'}>
-                              {myMark === 'hit' ? '✓ Acertou' : '✗ Errou'}
+                              {myMark === 'hit' ? t.gosOnline.markedHit : t.gosOnline.markedMiss}
                             </span>{' '}
-                            · {oppMark ? `${playerLabel(oppProfile)} já marcou!` : `Aguardando ${playerLabel(oppProfile)}...`}
+                            ·{' '}
+                            {oppMark
+                              ? t.gosOnline.opponentMarked(oppName)
+                              : t.gosOnline.waitingOpponentMark(oppName)}
                           </div>
                         )}
                       </div>
@@ -1102,23 +1090,22 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                 </div>
               )}
 
-              {/* FINISHED STATE */}
               {activeGame.status === 'finished' && (
                 <div className="bg-card border-2 border-[#A3FF12] rounded-2xl p-5 flex flex-col items-center gap-3 text-center">
                   <span className="text-3xl">🏆</span>
                   <h2 className="text-xl font-black text-[#A3FF12]">
                     {activeGame.winner_id === userId
-                      ? 'Você venceu!'
-                      : `${playerLabel(oppProfile)} venceu!`}
+                      ? t.gosOnline.youWon
+                      : t.gosOnline.opponentWon(oppName)}
                   </h2>
                   <p className="text-xs text-muted-foreground">
-                    {activeGame.round} rodadas jogadas
+                    {t.common.roundsPlayed(activeGame.round)}
                   </p>
 
                   {myLandedInGame.length > 0 && (
                     <div className="w-full text-left bg-surface2 border border-border rounded-xl p-4 flex flex-col gap-2.5 mt-1">
                       <span className="text-xs font-bold text-foreground">
-                        🛹 Salvar acertos no Meu Deck
+                        {t.deck.saveToMyDeck}
                       </span>
                       <div className="flex flex-col gap-1.5 max-h-[180px] overflow-y-auto pr-1">
                         {Array.from(new Set(myLandedInGame)).map((tid) => {
@@ -1147,7 +1134,9 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                                 <span className="text-foreground font-medium">{trick.name}</span>
                               </span>
                               {landedIds.has(tid) && (
-                                <span className="text-[0.65rem] text-hit">Já no Deck</span>
+                                <span className="text-[0.65rem] text-hit">
+                                  {t.deck.alreadyInDeck}
+                                </span>
                               )}
                             </label>
                           );
@@ -1155,7 +1144,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       </div>
                       {deckSaved ? (
                         <div className="text-xs font-bold text-hit text-center">
-                          ✓ Salvo no Meu Deck!
+                          {t.deck.savedToMyDeck}
                         </div>
                       ) : (
                         <button
@@ -1165,8 +1154,8 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                           className="w-full py-2 rounded-lg bg-hit text-black text-xs font-extrabold disabled:opacity-40"
                         >
                           {savingDeck
-                            ? 'Salvando...'
-                            : `Confirmar no Meu Deck (${selectedDeckIds.size})`}
+                            ? t.deck.saving
+                            : t.deck.confirmSaveToDeck(selectedDeckIds.size)}
                         </button>
                       )}
                     </div>
@@ -1179,7 +1168,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       onClick={handleRematch}
                       className="py-3 rounded-xl bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50"
                     >
-                      Revanche
+                      {t.gosOnline.rematch}
                     </button>
                     <button
                       type="button"
@@ -1189,7 +1178,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       }}
                       className="py-3 rounded-xl border border-border bg-surface2 text-foreground text-xs font-bold"
                     >
-                      Voltar
+                      {t.common.back}
                     </button>
                   </div>
                 </div>
@@ -1198,12 +1187,12 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
               {/* LIVE CHAT */}
               <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-3">
                 <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  Chat ao vivo
+                  {t.gosOnline.chatTitle}
                 </div>
                 <div className="max-h-[200px] overflow-y-auto flex flex-col gap-2 pr-1">
                   {messages.length === 0 ? (
                     <p className="text-xs text-muted-foreground text-center py-3">
-                      Nenhuma mensagem ainda. Mande um salve!
+                      {t.gosOnline.chatEmpty}
                     </p>
                   ) : (
                     messages.map((m) => {
@@ -1218,7 +1207,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                           }`}
                         >
                           <span className="text-[0.65rem] text-muted-foreground font-semibold mb-0.5">
-                            {mine ? 'Você' : playerLabel(oppProfile)}
+                            {mine ? t.common.you : oppName}
                           </span>
                           <span className="break-words">{m.body}</span>
                         </div>
@@ -1232,7 +1221,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                     type="text"
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
-                    placeholder="Escreva uma mensagem..."
+                    placeholder={t.gosOnline.chatPlaceholder}
                     maxLength={500}
                     className="flex-1 px-3 py-2 rounded-xl border border-border bg-surface2 text-foreground text-xs focus:border-primary outline-none"
                   />
@@ -1241,7 +1230,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                     disabled={sendingMsg || !chatInput.trim()}
                     className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold disabled:opacity-40"
                   >
-                    Enviar
+                    {t.gosOnline.send}
                   </button>
                 </form>
               </div>
@@ -1254,6 +1243,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
 
   // ===== Invite Filter Picker View =====
   if (invitingFriend) {
+    const friendName = playerLabel(invitingFriend, undefined, t.common.skater);
     return (
       <div className="w-full flex flex-col items-center min-h-screen p-6">
         <div className="w-full max-w-[740px] flex items-center justify-between mb-5">
@@ -1261,18 +1251,16 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
             onClick={() => setInvitingFriend(null)}
             className="px-3.5 py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium hover:border-primary hover:text-primary"
           >
-            ← Voltar
+            ← {t.common.back}
           </button>
-          <h1 className="text-lg font-extrabold">
-            Convidar <span className="text-primary">{playerLabel(invitingFriend)}</span>
-          </h1>
+          <h1 className="text-lg font-extrabold">{t.gosOnline.inviteTitle(friendName)}</h1>
           <div className="w-[72px]" />
         </div>
 
         <div className="w-full max-w-[740px] flex flex-col gap-4">
           {errorMsg && (
             <div className="p-3 rounded-xl border border-miss/40 bg-miss/10 text-miss text-xs">
-              <strong>Erro:</strong> {errorMsg}
+              <strong>{t.common.errorPrefix}</strong> {errorMsg}
             </div>
           )}
 
@@ -1291,8 +1279,8 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
             className="w-full py-4 rounded-xl bg-primary text-primary-foreground text-sm font-extrabold hover:opacity-90 disabled:opacity-40"
           >
             {sendingInvite
-              ? 'Enviando convite...'
-              : `Enviar convite (15 min) · ${invitePool.length} manobras`}
+              ? t.gosOnline.sendingInvite
+              : t.gosOnline.sendInviteButton(invitePool.length)}
           </button>
         </div>
       </div>
@@ -1311,32 +1299,29 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
           onClick={onBack}
           className="px-3.5 py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium hover:border-primary hover:text-primary transition-all"
         >
-          ← Voltar
+          ← {t.common.back}
         </button>
-        <h1 className="text-xl font-extrabold">
-          Game of Skate <span className="text-primary">Online</span>
-        </h1>
+        <h1 className="text-xl font-extrabold">{t.gosOnline.title}</h1>
         <div className="w-[72px]" />
       </div>
 
       <div className="w-full max-w-[740px] flex flex-col gap-5">
         {errorMsg && (
           <div className="p-3.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-xs">
-            <strong>Erro:</strong> {errorMsg}
+            <strong>{t.common.errorPrefix}</strong> {errorMsg}
           </div>
         )}
 
         {loading ? (
           <div className="bg-card border border-border rounded-2xl p-6 text-center text-muted-foreground text-sm">
-            Carregando partidas...
+            {t.gosOnline.loadingGames}
           </div>
         ) : (
           <>
-            {/* Active Games */}
             {activeGames.length > 0 && (
               <div className="bg-card border border-[#A3FF12]/50 rounded-2xl p-5 flex flex-col gap-3">
                 <div className="text-xs font-semibold uppercase tracking-[0.08em] text-[#A3FF12]">
-                  Partidas em andamento ({activeGames.length})
+                  {t.gosOnline.activeGamesTitle(activeGames.length)}
                 </div>
                 {activeGames.map((g) => {
                   const isHost = g.host_id === userId;
@@ -1353,15 +1338,17 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                     >
                       <div>
                         <div className="text-sm font-bold text-foreground">
-                          vs {playerLabel(opp)}
+                          vs {playerLabel(opp, undefined, t.common.skater)}
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          {g.status === 'setup' ? 'Em preparação (filtros)' : `Rodada ${g.round}`} ·{' '}
-                          {summarizeFilters(g.filters)}
+                          {g.status === 'setup'
+                            ? t.gosOnline.setupLabel
+                            : `${t.common.round} ${g.round}`}{' '}
+                          · {summarizeFilters(g.filters)}
                         </div>
                       </div>
                       <span className="text-xs font-bold text-[#A3FF12] shrink-0">
-                        Retomar →
+                        {t.gosOnline.resumeArrow}
                       </span>
                     </button>
                   );
@@ -1369,11 +1356,10 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
               </div>
             )}
 
-            {/* Incoming Invites */}
             {incomingInvites.length > 0 && (
               <div className="bg-card border border-primary/50 rounded-2xl p-5 flex flex-col gap-3">
                 <div className="text-xs font-semibold uppercase tracking-[0.08em] text-primary">
-                  Convites recebidos ({incomingInvites.length})
+                  {t.gosOnline.incomingInvitesTitle(incomingInvites.length)}
                 </div>
                 {incomingInvites.map((g) => {
                   const cd = formatCountdown(g.expires_at, nowMs);
@@ -1384,10 +1370,10 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                     >
                       <div>
                         <div className="text-sm font-bold text-foreground">
-                          {playerLabel(g.host_profile, g.host_id)} te convidou
+                          {t.gosOnline.invitedYou(playerLabel(g.host_profile, g.host_id, t.common.skater))}
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          {summarizeFilters(g.filters)} · Expira em {cd.label}
+                          {summarizeFilters(g.filters)} · {t.gosOnline.expiresIn(cd.label)}
                         </div>
                       </div>
                       <div className="flex gap-2 shrink-0">
@@ -1397,7 +1383,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                           onClick={() => handleAcceptInvite(g)}
                           className="px-3.5 py-2 rounded-lg bg-hit text-black text-xs font-extrabold disabled:opacity-40"
                         >
-                          Aceitar
+                          {t.friends.accept}
                         </button>
                         <button
                           type="button"
@@ -1405,7 +1391,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                           onClick={() => handleDeclineOrCancel(g, 'declined')}
                           className="px-3 py-2 rounded-lg border border-miss/40 bg-miss/10 text-miss text-xs font-bold disabled:opacity-40"
                         >
-                          Recusar
+                          {t.friends.decline}
                         </button>
                       </div>
                     </div>
@@ -1414,11 +1400,10 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
               </div>
             )}
 
-            {/* Outgoing Waiting Invites */}
             {outgoingInvites.length > 0 && (
               <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
                 <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  Convites enviados ({outgoingInvites.length})
+                  {t.gosOnline.outgoingInvitesTitle(outgoingInvites.length)}
                 </div>
                 {outgoingInvites.map((g) => {
                   const cd = formatCountdown(g.expires_at, nowMs);
@@ -1429,10 +1414,10 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                     >
                       <div>
                         <div className="text-sm font-bold text-foreground">
-                          {playerLabel(g.guest_profile, g.guest_id)}
+                          {playerLabel(g.guest_profile, g.guest_id, t.common.skater)}
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          Aguardando · {cd.label}
+                          {t.gosOnline.waitingTime(cd.label)}
                         </div>
                       </div>
                       <div className="flex gap-2">
@@ -1444,7 +1429,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                           }}
                           className="px-3 py-1.5 rounded-lg border border-border text-xs text-foreground hover:border-primary"
                         >
-                          Abrir
+                          {t.gosOnline.open}
                         </button>
                         <button
                           type="button"
@@ -1452,7 +1437,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                           onClick={() => handleDeclineOrCancel(g, 'cancelled')}
                           className="px-3 py-1.5 rounded-lg border border-miss/40 bg-miss/10 text-miss text-xs font-bold"
                         >
-                          Cancelar
+                          {t.gosOnline.cancelButton}
                         </button>
                       </div>
                     </div>
@@ -1461,14 +1446,13 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
               </div>
             )}
 
-            {/* Accepted Friends -> Invite */}
             <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
               <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Convidar amigo ({friends.length})
+                {t.gosOnline.inviteFriendTitle(friends.length)}
               </div>
               {friends.length === 0 ? (
                 <p className="text-xs text-muted-foreground py-3 text-center">
-                  Adicione amigos na aba &quot;Conta / Amigos&quot; para jogar online 1x1.
+                  {t.gosOnline.noFriendsToInvite}
                 </p>
               ) : (
                 friends.map((f) => {
@@ -1480,7 +1464,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                     >
                       <div className="min-w-0">
                         <div className="text-sm font-bold text-foreground truncate">
-                          {f.display_name || playerLabel(f)}
+                          {f.display_name || playerLabel(f, undefined, t.common.skater)}
                         </div>
                         <div className="text-xs text-muted-foreground truncate">
                           @{f.username}
@@ -1495,7 +1479,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                         }}
                         className="px-3.5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 shrink-0"
                       >
-                        Convidar
+                        {t.gosOnline.inviteButton}
                       </button>
                     </div>
                   );

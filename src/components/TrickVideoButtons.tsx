@@ -1,5 +1,6 @@
 import React from 'react';
 import type { TrickItem } from '../data/tricks';
+import { useLanguage } from '../i18n';
 
 interface TrickVideoButtonsProps {
   trick: TrickItem;
@@ -12,6 +13,7 @@ export const TrickVideoButtons: React.FC<TrickVideoButtonsProps> = ({
   compact = false,
   align = 'center',
 }) => {
+  const { t } = useLanguage();
   const baseClass = compact
     ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[0.7rem] font-semibold transition-all'
     : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[0.76rem] font-semibold transition-all';
@@ -28,7 +30,7 @@ export const TrickVideoButtons: React.FC<TrickVideoButtonsProps> = ({
           rel="noopener noreferrer"
           className={`${baseClass} border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20 hover:border-red-400`}
         >
-          ▶ Ver o Jamie mandando
+          {t.trickList.jamieButton}
         </a>
       )}
 
@@ -39,7 +41,7 @@ export const TrickVideoButtons: React.FC<TrickVideoButtonsProps> = ({
           rel="noopener noreferrer"
           className={`${baseClass} border-border bg-surface2 text-muted-foreground hover:border-primary hover:text-primary`}
         >
-          🎓 Tutorial
+          {t.trickList.tutorialButton}
         </a>
       )}
 
@@ -50,7 +52,7 @@ export const TrickVideoButtons: React.FC<TrickVideoButtonsProps> = ({
           rel="noopener noreferrer"
           className={`${baseClass} border-pink-500/40 bg-pink-500/10 text-pink-400 hover:bg-pink-500/20 hover:border-pink-400`}
         >
-          📱 Ver o Tiago mandando
+          {t.trickList.tiagoButton}
         </a>
       )}
     </div>

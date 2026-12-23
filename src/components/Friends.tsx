@@ -18,12 +18,13 @@ import {
   type SkaterStance,
 } from '../social';
 import { getCurrentUser, signOut } from '../auth';
+import { useLanguage } from '../i18n';
 
-const formatError = (err: unknown): string => {
+const formatError = (err: unknown, fallback: string): string => {
   if (err && typeof err === 'object' && 'message' in err) {
     return String((err as { message: unknown }).message);
   }
-  return 'Erro inesperado ao comunicar com o Supabase.';
+  return fallback;
 };
 
 const ProfileAvatar: React.FC<{ profile?: ProfileItem }> = ({ profile }) => {
@@ -31,7 +32,7 @@ const ProfileAvatar: React.FC<{ profile?: ProfileItem }> = ({ profile }) => {
     return (
       <img
         src={profile.avatar_url}
-        alt={profile.username || 'Skatista'}
+        alt={profile.username || 'Skater'}
         className="w-9 h-9 rounded-full object-cover border border-border shrink-0"
       />
     );
@@ -48,6 +49,7 @@ export const Friends: React.FC<{
   onBack: () => void;
   onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
 }> = ({ onBack, onRegisterBackHandler }) => {
+  const { t } = useLanguage();
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [myProfile, setMyProfile] = useState<ProfileItem | null>(null);
@@ -116,7 +118,7 @@ export const Friends: React.FC<{
           setMyProfile(null);
         }
       } catch (err) {
-        if (mounted) setErrorMsg(formatError(err));
+        if (mounted) setErrorMsg(formatError(err, t.common.loading));
       } finally {
         if (mounted) setLoading(false);
       }
@@ -125,7 +127,7 @@ export const Friends: React.FC<{
     return () => {
       mounted = false;
     };
-  }, [loadFriendships]);
+  }, [loadFriendships, t.common.loading]);
 
   const runSearch = useCallback(
     async (raw: string) => {
@@ -143,12 +145,12 @@ export const Friends: React.FC<{
         setSearchResults(res);
         setHasSearched(true);
       } catch (err) {
-        setErrorMsg(formatError(err));
+        setErrorMsg(formatError(err, t.friends.searching));
       } finally {
         setSearching(false);
       }
     },
-    [userId]
+    [userId, t.friends.searching]
   );
 
   // Debounce search on typing
@@ -212,7 +214,7 @@ export const Friends: React.FC<{
       );
       setMyProfile(saved);
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.friends.savingProfile));
     } finally {
       setSavingProfile(false);
     }
@@ -226,9 +228,9 @@ export const Friends: React.FC<{
     try {
       const updated = await updateMyStance(userId, nextStance);
       setMyProfile(updated);
-      setStanceNotice(`Base atualizada para ${SKATER_STANCE_LABELS[nextStance]}.`);
+      setStanceNotice(t.friends.stanceUpdated(SKATER_STANCE_LABELS[nextStance]));
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.friends.savingStance));
     } finally {
       setSavingStance(false);
     }
@@ -261,7 +263,7 @@ export const Friends: React.FC<{
       setShowLogoutConfirm(false);
       onBack();
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.friends.signOutButton));
     } finally {
       setLoggingOut(false);
     }
@@ -275,7 +277,7 @@ export const Friends: React.FC<{
       await sendFriendRequest(userId, targetUserId);
       await loadFriendships(userId);
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.friends.add));
     } finally {
       setBusyId(null);
     }
@@ -289,7 +291,7 @@ export const Friends: React.FC<{
       await acceptFriendRequest(friendshipId);
       await loadFriendships(userId);
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.friends.accept));
     } finally {
       setBusyId(null);
     }
@@ -303,7 +305,7 @@ export const Friends: React.FC<{
       await deleteFriendship(friendshipId);
       await loadFriendships(userId);
     } catch (err) {
-      setErrorMsg(formatError(err));
+      setErrorMsg(formatError(err, t.friends.remove));
     } finally {
       setBusyId(null);
     }
@@ -318,7 +320,7 @@ export const Friends: React.FC<{
       const ids = await fetchUserLandedTricks(profile.id);
       setFriendDeckIds(ids);
     } catch (err) {
-      setFriendDeckError(formatError(err));
+      setFriendDeckError(formatError(err, t.deck.loadingDeck));
     } finally {
       setLoadingFriendDeck(false);
     }
@@ -331,7 +333,7 @@ export const Friends: React.FC<{
         <ProfileAvatar profile={profile} />
         <div className="flex flex-col min-w-0">
           <span className="text-foreground font-semibold text-sm truncate">
-            {profile?.display_name || (profile?.username ? `@${profile.username}` : 'Skatista')}
+            {profile?.display_name || (profile?.username ? `@${profile.username}` : t.common.skater)}
           </span>
           <span className="text-xs text-muted-foreground truncate">
             {profile?.username ? `@${profile.username}` : fallbackId?.slice(0, 8)}
@@ -350,7 +352,7 @@ export const Friends: React.FC<{
     ].filter(Boolean);
     return (
       <DeckView
-        title={`Deck de @${viewingFriend.username || 'skatista'}`}
+        title={t.friends.deckTitle(viewingFriend.username || t.common.skater.toLowerCase())}
         subtitle={subtitleParts.length > 0 ? subtitleParts.join(' · ') : undefined}
         landedIds={friendDeckIds}
         loading={loadingFriendDeck}
@@ -371,9 +373,9 @@ export const Friends: React.FC<{
           onClick={onBack}
           className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary transition-all"
         >
-          ← Voltar
+          ← {t.common.back}
         </button>
-        <h2 className="text-xl font-extrabold text-foreground">Amigos & Comunidade</h2>
+        <h2 className="text-xl font-extrabold text-foreground">{t.friends.title}</h2>
         {userId ? (
           <button
             type="button"
@@ -381,7 +383,7 @@ export const Friends: React.FC<{
             onClick={() => setShowLogoutConfirm(true)}
             className="px-3 py-2 rounded-lg border border-miss/40 bg-miss/10 text-miss text-xs font-bold hover:bg-miss/20 disabled:opacity-50 transition-all shrink-0"
           >
-            {loggingOut ? 'Saindo...' : 'Sair da conta'}
+            {loggingOut ? t.friends.signingOut : t.friends.signOutButton}
           </button>
         ) : (
           <div className="w-[72px]" />
@@ -399,13 +401,11 @@ export const Friends: React.FC<{
             className="bg-card border border-border rounded-2xl w-full max-w-[360px] p-6 flex flex-col gap-4 animate-modal-in"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-bold text-foreground">Sair desta conta?</h3>
-            <p className="text-xs text-muted-foreground">
-              Você voltará para a tela inicial e poderá entrar com outra conta. Seus dados no Supabase permanecem salvos.
-            </p>
+            <h3 className="text-base font-bold text-foreground">{t.friends.signOutConfirmTitle}</h3>
+            <p className="text-xs text-muted-foreground">{t.friends.signOutConfirmDesc}</p>
             {errorMsg && (
               <div className="p-2.5 rounded-lg border border-miss/40 bg-miss/10 text-miss text-xs">
-                <strong>Erro:</strong> {errorMsg}
+                <strong>{t.common.errorPrefix}</strong> {errorMsg}
               </div>
             )}
             <div className="grid grid-cols-2 gap-2.5">
@@ -415,7 +415,7 @@ export const Friends: React.FC<{
                 onClick={() => setShowLogoutConfirm(false)}
                 className="py-2.5 rounded-xl border border-border bg-surface2 text-foreground text-sm font-semibold hover:border-primary disabled:opacity-50"
               >
-                Cancelar
+                {t.common.cancel}
               </button>
               <button
                 type="button"
@@ -423,7 +423,7 @@ export const Friends: React.FC<{
                 onClick={handleConfirmLogout}
                 className="py-2.5 rounded-xl bg-miss text-white text-sm font-bold hover:opacity-90 disabled:opacity-50"
               >
-                {loggingOut ? 'Saindo...' : 'Sair'}
+                {loggingOut ? t.friends.signingOut : t.friends.signOutConfirmButton}
               </button>
             </div>
           </div>
@@ -433,25 +433,24 @@ export const Friends: React.FC<{
       <div className="w-full max-w-[700px] flex flex-col gap-5">
         {errorMsg && (
           <div className="p-3.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-sm">
-            <strong>Erro:</strong> {errorMsg}
+            <strong>{t.common.errorPrefix}</strong> {errorMsg}
           </div>
         )}
 
         {loading ? (
           <div className="bg-card border border-border rounded-2xl p-6 text-center text-muted-foreground">
-            Carregando...
+            {t.common.loading}
           </div>
         ) : !userId ? (
           <div className="bg-card border border-border rounded-2xl p-6 text-center text-muted-foreground">
-            Faça login na sua conta para buscar e adicionar amigos.
+            {t.friends.signInPrompt}
           </div>
         ) : !myProfile?.username ? (
           <div className="bg-card border border-border rounded-2xl p-6 flex flex-col gap-4">
             <div>
-              <h3 className="text-base font-bold text-foreground">Escolha seu @username</h3>
+              <h3 className="text-base font-bold text-foreground">{t.friends.chooseUsernameTitle}</h3>
               <p className="text-xs text-muted-foreground mt-1">
-                Para buscar e ser encontrado por outros skatistas, defina um @username único para sua conta
-                {userEmail ? ` (${userEmail})` : ''}.
+                {t.friends.chooseUsernameDesc(userEmail)}
               </p>
             </div>
             <form onSubmit={handleSaveProfile} className="flex flex-col gap-3">
@@ -459,7 +458,7 @@ export const Friends: React.FC<{
                 type="text"
                 value={newUsername}
                 onChange={(e) => setNewUsername(e.target.value)}
-                placeholder="@username (ex: tiago_skate)"
+                placeholder={t.friends.usernamePlaceholder}
                 required
                 className="px-3.5 py-2.5 rounded-xl border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
               />
@@ -467,11 +466,11 @@ export const Friends: React.FC<{
                 type="text"
                 value={newDisplayName}
                 onChange={(e) => setNewDisplayName(e.target.value)}
-                placeholder="Nome de exibição (opcional)"
+                placeholder={t.friends.displayNamePlaceholder}
                 className="px-3.5 py-2.5 rounded-xl border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
               />
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-muted-foreground">Sua base</span>
+                <span className="text-xs font-semibold text-muted-foreground">{t.skaterStance.label}</span>
                 <div className="grid grid-cols-2 gap-2">
                   {(['regular', 'goofy'] as const).map((option) => {
                     const selected = newStance === option;
@@ -497,7 +496,7 @@ export const Friends: React.FC<{
                 disabled={savingProfile || !normalizeSearchTerm(newUsername)}
                 className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:opacity-90 disabled:opacity-50"
               >
-                {savingProfile ? 'Salvando...' : 'Salvar @username e continuar'}
+                {savingProfile ? t.friends.savingProfile : t.friends.saveUsernameButton}
               </button>
             </form>
           </div>
@@ -506,7 +505,7 @@ export const Friends: React.FC<{
             <div className="bg-card border border-border rounded-xl px-4 py-3 flex flex-col gap-2.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-foreground font-semibold">
-                  Você é <span className="text-primary">@{myProfile.username}</span>
+                  {t.friends.youAre} <span className="text-primary">@{myProfile.username}</span>
                   {myProfile.display_name ? ` (${myProfile.display_name})` : ''}
                   {myStanceLabel ? (
                     <span className="text-muted-foreground font-medium"> · {myStanceLabel}</span>
@@ -516,7 +515,7 @@ export const Friends: React.FC<{
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
-                <span className="text-muted-foreground font-semibold">Sua base:</span>
+                <span className="text-muted-foreground font-semibold">{t.friends.yourBase}</span>
                 <div className="flex items-center gap-2">
                   {(['regular', 'goofy'] as const).map((option) => {
                     const active = myProfile.stance === option;
@@ -532,7 +531,7 @@ export const Friends: React.FC<{
                             : 'border-border bg-surface2 text-muted-foreground hover:border-[#444] hover:text-foreground'
                         }`}
                       >
-                        {savingStance && !active ? 'Salvando...' : SKATER_STANCE_LABELS[option]}
+                        {savingStance && !active ? t.friends.savingStance : SKATER_STANCE_LABELS[option]}
                       </button>
                     );
                   })}
@@ -541,7 +540,7 @@ export const Friends: React.FC<{
 
               {hasLegacyStance && (
                 <p className="text-[0.7rem] text-amateur3">
-                  Valor atual salvo na base: &quot;{myProfile.stance}&quot;. Escolha Regular ou Goofy acima para atualizar.
+                  {t.friends.legacyStanceNotice(myProfile.stance || '')}
                 </p>
               )}
 
@@ -553,7 +552,7 @@ export const Friends: React.FC<{
             {/* Search Card */}
             <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3.5">
               <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Buscar skatistas por @username
+                {t.friends.searchTitle}
               </div>
               <form
                 onSubmit={(e) => {
@@ -566,7 +565,7 @@ export const Friends: React.FC<{
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Digite o @username (ex: tiago)"
+                  placeholder={t.friends.searchPlaceholder}
                   className="flex-1 px-3.5 py-2.5 rounded-xl border border-border bg-surface2 text-foreground text-sm focus:border-primary outline-none"
                 />
                 <button
@@ -574,13 +573,13 @@ export const Friends: React.FC<{
                   disabled={searching || !normalizeSearchTerm(searchTerm)}
                   className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:opacity-90 disabled:opacity-40 transition-all"
                 >
-                  {searching ? 'Buscando...' : 'Buscar'}
+                  {searching ? t.friends.searching : t.friends.searchButton}
                 </button>
               </form>
 
               {hasSearched && !searching && searchResults.length === 0 && (
                 <p className="text-xs text-muted-foreground py-2">
-                  Nenhum usuário encontrado para "{normalizeSearchTerm(searchTerm)}".
+                  {t.friends.noResults(normalizeSearchTerm(searchTerm))}
                 </p>
               )}
 
@@ -604,14 +603,14 @@ export const Friends: React.FC<{
                               onClick={() => handleAdd(p.id)}
                               className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 disabled:opacity-50"
                             >
-                              {isBusy ? '...' : 'Adicionar'}
+                              {isBusy ? '...' : t.friends.add}
                             </button>
                           )}
 
                           {rel && rel.status === 'pending' && rel.requester_id === userId && (
                             <>
                               <span className="px-2.5 py-1 rounded-lg border border-amateur3/40 bg-amateur3/10 text-amateur3 text-xs font-semibold">
-                                Pendente
+                                {t.friends.pending}
                               </span>
                               <button
                                 type="button"
@@ -619,7 +618,7 @@ export const Friends: React.FC<{
                                 onClick={() => handleDelete(rel.id)}
                                 className="px-2.5 py-1 rounded-lg border border-border text-muted-foreground text-xs hover:border-miss hover:text-miss disabled:opacity-50"
                               >
-                                Cancelar
+                                {t.friends.cancelRequest}
                               </button>
                             </>
                           )}
@@ -632,7 +631,7 @@ export const Friends: React.FC<{
                                 onClick={() => handleAccept(rel.id)}
                                 className="px-3 py-1.5 rounded-lg bg-hit/15 border border-hit text-hit text-xs font-bold hover:bg-hit/25 disabled:opacity-50"
                               >
-                                Aceitar
+                                {t.friends.accept}
                               </button>
                               <button
                                 type="button"
@@ -640,7 +639,7 @@ export const Friends: React.FC<{
                                 onClick={() => handleDelete(rel.id)}
                                 className="px-3 py-1.5 rounded-lg bg-miss/10 border border-miss/50 text-miss text-xs font-bold hover:bg-miss/20 disabled:opacity-50"
                               >
-                                Recusar
+                                {t.friends.decline}
                               </button>
                             </>
                           )}
@@ -648,7 +647,7 @@ export const Friends: React.FC<{
                           {rel && rel.status === 'accepted' && (
                             <>
                               <span className="px-2.5 py-1 rounded-lg border border-hit/40 bg-hit/10 text-hit text-xs font-semibold">
-                                Amigos
+                                {t.friends.friendsBadge}
                               </span>
                               <button
                                 type="button"
@@ -656,7 +655,7 @@ export const Friends: React.FC<{
                                 onClick={() => handleDelete(rel.id)}
                                 className="px-2.5 py-1 rounded-lg border border-border text-muted-foreground text-xs hover:border-miss hover:text-miss disabled:opacity-50"
                               >
-                                Remover
+                                {t.friends.remove}
                               </button>
                             </>
                           )}
@@ -672,7 +671,7 @@ export const Friends: React.FC<{
             {incomingRequests.length > 0 && (
               <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
                 <div className="text-xs font-semibold uppercase tracking-[0.08em] text-primary">
-                  Pedidos recebidos ({incomingRequests.length})
+                  {t.friends.incomingTitle(incomingRequests.length)}
                 </div>
                 <div className="flex flex-col gap-2">
                   {incomingRequests.map((req) => (
@@ -688,7 +687,7 @@ export const Friends: React.FC<{
                           onClick={() => handleAccept(req.id)}
                           className="px-3 py-1.5 rounded-lg bg-hit/15 border border-hit text-hit text-xs font-bold hover:bg-hit/25 disabled:opacity-50"
                         >
-                          Aceitar
+                          {t.friends.accept}
                         </button>
                         <button
                           type="button"
@@ -696,7 +695,7 @@ export const Friends: React.FC<{
                           onClick={() => handleDelete(req.id)}
                           className="px-3 py-1.5 rounded-lg bg-miss/10 border border-miss/50 text-miss text-xs font-bold hover:bg-miss/20 disabled:opacity-50"
                         >
-                          Recusar
+                          {t.friends.decline}
                         </button>
                       </div>
                     </div>
@@ -709,7 +708,7 @@ export const Friends: React.FC<{
             {outgoingRequests.length > 0 && (
               <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
                 <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  Pedidos enviados ({outgoingRequests.length})
+                  {t.friends.outgoingTitle(outgoingRequests.length)}
                 </div>
                 <div className="flex flex-col gap-2">
                   {outgoingRequests.map((req) => (
@@ -719,14 +718,14 @@ export const Friends: React.FC<{
                     >
                       {renderProfileInfo(req.profile, req.addressee_id)}
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-xs text-amateur3 font-semibold">Pendente</span>
+                        <span className="text-xs text-amateur3 font-semibold">{t.friends.pending}</span>
                         <button
                           type="button"
                           disabled={busyId === req.id}
                           onClick={() => handleDelete(req.id)}
                           className="px-2.5 py-1 rounded-lg border border-border text-muted-foreground text-xs hover:border-miss hover:text-miss disabled:opacity-50"
                         >
-                          Cancelar
+                          {t.friends.cancelRequest}
                         </button>
                       </div>
                     </div>
@@ -738,11 +737,11 @@ export const Friends: React.FC<{
             {/* Accepted Friends */}
             <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-3">
               <div className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Meus Amigos ({acceptedFriends.length})
+                {t.friends.myFriendsTitle(acceptedFriends.length)}
               </div>
               {acceptedFriends.length === 0 ? (
                 <p className="text-muted-foreground text-sm text-center py-4">
-                  Nenhum amigo adicionado ainda. Use a busca acima para encontrar skatistas!
+                  {t.friends.noFriendsYet}
                 </p>
               ) : (
                 <div className="flex flex-col gap-2">
@@ -761,7 +760,7 @@ export const Friends: React.FC<{
                               onClick={() => handleOpenFriendDeck(f.profile!)}
                               className="px-3 py-1.5 rounded-lg border border-primary/50 bg-primary/10 text-primary text-xs font-bold hover:bg-primary/20 transition-all"
                             >
-                              Ver Deck
+                              {t.friends.viewDeck}
                             </button>
                           )}
                           <button
@@ -770,7 +769,7 @@ export const Friends: React.FC<{
                             onClick={() => handleDelete(f.id)}
                             className="px-2.5 py-1.5 rounded-lg border border-border text-muted-foreground text-xs hover:border-miss hover:text-miss disabled:opacity-50"
                           >
-                            Remover
+                            {t.friends.remove}
                           </button>
                         </div>
                       </div>
