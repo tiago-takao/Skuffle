@@ -174,28 +174,20 @@ export async function fetchUserProofVideos(
   return map;
 }
 
-export async function fetchTrickVideos(
-  trickId: number,
+type RawTrickVideoRow = {
+  id: string;
+  user_id: string;
+  trick_id: number;
+  video_url: string;
+  platform: VideoPlatform;
+  created_at: string;
+  updated_at: string;
+};
+
+async function enrichTrickVideos(
+  videos: RawTrickVideoRow[],
   currentUserId?: string | null
 ): Promise<TrickVideoItem[]> {
-  const { data: videosRaw, error: videosError } = await supabase
-    .from('trick_videos')
-    .select('id, user_id, trick_id, video_url, platform, created_at, updated_at')
-    .eq('trick_id', trickId)
-    .order('created_at', { ascending: false });
-
-  if (videosError) throw videosError;
-
-  const videos = (videosRaw as Array<{
-    id: string;
-    user_id: string;
-    trick_id: number;
-    video_url: string;
-    platform: VideoPlatform;
-    created_at: string;
-    updated_at: string;
-  }>) || [];
-
   if (videos.length === 0) return [];
 
   const videoIds = videos.map((v) => v.id);
@@ -267,6 +259,58 @@ export async function fetchTrickVideos(
     liked_by_me: likedByMeSet.has(v.id),
     comments: commentsByVideo.get(v.id) ?? [],
   }));
+}
+
+export async function fetchTrickVideos(
+  trickId: number,
+  currentUserId?: string | null
+): Promise<TrickVideoItem[]> {
+  const { data: videosRaw, error: videosError } = await supabase
+    .from('trick_videos')
+    .select('id, user_id, trick_id, video_url, platform, created_at, updated_at')
+    .eq('trick_id', trickId)
+    .order('created_at', { ascending: false });
+
+  if (videosError) throw videosError;
+  return enrichTrickVideos((videosRaw as RawTrickVideoRow[]) || [], currentUserId);
+}
+
+export type FeedMode = 'all' | 'friends';
+
+export async function fetchFeedVideos(params: {
+  mode: FeedMode;
+  userId?: string | null;
+  friendIds?: string[];
+  limit?: number;
+  offset?: number;
+}): Promise<{ items: TrickVideoItem[]; hasMore: boolean }> {
+  const limit = params.limit ?? 20;
+  const offset = params.offset ?? 0;
+
+  let query = supabase
+    .from('trick_videos')
+    .select('id, user_id, trick_id, video_url, platform, created_at, updated_at');
+
+  if (params.mode === 'friends') {
+    if (!params.userId) {
+      return { items: [], hasMore: false };
+    }
+    const allowedIds = Array.from(new Set([params.userId, ...(params.friendIds || [])]));
+    query = query.in('user_id', allowedIds);
+  }
+
+  const { data: videosRaw, error } = await query
+    .order('created_at', { ascending: false })
+    .range(offset, offset + limit);
+
+  if (error) throw error;
+
+  const rows = (videosRaw as RawTrickVideoRow[]) || [];
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const items = await enrichTrickVideos(pageRows, params.userId);
+
+  return { items, hasMore };
 }
 
 export async function upsertMyTrickVideo(

@@ -25,6 +25,7 @@ import { Friends } from "./components/Friends";
 import { DeckView } from "./components/DeckView";
 import { TrickVideoButtons } from "./components/TrickVideoButtons";
 import { TrickDetailModal } from "./components/TrickDetailModal";
+import { FeedScreen } from "./components/FeedScreen";
 import {
   CommunityLevelBadge,
   TrickLevelVoteControl,
@@ -1335,6 +1336,7 @@ type Screen =
   | "gos-online"
   | "gos-saved"
   | "deck"
+  | "feed"
   | "donate"
   | "friends"
   | "settings";
@@ -1428,6 +1430,24 @@ export default function App() {
   } = useUserDeck();
 
   const [detailTrick, setDetailTrick] = useState<TrickItem | null>(null);
+  const [feedRevision, setFeedRevision] = useState(0);
+
+  const handleSaveProofVideo = useCallback(
+    async (trickId: number, url: string) => {
+      const saved = await saveProofVideo(trickId, url);
+      setFeedRevision((r) => r + 1);
+      return saved;
+    },
+    [saveProofVideo]
+  );
+
+  const handleRemoveProofVideo = useCallback(
+    async (trickId: number) => {
+      await removeProofVideo(trickId);
+      setFeedRevision((r) => r + 1);
+    },
+    [removeProofVideo]
+  );
 
   const handleToggleTrick = useCallback(
     async (trickId: number) => {
@@ -1435,6 +1455,8 @@ export default function App() {
       if (result === "NEEDS_PROOF") {
         const found = trickById.get(trickId);
         if (found) setDetailTrick(found);
+      } else if (result === "REMOVED") {
+        setFeedRevision((r) => r + 1);
       }
     },
     [toggleTrick]
@@ -1450,8 +1472,8 @@ export default function App() {
       userId={user?.id ?? null}
       myProofVideo={detailTrick ? proofVideos.get(detailTrick.id) : undefined}
       isUnverified={detailTrick ? unverifiedIds.has(detailTrick.id) : false}
-      onSaveProofVideo={saveProofVideo}
-      onRemoveProofVideo={removeProofVideo}
+      onSaveProofVideo={handleSaveProofVideo}
+      onRemoveProofVideo={handleRemoveProofVideo}
       onOpenAuth={() => setShowAuthModal(true)}
     />
   );
@@ -1712,6 +1734,23 @@ export default function App() {
       </>
     );
   }
+  if (screen === "feed") {
+    return (
+      <>
+        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+        {renderTrickDetailModal()}
+        <FeedScreen
+          onBack={() => setScreen("home")}
+          userId={user?.id ?? null}
+          feedRevision={feedRevision}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onOpenFriends={() => setScreen("friends")}
+          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
+          onRegisterBackHandler={registerBackHandler}
+        />
+      </>
+    );
+  }
   if (screen === "donate") return <Donate onBack={() => setScreen("home")} />;
   if (screen === "friends") {
     return (
@@ -1802,6 +1841,25 @@ export default function App() {
             </span>
           </button>
         </div>
+
+        {/* Feed Button */}
+        <button
+          onClick={() => setScreen("feed")}
+          className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[16px_22px] flex items-center justify-between gap-3 transition-all duration-200 hover:-translate-y-[2px] hover:border-sky-400 hover:shadow-[0_6px_24px_rgba(56,189,248,0.2)] group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="text-xl">🎬</span>
+            <div className="flex flex-col text-left min-w-0">
+              <span className="text-[0.95rem] font-bold text-foreground group-hover:text-sky-400 transition-colors">
+                {t.feed.homeButton}
+              </span>
+              <span className="text-[0.74rem] text-muted-foreground truncate">
+                {t.feed.homeSubtitle}
+              </span>
+            </div>
+          </div>
+          <span className="text-xs font-semibold text-sky-400 shrink-0">→</span>
+        </button>
 
         {/* Meu Deck Button */}
         <button

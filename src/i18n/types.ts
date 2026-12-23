@@ -447,4 +447,25 @@ export interface TranslationDict {
     reportDailyLimit: string;
     reportError: string;
   };
+  feed: {
+    homeButton: string;
+    homeSubtitle: string;
+    title: string;
+    tabAll: string;
+    tabFriends: string;
+    loading: string;
+    loadError: string;
+    retry: string;
+    loadMore: string;
+    loadingMore: string;
+    emptyAllTitle: string;
+    emptyAllDesc: string;
+    emptyFriendsLoggedOutTitle: string;
+    emptyFriendsLoggedOutDesc: string;
+    emptyFriendsNoFriendsTitle: string;
+    emptyFriendsNoFriendsDesc: string;
+    emptyFriendsNoVideosTitle: string;
+    emptyFriendsNoVideosDesc: string;
+    addFriendsButton: string;
+  };
 }

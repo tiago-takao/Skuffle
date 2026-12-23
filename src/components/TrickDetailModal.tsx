@@ -2,11 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { LEVEL_STYLES, type TrickItem } from '../data/tricks';
 import { useCommunityLevels } from '../data/communityLevels';
 import {
-  addVideoComment,
-  deleteVideoComment,
   fetchTrickVideos,
-  reportVideoContent,
-  toggleVideoLike,
   type TrickVideoItem,
   type UserProofVideo,
 } from '../data/trickVideos';
@@ -17,7 +13,7 @@ import {
   TrickLevelVoteControl,
   TrickReportDescriptionControl,
 } from './TrickCommunityControls';
-import { VideoEmbedCard } from './VideoEmbedCard';
+import { TrickVideoCard } from './TrickVideoCard';
 
 interface TrickDetailModalProps {
   trick: TrickItem | null;
@@ -42,7 +38,7 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
   onRemoveProofVideo,
   onOpenAuth,
 }) => {
-  const { t, formatDateTime, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
+  const { t, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
   const { getEffectiveLevel } = useCommunityLevels();
   const isLoggedIn = Boolean(userId);
 
@@ -56,23 +52,6 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
   const [videos, setVideos] = useState<TrickVideoItem[]>([]);
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [searchUser, setSearchUser] = useState('');
-
-  const [expandedComments, setExpandedComments] = useState<Set<string>>(() => new Set());
-  const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
-  const [commentBusyId, setCommentBusyId] = useState<string | null>(null);
-  const [commentFeedback, setCommentFeedback] = useState<
-    Record<string, { type: 'err'; text: string }>
-  >({});
-
-  const [reportingTarget, setReportingTarget] = useState<{
-    type: 'video' | 'comment';
-    videoId?: string;
-    commentId?: string;
-  } | null>(null);
-  const [reportReason, setReportReason] = useState('');
-  const [reportFeedback, setReportFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(
-    null
-  );
 
   const loadVideos = useCallback(async () => {
     if (!trick) return;
@@ -92,9 +71,6 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
       setUrlInput(myProofVideo?.video_url || '');
       setUrlFeedback(null);
       setSearchUser('');
-      setReportingTarget(null);
-      setReportReason('');
-      setReportFeedback(null);
       loadVideos();
     }
   }, [isOpen, trick, myProofVideo?.video_url, loadVideos]);
@@ -157,132 +133,6 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
       setUrlFeedback({ type: 'err', text: t.proofVideos.saveError });
     } finally {
       setRemovingUrl(false);
-    }
-  };
-
-  const handleToggleLike = async (video: TrickVideoItem) => {
-    if (!isLoggedIn) {
-      onOpenAuth();
-      return;
-    }
-    const prevLiked = video.liked_by_me;
-    setVideos((prev) =>
-      prev.map((v) =>
-        v.id === video.id
-          ? {
-              ...v,
-              liked_by_me: !prevLiked,
-              likes_count: Math.max(0, v.likes_count + (prevLiked ? -1 : 1)),
-            }
-          : v
-      )
-    );
-    try {
-      await toggleVideoLike(video.id, prevLiked);
-    } catch {
-      setVideos((prev) =>
-        prev.map((v) =>
-          v.id === video.id
-            ? {
-                ...v,
-                liked_by_me: prevLiked,
-                likes_count: video.likes_count,
-              }
-            : v
-        )
-      );
-    }
-  };
-
-  const handleAddComment = async (videoId: string) => {
-    if (!isLoggedIn) {
-      onOpenAuth();
-      return;
-    }
-    const text = (commentInputs[videoId] || '').trim();
-    if (!text) {
-      setCommentFeedback((prev) => ({
-        ...prev,
-        [videoId]: { type: 'err', text: t.proofVideos.commentEmpty },
-      }));
-      return;
-    }
-
-    setCommentBusyId(videoId);
-    setCommentFeedback((prev) => {
-      const next = { ...prev };
-      delete next[videoId];
-      return next;
-    });
-    try {
-      const created = await addVideoComment(videoId, text);
-      setCommentInputs((prev) => ({ ...prev, [videoId]: '' }));
-      setVideos((prev) =>
-        prev.map((v) =>
-          v.id === videoId ? { ...v, comments: [...v.comments, created] } : v
-        )
-      );
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      setCommentFeedback((prev) => ({
-        ...prev,
-        [videoId]: {
-          type: 'err',
-          text:
-            msg === 'DAILY_COMMENT_LIMIT_REACHED'
-              ? t.proofVideos.commentDailyLimit
-              : t.proofVideos.commentError,
-        },
-      }));
-    } finally {
-      setCommentBusyId(null);
-    }
-  };
-
-  const handleDeleteComment = async (videoId: string, commentId: string) => {
-    try {
-      await deleteVideoComment(commentId);
-      setVideos((prev) =>
-        prev.map((v) =>
-          v.id === videoId
-            ? { ...v, comments: v.comments.filter((c) => c.id !== commentId) }
-            : v
-        )
-      );
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleSubmitReport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!reportingTarget) return;
-    if (!isLoggedIn) {
-      onOpenAuth();
-      return;
-    }
-    try {
-      await reportVideoContent({
-        targetType: reportingTarget.type,
-        videoId: reportingTarget.videoId,
-        commentId: reportingTarget.commentId,
-        reason: reportReason,
-      });
-      setReportFeedback({ type: 'ok', text: t.proofVideos.reportSent });
-      setReportReason('');
-      setTimeout(() => {
-        setReportingTarget(null);
-        setReportFeedback(null);
-      }, 1500);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      setReportFeedback({
-        type: 'err',
-        text:
-          msg === 'DAILY_CONTENT_REPORT_LIMIT_REACHED'
-            ? t.proofVideos.reportDailyLimit
-            : t.proofVideos.reportError,
-      });
     }
   };
 
@@ -445,49 +295,6 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
               )}
             </div>
 
-            {reportingTarget && (
-              <form
-                onSubmit={handleSubmitReport}
-                className="bg-surface2 border border-border rounded-xl p-3 flex flex-col gap-2"
-              >
-                <input
-                  type="text"
-                  value={reportReason}
-                  onChange={(e) => setReportReason(e.target.value)}
-                  placeholder={t.proofVideos.reportReasonPlaceholder}
-                  maxLength={500}
-                  className="w-full px-3 py-1.5 rounded-lg border border-border bg-card text-foreground text-xs outline-none focus:border-primary"
-                />
-                {reportFeedback && (
-                  <div
-                    className={`text-xs ${
-                      reportFeedback.type === 'ok' ? 'text-hit' : 'text-miss'
-                    }`}
-                  >
-                    {reportFeedback.text}
-                  </div>
-                )}
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReportingTarget(null);
-                      setReportFeedback(null);
-                    }}
-                    className="px-3 py-1 rounded border border-border text-xs text-muted-foreground"
-                  >
-                    {t.common.cancel}
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-3 py-1 rounded bg-primary text-black text-xs font-bold"
-                  >
-                    {t.gosOnline.send}
-                  </button>
-                </div>
-              </form>
-            )}
-
             {loadingVideos ? (
               <p className="text-xs text-muted-foreground py-4 text-center">
                 {t.proofVideos.loadingVideos}
@@ -502,176 +309,19 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
               </p>
             ) : (
               <div className="flex flex-col gap-4">
-                {filteredVideos.map((v) => {
-                  const authorHandle = v.author?.username
-                    ? `@${v.author.username}`
-                    : v.author?.display_name || t.common.skater;
-                  const commentsOpen = expandedComments.has(v.id);
-                  return (
-                    <div
-                      key={v.id}
-                      className="bg-surface2 border border-border rounded-xl p-3.5 flex flex-col gap-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-xs font-bold text-foreground truncate">
-                            {authorHandle}
-                          </span>
-                          <span className="text-[0.68rem] text-muted-foreground">
-                            · {formatDateTime(v.created_at)}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!isLoggedIn) {
-                              onOpenAuth();
-                              return;
-                            }
-                            setReportingTarget({ type: 'video', videoId: v.id });
-                            setReportFeedback(null);
-                          }}
-                          className="text-[0.68rem] text-muted-foreground hover:text-miss underline"
-                        >
-                          {t.proofVideos.reportVideo}
-                        </button>
-                      </div>
-
-                      <VideoEmbedCard videoUrl={v.video_url} platform={v.platform} compact />
-
-                      {/* Like & Comments Bar */}
-                      <div className="flex items-center gap-3 flex-wrap pt-1 border-t border-border/60">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleLike(v)}
-                          className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition-all ${
-                            v.liked_by_me
-                              ? 'border-primary bg-primary/15 text-primary'
-                              : 'border-border bg-card text-muted-foreground hover:text-foreground'
-                          }`}
-                        >
-                          ♥ {t.proofVideos.likesCount(v.likes_count)}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedComments((prev) => {
-                              const next = new Set(prev);
-                              if (next.has(v.id)) next.delete(v.id);
-                              else next.add(v.id);
-                              return next;
-                            })
-                          }
-                          className="px-2.5 py-1 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground text-xs font-semibold"
-                        >
-                          💬 {t.proofVideos.commentsCount(v.comments.length)}
-                        </button>
-                      </div>
-
-                      {commentsOpen && (
-                        <div className="flex flex-col gap-2 pt-1">
-                          {v.comments.map((c) => {
-                            const cAuthor = c.author?.username
-                              ? `@${c.author.username}`
-                              : c.author?.display_name || t.common.skater;
-                            const isMine = Boolean(userId && c.user_id === userId);
-                            return (
-                              <div
-                                key={c.id}
-                                className="bg-card border border-border/70 rounded-lg px-2.5 py-2 flex items-start justify-between gap-2"
-                              >
-                                <div className="flex flex-col gap-0.5 min-w-0">
-                                  <div className="flex items-center gap-1.5 text-[0.68rem]">
-                                    <span className="font-bold text-foreground">
-                                      {cAuthor}
-                                    </span>
-                                    <span className="text-muted-foreground">
-                                      · {formatDateTime(c.created_at)}
-                                    </span>
-                                  </div>
-                                  <p className="text-xs text-foreground break-words">
-                                    {c.body}
-                                  </p>
-                                </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                  {isMine ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteComment(v.id, c.id)}
-                                      className="text-[0.65rem] text-miss hover:underline"
-                                    >
-                                      {t.proofVideos.commentDelete}
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        if (!isLoggedIn) {
-                                          onOpenAuth();
-                                          return;
-                                        }
-                                        setReportingTarget({
-                                          type: 'comment',
-                                          commentId: c.id,
-                                        });
-                                        setReportFeedback(null);
-                                      }}
-                                      className="text-[0.65rem] text-muted-foreground hover:text-miss hover:underline"
-                                    >
-                                      {t.proofVideos.reportComment}
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-
-                          {isLoggedIn ? (
-                            <div className="flex flex-col gap-1.5">
-                              <div className="flex gap-2">
-                                <input
-                                  type="text"
-                                  value={commentInputs[v.id] || ''}
-                                  onChange={(e) =>
-                                    setCommentInputs((prev) => ({
-                                      ...prev,
-                                      [v.id]: e.target.value,
-                                    }))
-                                  }
-                                  placeholder={t.proofVideos.commentPlaceholder}
-                                  maxLength={500}
-                                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-border bg-card text-foreground text-xs outline-none focus:border-primary"
-                                />
-                                <button
-                                  type="button"
-                                  disabled={commentBusyId === v.id}
-                                  onClick={() => handleAddComment(v.id)}
-                                  className="px-3 py-1.5 rounded-lg bg-primary text-black text-xs font-bold disabled:opacity-50"
-                                >
-                                  {t.proofVideos.commentSend}
-                                </button>
-                              </div>
-                              {commentFeedback[v.id] && (
-                                <span className="text-[0.7rem] text-miss">
-                                  {commentFeedback[v.id].text}
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={onOpenAuth}
-                              className="text-left text-xs text-primary hover:underline"
-                            >
-                              {t.proofVideos.loginToInteract}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                {filteredVideos.map((v) => (
+                  <TrickVideoCard
+                    key={v.id}
+                    video={v}
+                    userId={userId}
+                    onOpenAuth={onOpenAuth}
+                    onVideoUpdated={(updated) =>
+                      setVideos((prev) =>
+                        prev.map((item) => (item.id === updated.id ? updated : item))
+                      )
+                    }
+                  />
+                ))}
               </div>
             )}
           </div>

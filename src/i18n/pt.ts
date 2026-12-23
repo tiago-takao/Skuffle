@@ -511,4 +511,29 @@ export const pt: TranslationDict = {
     reportDailyLimit: 'Limite diário de denúncias atingido.',
     reportError: 'Erro ao registrar denúncia.',
   },
+  feed: {
+    homeButton: 'Feed de Vídeos',
+    homeSubtitle: 'Veja as manobras que a galera está mandando',
+    title: 'Feed',
+    tabAll: 'Todos',
+    tabFriends: 'Amigos',
+    loading: 'Carregando feed...',
+    loadError: 'Não foi possível carregar o feed. Verifique sua conexão.',
+    retry: 'Tentar de novo',
+    loadMore: 'Carregar mais',
+    loadingMore: 'Carregando...',
+    emptyAllTitle: 'Nenhum vídeo no feed ainda',
+    emptyAllDesc:
+      'Quando os skatistas cadastrarem links de comprovação nas manobras, eles aparecerão aqui.',
+    emptyFriendsLoggedOutTitle: 'Entre para ver seus amigos',
+    emptyFriendsLoggedOutDesc:
+      'Faça login para acompanhar os vídeos de comprovação dos seus amigos aceitos.',
+    emptyFriendsNoFriendsTitle: 'Você ainda não tem amigos adicionados',
+    emptyFriendsNoFriendsDesc:
+      'Adicione outros skatistas na aba Amigos para acompanhar os vídeos deles por aqui.',
+    emptyFriendsNoVideosTitle: 'Nenhum vídeo dos seus amigos ainda',
+    emptyFriendsNoVideosDesc:
+      'Quando você ou seus amigos postarem vídeos de comprovação, eles aparecerão aqui.',
+    addFriendsButton: 'Adicionar amigos',
+  },
 };

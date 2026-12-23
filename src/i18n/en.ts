@@ -511,4 +511,29 @@ export const en: TranslationDict = {
     reportDailyLimit: 'Daily report limit reached.',
     reportError: 'Failed to submit report.',
   },
+  feed: {
+    homeButton: 'Video Feed',
+    homeSubtitle: 'See the tricks skaters are landing',
+    title: 'Feed',
+    tabAll: 'All',
+    tabFriends: 'Friends',
+    loading: 'Loading feed...',
+    loadError: 'Could not load the feed. Check your connection.',
+    retry: 'Try again',
+    loadMore: 'Load more',
+    loadingMore: 'Loading...',
+    emptyAllTitle: 'No videos in the feed yet',
+    emptyAllDesc:
+      'When skaters add proof video links to their tricks, they will appear here.',
+    emptyFriendsLoggedOutTitle: 'Sign in to see your friends',
+    emptyFriendsLoggedOutDesc:
+      'Sign in to follow proof videos from your accepted friends.',
+    emptyFriendsNoFriendsTitle: 'You have no friends added yet',
+    emptyFriendsNoFriendsDesc:
+      'Add other skaters in the Friends tab to follow their videos here.',
+    emptyFriendsNoVideosTitle: 'No videos from your friends yet',
+    emptyFriendsNoVideosDesc:
+      'When you or your friends post proof videos, they will show up here.',
+    addFriendsButton: 'Add friends',
+  },
 };
