@@ -23,6 +23,9 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  let parsedReportId: string | null = null;
+  let serviceClient: ReturnType<typeof createClient> | null = null;
+
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
@@ -30,8 +33,13 @@ Deno.serve(async (req) => {
     const resendApiKey = Deno.env.get('RESEND_API_KEY') ?? '';
     const fromEmail = Deno.env.get('REPORT_FROM_EMAIL') || 'Skuffle <onboarding@resend.dev>';
 
+    if (supabaseUrl && serviceRoleKey) {
+      serviceClient = createClient(supabaseUrl, serviceRoleKey);
+    }
+
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
+      console.error('report-description: missing Authorization header');
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
         status: 401,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -48,16 +56,32 @@ Deno.serve(async (req) => {
     } = await userClient.auth.getUser();
 
     if (authError || !user) {
+      console.error('report-description: auth failed', authError?.message);
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
         status: 401,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
-    const payload = (await req.json()) as ReportPayload;
-    const adminClient = serviceRoleKey
-      ? createClient(supabaseUrl, serviceRoleKey)
-      : userClient;
+    const payload = (await req.json()) as Partial<ReportPayload>;
+    parsedReportId = typeof payload?.reportId === 'string' ? payload.reportId : null;
+
+    if (!payload || !payload.trickName || !payload.suggestion) {
+      const errMsg = 'Invalid payload: missing trickName or suggestion';
+      console.error('report-description:', errMsg, { reportId: parsedReportId });
+      if (parsedReportId && serviceClient) {
+        await serviceClient
+          .from('description_reports')
+          .update({ email_status: 'failed', email_error: errMsg })
+          .eq('id', parsedReportId);
+      }
+      return new Response(JSON.stringify({ ok: false, error: errMsg }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const adminClient = serviceClient ?? userClient;
 
     const { data: profile } = await adminClient
       .from('profiles')
@@ -68,14 +92,15 @@ Deno.serve(async (req) => {
     const username = profile?.username ? `@${profile.username}` : user.email || user.id;
 
     if (!resendApiKey) {
-      if (payload.reportId && serviceRoleKey) {
-        await adminClient
+      console.error('report-description: RESEND_API_KEY secret not configured');
+      if (parsedReportId && serviceClient) {
+        await serviceClient
           .from('description_reports')
           .update({
-            email_status: 'skipped',
+            email_status: 'failed',
             email_error: 'RESEND_API_KEY secret not configured',
           })
-          .eq('id', payload.reportId);
+          .eq('id', parsedReportId);
       }
 
       return new Response(
@@ -84,15 +109,16 @@ Deno.serve(async (req) => {
       );
     }
 
-    const subject = `[Skuffle] Relato de descrição: ${payload.trickName} (${payload.trickStance})`;
+    const langLabel = typeof payload.language === 'string' ? payload.language.toUpperCase() : 'PT';
+    const subject = `[Skuffle] Relato de descrição: ${payload.trickName} (${payload.trickStance ?? ''})`;
     const textBody = [
       `Novo relato de descrição no Skuffle`,
       ``,
       `Manobra: ${payload.trickName}`,
-      `Base: ${payload.trickStance}`,
-      `Nível vigente: ${payload.effectiveLevel}`,
-      `ID da manobra: ${payload.trickId}`,
-      `Idioma da interface: ${payload.language.toUpperCase()}`,
+      `Base: ${payload.trickStance ?? '-'}`,
+      `Nível vigente: ${payload.effectiveLevel ?? '-'}`,
+      `ID da manobra: ${payload.trickId ?? '-'}`,
+      `Idioma da interface: ${langLabel}`,
       `Enviado por: ${username}`,
       ``,
       `Descrição exibida no momento:`,
@@ -118,11 +144,12 @@ Deno.serve(async (req) => {
 
     if (!resendRes.ok) {
       const errText = await resendRes.text();
-      if (payload.reportId && serviceRoleKey) {
-        await adminClient
+      console.error('report-description: Resend API error', resendRes.status, errText);
+      if (parsedReportId && serviceClient) {
+        await serviceClient
           .from('description_reports')
           .update({ email_status: 'failed', email_error: errText.slice(0, 500) })
-          .eq('id', payload.reportId);
+          .eq('id', parsedReportId);
       }
       return new Response(
         JSON.stringify({ ok: true, emailSent: false, error: errText }),
@@ -130,11 +157,11 @@ Deno.serve(async (req) => {
       );
     }
 
-    if (payload.reportId && serviceRoleKey) {
-      await adminClient
+    if (parsedReportId && serviceClient) {
+      await serviceClient
         .from('description_reports')
         .update({ email_status: 'sent', email_error: null })
-        .eq('id', payload.reportId);
+        .eq('id', parsedReportId);
     }
 
     return new Response(JSON.stringify({ ok: true, emailSent: true }), {
@@ -142,8 +169,20 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    console.error('report-description: unhandled error', errMsg);
+    if (parsedReportId && serviceClient) {
+      try {
+        await serviceClient
+          .from('description_reports')
+          .update({ email_status: 'failed', email_error: errMsg.slice(0, 500) })
+          .eq('id', parsedReportId);
+      } catch (updateErr) {
+        console.error('report-description: failed to update email_status', updateErr);
+      }
+    }
     return new Response(
-      JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }),
+      JSON.stringify({ ok: false, error: errMsg }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
