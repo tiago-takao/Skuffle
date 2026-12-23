@@ -44,6 +44,7 @@ interface LocalGameOfSkateProps {
   onSavedGamesChange?: () => void;
   onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
   onOpenAuth?: () => void;
+  onOpenTrickDetail?: (trick: TrickItem) => void;
 }
 
 export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
@@ -55,6 +56,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
   onSavedGamesChange,
   onRegisterBackHandler,
   onOpenAuth = () => {},
+  onOpenTrickDetail,
 }) => {
   const { t, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
   const { effectiveLevelMap, getEffectiveLevel } = useCommunityLevels();
@@ -655,6 +657,15 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
                     onOpenAuth={onOpenAuth}
                   />
                   <TrickVideoButtons trick={currentTrick} />
+                  {onOpenTrickDetail && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenTrickDetail(currentTrick)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary/40 bg-primary/10 text-primary text-[0.76rem] font-semibold hover:bg-primary/20 transition-all"
+                    >
+                      🎬 {t.proofVideos.openDetailButton}
+                    </button>
+                  )}
                 </div>
               );
             })()}

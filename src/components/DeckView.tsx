@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { TrickVideoButtons } from './TrickVideoButtons';
+import { VideoEmbedCard } from './VideoEmbedCard';
 import {
   CommunityLevelBadge,
   TrickLevelVoteControl,
@@ -12,9 +13,11 @@ import {
   STANCES,
   TRICKS_DATA,
   type TrickFamily,
+  type TrickItem,
   type TrickLevel,
   type TrickStance,
 } from '../data/tricks';
+import type { UserProofVideo } from '../data/trickVideos';
 import { useCommunityLevels } from '../data/communityLevels';
 import { useLanguage } from '../i18n';
 
@@ -22,11 +25,14 @@ interface DeckViewProps {
   title: string;
   subtitle?: string;
   landedIds: Set<number>;
+  unverifiedIds?: Set<number>;
+  proofVideos?: Map<number, UserProofVideo>;
   loading?: boolean;
   errorMsg?: string | null;
   readOnly?: boolean;
   busyTrickId?: number | null;
   onToggleTrick?: (trickId: number) => void;
+  onOpenTrickDetail?: (trick: TrickItem) => void;
   onBack: () => void;
   isLoggedIn?: boolean;
   onOpenAuth?: () => void;
@@ -36,11 +42,14 @@ export const DeckView: React.FC<DeckViewProps> = ({
   title,
   subtitle,
   landedIds,
+  unverifiedIds,
+  proofVideos,
   loading = false,
   errorMsg = null,
   readOnly = false,
   busyTrickId = null,
   onToggleTrick,
+  onOpenTrickDetail,
   onBack,
   isLoggedIn = true,
   onOpenAuth = () => {},
@@ -55,6 +64,14 @@ export const DeckView: React.FC<DeckViewProps> = ({
   const landedTricks = useMemo(
     () => TRICKS_DATA.filter((item) => landedIds.has(item.id)),
     [landedIds]
+  );
+
+  const unverifiedTricks = useMemo(
+    () =>
+      unverifiedIds && unverifiedIds.size > 0
+        ? TRICKS_DATA.filter((item) => unverifiedIds.has(item.id))
+        : [],
+    [unverifiedIds]
   );
 
   const landedByLevel = useMemo(() => {
@@ -248,55 +265,77 @@ export const DeckView: React.FC<DeckViewProps> = ({
                 const effectiveLevel = getEffectiveLevel(item);
                 const style = LEVEL_STYLES[effectiveLevel];
                 const desc = getTrickDescription(item);
+                const proof = proofVideos?.get(item.id);
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-2 p-3 bg-surface2 rounded-xl border border-border"
+                    className="flex flex-col gap-2.5 p-3 bg-surface2 rounded-xl border border-border"
                   >
-                    <div className="flex flex-col min-w-0 gap-1.5">
-                      <span className="text-sm font-semibold text-foreground">{item.name}</span>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`text-[0.68rem] font-semibold ${style.text}`}>
-                          {effectiveLevel}. {getLevelName(effectiveLevel)}
-                        </span>
-                        <CommunityLevelBadge trick={item} compact />
-                        <span className="text-[0.68rem] text-muted-foreground">
-                          · {t.stances[item.stance]}
-                        </span>
-                        <span className="text-[0.68rem] text-muted-foreground">
-                          · {getFamilyLabel(item.family)}
-                        </span>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-col min-w-0 gap-1.5">
+                        <span className="text-sm font-semibold text-foreground">{item.name}</span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className={`text-[0.68rem] font-semibold ${style.text}`}>
+                            {effectiveLevel}. {getLevelName(effectiveLevel)}
+                          </span>
+                          <CommunityLevelBadge trick={item} compact />
+                          <span className="text-[0.68rem] text-muted-foreground">
+                            · {t.stances[item.stance]}
+                          </span>
+                          <span className="text-[0.68rem] text-muted-foreground">
+                            · {getFamilyLabel(item.family)}
+                          </span>
+                        </div>
+                        {desc && (
+                          <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
+                        )}
+                        <TrickReportDescriptionControl
+                          trick={item}
+                          isLoggedIn={isLoggedIn}
+                          onOpenAuth={onOpenAuth}
+                          compact
+                          align="start"
+                        />
+                        <TrickLevelVoteControl
+                          trick={item}
+                          isLoggedIn={isLoggedIn}
+                          onOpenAuth={onOpenAuth}
+                          compact
+                          align="start"
+                        />
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <TrickVideoButtons trick={item} compact align="start" />
+                          {onOpenTrickDetail && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenTrickDetail(item)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-primary/40 bg-primary/10 text-primary text-[0.7rem] font-semibold hover:bg-primary/20 transition-all"
+                            >
+                              🎬 {t.proofVideos.openDetailButton}
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      {desc && (
-                        <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
+
+                      {!readOnly && onToggleTrick && (
+                        <button
+                          type="button"
+                          disabled={busyTrickId === item.id}
+                          onClick={() => onToggleTrick(item.id)}
+                          className="px-3 py-1.5 rounded-lg border border-hit/50 bg-hit/10 text-hit text-xs font-bold hover:bg-miss/10 hover:border-miss/50 hover:text-miss transition-all shrink-0 disabled:opacity-50"
+                          title={t.deck.removeFromDeckTitle}
+                        >
+                          {busyTrickId === item.id ? '...' : t.deck.landedBadge}
+                        </button>
                       )}
-                      <TrickReportDescriptionControl
-                        trick={item}
-                        isLoggedIn={isLoggedIn}
-                        onOpenAuth={onOpenAuth}
-                        compact
-                        align="start"
-                      />
-                      <TrickLevelVoteControl
-                        trick={item}
-                        isLoggedIn={isLoggedIn}
-                        onOpenAuth={onOpenAuth}
-                        compact
-                        align="start"
-                      />
-                      <TrickVideoButtons trick={item} compact align="start" />
                     </div>
 
-                    {!readOnly && onToggleTrick && (
-                      <button
-                        type="button"
-                        disabled={busyTrickId === item.id}
-                        onClick={() => onToggleTrick(item.id)}
-                        className="px-3 py-1.5 rounded-lg border border-hit/50 bg-hit/10 text-hit text-xs font-bold hover:bg-miss/10 hover:border-miss/50 hover:text-miss transition-all shrink-0 disabled:opacity-50"
-                        title={t.deck.removeFromDeckTitle}
-                      >
-                        {busyTrickId === item.id ? '...' : t.deck.landedBadge}
-                      </button>
+                    {proof && (
+                      <VideoEmbedCard
+                        videoUrl={proof.video_url}
+                        platform={proof.platform}
+                        compact
+                      />
                     )}
                   </div>
                 );
@@ -304,6 +343,55 @@ export const DeckView: React.FC<DeckViewProps> = ({
             </div>
           )}
         </div>
+
+        {/* Unverified older marks (without proof link) */}
+        {!readOnly && unverifiedTricks.length > 0 && (
+          <div className="bg-card border border-amber-400/40 rounded-2xl p-5 flex flex-col gap-3">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-[0.08em] text-amber-300">
+                ⚠ {t.proofVideos.unverifiedBannerTitle(unverifiedTricks.length)}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                {t.proofVideos.unverifiedBannerDesc}
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 max-h-[260px] overflow-y-auto pr-1">
+              {unverifiedTricks.map((item) => {
+                const eff = getEffectiveLevel(item);
+                const st = LEVEL_STYLES[eff];
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 p-2.5 bg-surface2 rounded-xl border border-border"
+                  >
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-sm font-semibold text-foreground truncate">
+                        {item.name}
+                      </span>
+                      <span className={`text-[0.68rem] ${st.text}`}>
+                        {eff}. {getLevelName(eff)} · {t.stances[item.stance]}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[0.65rem] font-semibold px-2 py-0.5 rounded-full border border-amber-400/40 bg-amber-400/10 text-amber-300">
+                        {t.proofVideos.unverifiedBadge}
+                      </span>
+                      {onOpenTrickDetail && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenTrickDetail(item)}
+                          className="px-2.5 py-1 rounded-lg bg-primary text-black text-xs font-bold hover:opacity-90"
+                        >
+                          {t.proofVideos.addProofLink}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

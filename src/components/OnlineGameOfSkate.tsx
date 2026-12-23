@@ -81,6 +81,7 @@ interface OnlineGameOfSkateProps {
   markTricksLanded: (trickIds: number[]) => Promise<void>;
   onOpenAuth: () => void;
   onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
+  onOpenTrickDetail?: (trick: TrickItem) => void;
 }
 
 export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
@@ -90,6 +91,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
   markTricksLanded,
   onOpenAuth,
   onRegisterBackHandler,
+  onOpenTrickDetail,
 }) => {
   const { t, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
   const { effectiveLevelMap, getEffectiveLevel } = useCommunityLevels();
@@ -1074,6 +1076,15 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                         onOpenAuth={onOpenAuth}
                       />
                       <TrickVideoButtons trick={currentTrick} />
+                      {onOpenTrickDetail && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenTrickDetail(currentTrick)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary/40 bg-primary/10 text-primary text-[0.76rem] font-semibold hover:bg-primary/20 transition-all"
+                        >
+                          🎬 {t.proofVideos.openDetailButton}
+                        </button>
+                      )}
 
                       <div className="w-full pt-2 border-t border-border flex flex-col gap-2">
                         {myMark === null ? (

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { fetchUserLandedTricks } from '../data/userDeck';
+import { fetchUserDeckState } from '../data/userDeck';
+import type { UserProofVideo } from '../data/trickVideos';
 import { DeckView } from './DeckView';
 import {
   SKATER_STANCE_LABELS,
@@ -72,6 +73,9 @@ export const Friends: React.FC<{
   const [busyId, setBusyId] = useState<string | null>(null);
   const [viewingFriend, setViewingFriend] = useState<ProfileItem | null>(null);
   const [friendDeckIds, setFriendDeckIds] = useState<Set<number>>(new Set());
+  const [friendProofVideos, setFriendProofVideos] = useState<Map<number, UserProofVideo>>(
+    new Map()
+  );
   const [loadingFriendDeck, setLoadingFriendDeck] = useState(false);
   const [friendDeckError, setFriendDeckError] = useState<string | null>(null);
 
@@ -314,11 +318,13 @@ export const Friends: React.FC<{
   const handleOpenFriendDeck = async (profile: ProfileItem) => {
     setViewingFriend(profile);
     setFriendDeckIds(new Set());
+    setFriendProofVideos(new Map());
     setFriendDeckError(null);
     setLoadingFriendDeck(true);
     try {
-      const ids = await fetchUserLandedTricks(profile.id);
-      setFriendDeckIds(ids);
+      const state = await fetchUserDeckState(profile.id);
+      setFriendDeckIds(state.landedIds);
+      setFriendProofVideos(state.proofVideos);
     } catch (err) {
       setFriendDeckError(formatError(err, t.deck.loadingDeck));
     } finally {
@@ -355,6 +361,7 @@ export const Friends: React.FC<{
         title={t.friends.deckTitle(viewingFriend.username || t.common.skater.toLowerCase())}
         subtitle={subtitleParts.length > 0 ? subtitleParts.join(' · ') : undefined}
         landedIds={friendDeckIds}
+        proofVideos={friendProofVideos}
         loading={loadingFriendDeck}
         errorMsg={friendDeckError}
         readOnly

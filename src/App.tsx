@@ -24,6 +24,7 @@ import { AuthModal } from "./components/AuthModal";
 import { Friends } from "./components/Friends";
 import { DeckView } from "./components/DeckView";
 import { TrickVideoButtons } from "./components/TrickVideoButtons";
+import { TrickDetailModal } from "./components/TrickDetailModal";
 import {
   CommunityLevelBadge,
   TrickLevelVoteControl,
@@ -123,6 +124,7 @@ interface TrickScreenProps {
   deckError: string | null;
   toggleTrick: (id: number) => void;
   onOpenAuth: () => void;
+  onOpenTrickDetail: (trick: TrickItem) => void;
 }
 
 const ClassicScreen = ({
@@ -134,6 +136,7 @@ const ClassicScreen = ({
   deckError,
   toggleTrick,
   onOpenAuth,
+  onOpenTrickDetail,
 }: TrickScreenProps) => {
   const { t, formatNumber, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
   const { effectiveLevelMap, getEffectiveLevel } = useCommunityLevels();
@@ -297,6 +300,13 @@ const ClassicScreen = ({
                       onToggleTrick={toggleTrick}
                       onOpenAuth={onOpenAuth}
                     />
+                    <button
+                      type="button"
+                      onClick={() => onOpenTrickDetail(currentTrick)}
+                      className="text-[0.74rem] font-semibold px-3 py-1 rounded-full border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 transition-all"
+                    >
+                      🎬 {t.proofVideos.openDetailButton}
+                    </button>
                     {totalFromPool > 0 && (
                       <span className="text-[0.78rem] text-muted-foreground">
                         {t.classic.tricksInPool(totalFromPool)}
@@ -382,6 +392,7 @@ const ClassicScreen = ({
           deckError={deckError}
           toggleTrick={toggleTrick}
           onOpenAuth={onOpenAuth}
+          onOpenTrickDetail={onOpenTrickDetail}
           formatNumber={formatNumber}
         />
       )}
@@ -401,6 +412,7 @@ interface SoloGosScreenProps extends TrickScreenProps {
   initialSavedGame?: SavedGameRecord | null;
   onSavedGamesChange?: () => void;
   onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
+  onOpenTrickDetail: (trick: TrickItem) => void;
 }
 
 const GameOfSkateScreen = ({
@@ -415,6 +427,7 @@ const GameOfSkateScreen = ({
   initialSavedGame = null,
   onSavedGamesChange,
   onRegisterBackHandler,
+  onOpenTrickDetail,
 }: SoloGosScreenProps) => {
   const { t, formatNumber, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
   const { effectiveLevelMap, getEffectiveLevel } = useCommunityLevels();
@@ -766,14 +779,23 @@ const GameOfSkateScreen = ({
                       onOpenAuth={onOpenAuth}
                     />
                     <TrickVideoButtons trick={currentTrick} />
-                    <TrickDeckToggle
-                      trickId={currentTrick.id}
-                      isLoggedIn={isLoggedIn}
-                      isLanded={isLanded}
-                      busyTrickId={busyTrickId}
-                      onToggleTrick={toggleTrick}
-                      onOpenAuth={onOpenAuth}
-                    />
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <TrickDeckToggle
+                        trickId={currentTrick.id}
+                        isLoggedIn={isLoggedIn}
+                        isLanded={isLanded}
+                        busyTrickId={busyTrickId}
+                        onToggleTrick={toggleTrick}
+                        onOpenAuth={onOpenAuth}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => onOpenTrickDetail(currentTrick)}
+                        className="text-[0.74rem] font-semibold px-3 py-1 rounded-full border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 transition-all"
+                      >
+                        🎬 {t.proofVideos.openDetailButton}
+                      </button>
+                    </div>
                   </>
                 )}
               </>
@@ -992,6 +1014,7 @@ const GameOfSkateScreen = ({
           deckError={deckError}
           toggleTrick={toggleTrick}
           onOpenAuth={onOpenAuth}
+          onOpenTrickDetail={onOpenTrickDetail}
           formatNumber={formatNumber}
         />
       )}
@@ -1031,6 +1054,7 @@ interface TrickListModalProps {
   deckError: string | null;
   toggleTrick: (id: number) => void;
   onOpenAuth: () => void;
+  onOpenTrickDetail: (trick: TrickItem) => void;
   formatNumber: (n: number) => string;
 }
 
@@ -1043,6 +1067,7 @@ const TrickListModal = ({
   deckError,
   toggleTrick,
   onOpenAuth,
+  onOpenTrickDetail,
   formatNumber,
 }: TrickListModalProps) => {
   const { t, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
@@ -1252,7 +1277,16 @@ const TrickListModal = ({
                               compact
                               align="start"
                             />
-                            <TrickVideoButtons trick={item} compact align="start" />
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <TrickVideoButtons trick={item} compact align="start" />
+                              <button
+                                type="button"
+                                onClick={() => onOpenTrickDetail(item)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-primary/40 bg-primary/10 text-primary text-[0.7rem] font-semibold hover:bg-primary/20 transition-all"
+                              >
+                                🎬 {t.proofVideos.openDetailButton}
+                              </button>
+                            </div>
                           </div>
 
                           <button
@@ -1381,15 +1415,46 @@ export default function App() {
   const {
     user,
     landedIds,
+    unverifiedIds,
+    proofVideos,
     loading: deckLoading,
     busyTrickId,
     deckError,
     isLanded,
     toggleTrick,
+    saveProofVideo,
+    removeProofVideo,
     markTricksLanded,
   } = useUserDeck();
 
+  const [detailTrick, setDetailTrick] = useState<TrickItem | null>(null);
+
+  const handleToggleTrick = useCallback(
+    async (trickId: number) => {
+      const result = await toggleTrick(trickId);
+      if (result === "NEEDS_PROOF") {
+        const found = trickById.get(trickId);
+        if (found) setDetailTrick(found);
+      }
+    },
+    [toggleTrick]
+  );
+
   const isLoggedIn = Boolean(user);
+
+  const renderTrickDetailModal = () => (
+    <TrickDetailModal
+      trick={detailTrick}
+      isOpen={Boolean(detailTrick)}
+      onClose={() => setDetailTrick(null)}
+      userId={user?.id ?? null}
+      myProofVideo={detailTrick ? proofVideos.get(detailTrick.id) : undefined}
+      isUnverified={detailTrick ? unverifiedIds.has(detailTrick.id) : false}
+      onSaveProofVideo={saveProofVideo}
+      onRemoveProofVideo={removeProofVideo}
+      onOpenAuth={() => setShowAuthModal(true)}
+    />
+  );
 
   if (screen === "settings") {
     return <SettingsScreen onBack={() => setScreen("home")} />;
@@ -1399,6 +1464,7 @@ export default function App() {
     return (
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+        {renderTrickDetailModal()}
         <ClassicScreen
           onBack={() => setScreen("home")}
           isLoggedIn={isLoggedIn}
@@ -1406,8 +1472,9 @@ export default function App() {
           isLanded={isLanded}
           busyTrickId={busyTrickId}
           deckError={deckError}
-          toggleTrick={toggleTrick}
+          toggleTrick={handleToggleTrick}
           onOpenAuth={() => setShowAuthModal(true)}
+          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
         />
       </>
     );
@@ -1533,12 +1600,14 @@ export default function App() {
     return (
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+        {renderTrickDetailModal()}
         <OnlineGameOfSkate
           onBack={() => setScreen("gos-menu")}
           userId={user?.id ?? null}
           landedIds={landedIds}
           markTricksLanded={markTricksLanded}
           onOpenAuth={() => setShowAuthModal(true)}
+          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
           onRegisterBackHandler={registerBackHandler}
         />
       </>
@@ -1548,6 +1617,7 @@ export default function App() {
     return (
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+        {renderTrickDetailModal()}
         <GameOfSkateScreen
           key={resumingGame?.id || "solo-new"}
           onBack={() => {
@@ -1559,8 +1629,9 @@ export default function App() {
           isLanded={isLanded}
           busyTrickId={busyTrickId}
           deckError={deckError}
-          toggleTrick={toggleTrick}
+          toggleTrick={handleToggleTrick}
           onOpenAuth={() => setShowAuthModal(true)}
+          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
           initialSavedGame={resumingGame?.mode === "solo" ? resumingGame : null}
           onSavedGamesChange={refreshSavedGames}
           onRegisterBackHandler={registerBackHandler}
@@ -1572,6 +1643,7 @@ export default function App() {
     return (
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+        {renderTrickDetailModal()}
         <LocalGameOfSkate
           key={resumingGame?.id || "local-new"}
           onBack={() => {
@@ -1585,6 +1657,7 @@ export default function App() {
           onSavedGamesChange={refreshSavedGames}
           onRegisterBackHandler={registerBackHandler}
           onOpenAuth={() => setShowAuthModal(true)}
+          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
         />
       </>
     );
@@ -1620,16 +1693,23 @@ export default function App() {
     }
 
     return (
-      <DeckView
-        title={t.deck.myDeckTitle}
-        subtitle={user.email || undefined}
-        landedIds={landedIds}
-        loading={deckLoading}
-        errorMsg={deckError}
-        busyTrickId={busyTrickId}
-        onToggleTrick={toggleTrick}
-        onBack={() => setScreen("home")}
-      />
+      <>
+        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+        {renderTrickDetailModal()}
+        <DeckView
+          title={t.deck.myDeckTitle}
+          subtitle={user.email || undefined}
+          landedIds={landedIds}
+          unverifiedIds={unverifiedIds}
+          proofVideos={proofVideos}
+          loading={deckLoading}
+          errorMsg={deckError}
+          busyTrickId={busyTrickId}
+          onToggleTrick={handleToggleTrick}
+          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
+          onBack={() => setScreen("home")}
+        />
+      </>
     );
   }
   if (screen === "donate") return <Donate onBack={() => setScreen("home")} />;
@@ -1806,11 +1886,13 @@ export default function App() {
           isLanded={isLanded}
           busyTrickId={busyTrickId}
           deckError={deckError}
-          toggleTrick={toggleTrick}
+          toggleTrick={handleToggleTrick}
           onOpenAuth={() => setShowAuthModal(true)}
+          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
           formatNumber={formatNumber}
         />
       )}
+      {renderTrickDetailModal()}
 
       {showExitAppConfirm && (
         <div
