@@ -1988,8 +1988,8 @@ export default function App() {
           </span>
         </button>
 
-        {/* Download Android APK Button (web browser only) */}
-        {!Capacitor.isNativePlatform() && (
+        {/* Download Android APK Button (temporarily hidden until store release; set SHOW_APK_DOWNLOAD = true to re-enable) */}
+        {false && !Capacitor.isNativePlatform() && (
           <a
             href="/skuffle.apk"
             download="skuffle.apk"
