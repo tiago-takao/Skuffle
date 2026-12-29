@@ -373,8 +373,8 @@ export async function fetchUserTrickBestVideo(
 
   if (error || !data || data.length === 0) return null;
   const rows = data as UserProofVideo[];
-  const consistency = rows.find((r) => r.video_type === 'consistency');
-  return consistency ?? rows[0];
+  const proof = rows.find((r) => r.video_type === 'proof');
+  return proof ?? rows[0];
 }
 
 type RawTrickVideoRow = {

@@ -28,7 +28,9 @@ import { useCommunityLevels } from '../data/communityLevels';
 import { useLanguage } from '../i18n';
 import { SoundToggleButton } from './SoundToggleButton';
 import {
+  playDrawReveal,
   playHit,
+  playLetterReceived,
   playMatchWin,
   playMiss,
   unlockGameAudio,
@@ -336,8 +338,14 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
     let nextPhase: LocalGosPhase = 'playing';
     let nextWinners: string[] = [];
 
-    if (result === 'hit') playHit();
-    else playMiss();
+    if (result === 'hit') {
+      playHit();
+    } else {
+      playMiss();
+      if (nextPlayers.some((np, idx) => np.letters > snapshot.players[idx].letters)) {
+        playLetterReceived();
+      }
+    }
 
     if (roundDone) {
       const aliveNow = nextPlayers.filter((p) => p.letters < 5);
@@ -372,6 +380,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
     if (snapshot.phase !== 'playing' || !allMarkedThisRound) return;
     const drawn = drawNextTrick(snapshot.usedTrickIds);
     if (!drawn) return;
+    playDrawReveal();
 
     setUndoStack((prev) => [
       ...prev.slice(-39),

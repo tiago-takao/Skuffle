@@ -15,6 +15,9 @@ interface VideoEmbedCardProps {
   compact?: boolean;
   startSeconds?: number | null;
   endSeconds?: number | null;
+  autoplay?: boolean;
+  muted?: boolean;
+  loop?: boolean;
 }
 
 const PLATFORM_BADGE_STYLES: Record<VideoPlatform, string> = {
@@ -37,9 +40,12 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
   compact = false,
   startSeconds = null,
   endSeconds = null,
+  autoplay = false,
+  muted = false,
+  loop = true,
 }) => {
   const { lang, t } = useLanguage();
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(autoplay);
   const [embedFailed, setEmbedFailed] = useState(false);
   const [resolvedUrl, setResolvedUrl] = useState<string>(videoUrl);
   const [resolvedPlatform, setResolvedPlatform] = useState<VideoPlatform>(platform);
@@ -47,7 +53,7 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
   useEffect(() => {
     setResolvedUrl(videoUrl);
     setResolvedPlatform(platform);
-    setIsPlaying(false);
+    setIsPlaying(autoplay);
     setEmbedFailed(false);
 
     const initialInfo = getVideoEmbedInfo(videoUrl, platform);
@@ -78,9 +84,14 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
     const params = new URLSearchParams();
     params.set('autoplay', '1');
     params.set('playsinline', '1');
-    params.set('loop', '1');
-    if (videoId) {
-      params.set('playlist', videoId);
+    if (muted) {
+      params.set('mute', '1');
+    }
+    if (loop) {
+      params.set('loop', '1');
+      if (videoId) {
+        params.set('playlist', videoId);
+      }
     }
     if (typeof startSeconds === 'number' && startSeconds >= 0) {
       params.set('start', String(startSeconds));

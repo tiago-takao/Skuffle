@@ -156,3 +156,12 @@ export function playMatchDraw(): void {
 export function playChatMessage(): void {
   playTone({ freq: 740, endFreq: 880, duration: 0.07, type: 'sine', gain: 0.05 });
 }
+
+export function playDrawTick(): void {
+  playTone({ freq: 520, endFreq: 420, duration: 0.028, type: 'triangle', gain: 0.038 });
+}
+
+export function playDrawReveal(): void {
+  playTone({ freq: 587.33, duration: 0.09, type: 'triangle', gain: 0.08, delay: 0 });
+  playTone({ freq: 880, duration: 0.18, type: 'triangle', gain: 0.09, delay: 0.07 });
+}

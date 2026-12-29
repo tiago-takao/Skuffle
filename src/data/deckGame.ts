@@ -35,6 +35,7 @@ export interface DeckGameRecord {
   guest_points_before: number | null;
   guest_points_after: number | null;
   points_applied: boolean;
+  presentation_until?: string | null;
   turn_deadline_at: string | null;
   created_at: string;
   updated_at: string;
@@ -207,6 +208,10 @@ export async function sendDeckGameMessage(
     .single();
   if (error) throw error;
   return data as DeckGameMessageRecord;
+}
+
+export async function finishDeckGamePresentation(gameId: string): Promise<void> {
+  await supabase.rpc('finish_deck_game_presentation', { p_game_id: gameId });
 }
 
 export async function createDeckGameInvite(guestId: string): Promise<DeckGameRecord> {

@@ -12,6 +12,7 @@ import {
   fetchDeckGameMessages,
   fetchDeckGameTurns,
   fetchFriendsApprovedTrickCounts,
+  finishDeckGamePresentation,
   forfeitDeckGame,
   listMyDeckGames,
   playDeckGameRps,
@@ -691,9 +692,18 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
     const guestName = playerLabel(activeGame.guest_profile, activeGame.guest_id, t.common.skater);
     const myRps = isHost ? activeGame.host_rps : activeGame.guest_rps;
     const oppRps = isHost ? activeGame.guest_rps : activeGame.host_rps;
-    const countdown = formatCountdown(activeGame.turn_deadline_at, nowMs);
+    const isPresentationActive = Boolean(
+      rollAnim ||
+        hitVideoOverlay ||
+        (activeGame.presentation_until &&
+          nowMs < new Date(activeGame.presentation_until).getTime())
+    );
+    const countdown = isPresentationActive
+      ? { label: '⏸ 02:00', expired: false }
+      : formatCountdown(activeGame.turn_deadline_at, nowMs);
 
     const canClaimTimeout =
+      !isPresentationActive &&
       countdown.expired &&
       ((activeGame.status === 'active' &&
         activeGame.turn_user_id !== null &&
@@ -711,7 +721,7 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
         className="w-full flex flex-col items-center p-4 sm:p-6"
       >
         <TurnBanner
-          message={turnBanner?.message ?? null}
+          message={!rollAnim && !hitVideoOverlay ? turnBanner?.message ?? null : null}
           isMyTurn={Boolean(turnBanner?.isMyTurn)}
           onDone={() => setTurnBanner(null)}
         />
@@ -745,6 +755,8 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                   trickName: current.trickName,
                   video: vid,
                 });
+              } else {
+                finishDeckGamePresentation(activeGame.id).catch(() => {});
               }
             }}
           />
@@ -754,7 +766,10 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
             skaterName={hitVideoOverlay.skaterName}
             trickName={hitVideoOverlay.trickName}
             video={hitVideoOverlay.video}
-            onClose={() => setHitVideoOverlay(null)}
+            onClose={() => {
+              setHitVideoOverlay(null);
+              finishDeckGamePresentation(activeGame.id).catch(() => {});
+            }}
           />
         )}
 

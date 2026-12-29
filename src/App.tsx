@@ -53,6 +53,17 @@ import {
 import { SavedGamesScreen } from "./components/SavedGamesScreen";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { CompleteProfileModal } from "./components/CompleteProfileModal";
+import { SoundToggleButton } from "./components/SoundToggleButton";
+import {
+  playDrawReveal,
+  playDrawTick,
+  playHit,
+  playLetterReceived,
+  playMatchLose,
+  playMatchWin,
+  playMiss,
+  unlockGameAudio,
+} from "./utils/gameSounds";
 import { getMyProfile, type ProfileItem } from "./social";
 import {
   deleteSavedGame,
@@ -177,9 +188,23 @@ const ClassicScreen = ({
     if (!activePool.length) return;
 
     setTotalFromPool(activePool.length);
-    setIsSpinning(true);
-
     const finalPick = activePool[Math.floor(Math.random() * activePool.length)];
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    if (reduced) {
+      setCurrentTrick(finalPick);
+      playDrawReveal();
+      setHistory((prev) => {
+        const newHist = [{ trick: finalPick }, ...prev];
+        if (newHist.length > 20) newHist.pop();
+        return newHist;
+      });
+      return;
+    }
+
+    setIsSpinning(true);
     const start = Date.now();
 
     spinRef.current = setInterval(() => {
@@ -188,6 +213,7 @@ const ClassicScreen = ({
         clearInterval(spinRef.current!);
         setCurrentTrick(finalPick);
         setIsSpinning(false);
+        playDrawReveal();
         setHistory((prev) => {
           const newHist = [{ trick: finalPick }, ...prev];
           if (newHist.length > 20) newHist.pop();
@@ -196,12 +222,16 @@ const ClassicScreen = ({
       } else {
         const rnd = activePool[Math.floor(Math.random() * activePool.length)];
         setCurrentTrick({ ...rnd });
+        playDrawTick();
       }
     }, 80);
   }, [activePool, isSpinning]);
 
   return (
-    <div className="w-full flex flex-col items-center">
+    <div
+      onPointerDown={() => unlockGameAudio()}
+      className="w-full flex flex-col items-center"
+    >
       {/* Header */}
       <div className="w-full px-6 pt-7 pb-0 text-center relative">
         <button
@@ -219,15 +249,18 @@ const ClassicScreen = ({
         <p className="text-muted-foreground text-[0.9rem] mt-1">
           {t.classic.subtitle(TRICKS_DATA.length, LEVELS.length, FAMILIES.length)}
         </p>
-        <button
-          onClick={() => setShowModal(true)}
-          className="absolute right-6 top-7 flex items-center gap-1.5 px-[14px] py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary"
-        >
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M2 4h12v1.5H2zm0 3.5h12V9H2zm0 3.5h8v1.5H2z" />
-          </svg>
-          {t.classic.trickListButton}
-        </button>
+        <div className="absolute right-6 top-7 flex items-center gap-2">
+          <SoundToggleButton />
+          <button
+            onClick={() => setShowModal(true)}
+            className="flex items-center gap-1.5 px-[14px] py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary"
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+              <path d="M2 4h12v1.5H2zm0 3.5h12V9H2zm0 3.5h8v1.5H2z" />
+            </svg>
+            {t.classic.trickListButton}
+          </button>
+        </div>
       </div>
 
       {/* Content */}
@@ -284,10 +317,11 @@ const ClassicScreen = ({
                 })()
               )}
               <div
+                key={currentTrick.id + (isSpinning ? "-spin" : "-final")}
                 className={`text-[2rem] font-extrabold tracking-[-0.5px] leading-[1.2] ${
                   isSpinning
                     ? "animate-slot-spin text-primary opacity-75"
-                    : "animate-pop-in text-foreground opacity-100"
+                    : "animate-skuffle-letter-pop text-foreground opacity-100"
                 }`}
               >
                 {currentTrick.name}
@@ -579,6 +613,8 @@ const GameOfSkateScreen = ({
     setCurrentTrick(null);
   };
 
+  const [judgeFlash, setJudgeFlash] = useState<"hit" | "miss" | null>(null);
+
   const rollTrick = () => {
     if (phase !== "idle" || pool.length === 0) return;
     const idx = Math.floor(Math.random() * pool.length);
@@ -586,8 +622,19 @@ const GameOfSkateScreen = ({
     const newPool = [...pool];
     newPool.splice(idx, 1);
     setPool(newPool);
-    setPhase("spinning");
 
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      setCurrentTrick(picked);
+      setStats((prev) => ({ ...prev, rolled: prev.rolled + 1 }));
+      setPhase("judging");
+      playDrawReveal();
+      return;
+    }
+
+    setPhase("spinning");
     const spinPool = newPool.length > 0 ? newPool : filteredPool;
     const start = Date.now();
 
@@ -598,9 +645,11 @@ const GameOfSkateScreen = ({
         setCurrentTrick(picked);
         setStats((prev) => ({ ...prev, rolled: prev.rolled + 1 }));
         setPhase("judging");
+        playDrawReveal();
       } else {
         const rnd = spinPool[Math.floor(Math.random() * spinPool.length)];
         setCurrentTrick({ ...rnd });
+        playDrawTick();
       }
     }, 80);
   };
@@ -609,6 +658,9 @@ const GameOfSkateScreen = ({
     if (phase !== "judging" && phase !== "second-chance") return;
 
     if (result === "hit") {
+      playHit();
+      setJudgeFlash("hit");
+      setTimeout(() => setJudgeFlash(null), 500);
       setStats((prev) => ({ ...prev, hit: prev.hit + 1 }));
       if (currentTrick) {
         setHistory((prev) => [{ trick: currentTrick, result: "hit" }, ...prev]);
@@ -616,11 +668,15 @@ const GameOfSkateScreen = ({
 
       const remaining = pool.length;
       if (remaining === 0) {
+        playMatchWin();
         setPhase("win");
       } else {
         setPhase("idle");
       }
     } else {
+      playMiss();
+      setJudgeFlash("miss");
+      setTimeout(() => setJudgeFlash(null), 500);
       if (phase === "judging" && letters.length === 4) {
         setPhase("second-chance");
       } else {
@@ -630,9 +686,12 @@ const GameOfSkateScreen = ({
         }
         const newLetters = [...letters, SKATE[letters.length]];
         setLetters(newLetters);
+        playLetterReceived();
         if (newLetters.length === 5) {
+          playMatchLose();
           setPhase("gameover");
         } else if (pool.length === 0) {
+          playMatchWin();
           setPhase("win");
         } else {
           setPhase("idle");
@@ -656,7 +715,10 @@ const GameOfSkateScreen = ({
   const pct = totalTricks > 0 ? (rolled / totalTricks) * 100 : 0;
 
   return (
-    <div className="w-full flex flex-col items-center">
+    <div
+      onPointerDown={() => unlockGameAudio()}
+      className="w-full flex flex-col items-center"
+    >
       {/* Header */}
       <div className="w-full px-6 pt-7 pb-0 text-center relative">
         <button
@@ -672,15 +734,18 @@ const GameOfSkateScreen = ({
           </h1>
         </div>
         <p className="text-muted-foreground text-[0.9rem] mt-1">{t.gosSolo.subtitle}</p>
-        <button
-          onClick={() => setShowModal(true)}
-          className="absolute right-6 top-7 flex items-center gap-1.5 px-[14px] py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary"
-        >
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M2 4h12v1.5H2zm0 3.5h12V9H2zm0 3.5h8v1.5H2z" />
-          </svg>
-          {t.classic.trickListButton}
-        </button>
+        <div className="absolute right-6 top-7 flex items-center gap-2">
+          <SoundToggleButton />
+          <button
+            onClick={() => setShowModal(true)}
+            className="flex items-center gap-1.5 px-[14px] py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary"
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+              <path d="M2 4h12v1.5H2zm0 3.5h12V9H2zm0 3.5h8v1.5H2z" />
+            </svg>
+            {t.classic.trickListButton}
+          </button>
+        </div>
       </div>
 
       {showExitConfirm && (
@@ -736,9 +801,13 @@ const GameOfSkateScreen = ({
         {started && phase !== "gameover" && phase !== "win" && (
           <div
             className={`bg-card border rounded-[14px] p-[40px_24px] text-center min-h-[190px] flex flex-col items-center justify-center gap-2.5 relative overflow-hidden transition-all duration-300 ${
-              phase === "judging" || phase === "second-chance"
-                ? "border-[#A3FF12] shadow-[0_0_30px_rgba(163,255,18,0.3)]"
-                : "border-border"
+              judgeFlash === "hit"
+                ? "border-hit shadow-[0_0_32px_rgba(34,197,94,0.4)]"
+                : judgeFlash === "miss"
+                  ? "border-miss animate-skuffle-shake"
+                  : phase === "judging" || phase === "second-chance"
+                    ? "border-[#A3FF12] shadow-[0_0_30px_rgba(163,255,18,0.3)]"
+                    : "border-border"
             }`}
           >
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(163,255,18,0.06)_0%,transparent_70%)] pointer-events-none" />
@@ -772,10 +841,11 @@ const GameOfSkateScreen = ({
                   })()
                 )}
                 <div
+                  key={currentTrick.id + (phase === "spinning" ? "-spin" : "-final")}
                   className={`text-[2rem] font-extrabold tracking-[-0.5px] leading-[1.2] ${
                     phase === "spinning"
                       ? "animate-slot-spin text-[#A3FF12] opacity-75"
-                      : "animate-pop-in text-foreground opacity-100"
+                      : "animate-skuffle-letter-pop text-foreground opacity-100"
                   }`}
                 >
                   {currentTrick.name}

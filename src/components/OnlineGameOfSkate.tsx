@@ -43,9 +43,12 @@ import { InviteShareBox } from './InviteShareBox';
 import { SoundToggleButton } from './SoundToggleButton';
 import {
   playChatMessage,
+  playDrawReveal,
+  playHit,
   playLetterReceived,
   playMatchLose,
   playMatchWin,
+  playMiss,
   unlockGameAudio,
 } from '../utils/gameSounds';
 import {
@@ -346,6 +349,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
     hostLetters: number;
     guestLetters: number;
     status: string;
+    trickId: number | null;
   } | null>(null);
 
   useEffect(() => {
@@ -360,8 +364,16 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
         hostLetters: activeGame.host_letters,
         guestLetters: activeGame.guest_letters,
         status: activeGame.status,
+        trickId: activeGame.current_trick_id,
       };
       return;
+    }
+    if (
+      activeGame.status === 'active' &&
+      activeGame.current_trick_id !== null &&
+      activeGame.current_trick_id !== prev.trickId
+    ) {
+      playDrawReveal();
     }
     if (
       activeGame.host_letters > prev.hostLetters ||
@@ -378,6 +390,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
       hostLetters: activeGame.host_letters,
       guestLetters: activeGame.guest_letters,
       status: activeGame.status,
+      trickId: activeGame.current_trick_id,
     };
   }, [activeGame, userId]);
 
@@ -551,6 +564,8 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
     setErrorMsg(null);
     try {
       const updated = await submitOnlineMark(activeGame.id, result);
+      if (result === 'hit') playHit();
+      else playMiss();
       setActiveGame(updated);
       setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
     } catch (err) {
