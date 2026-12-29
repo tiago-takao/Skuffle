@@ -74,6 +74,9 @@ function extractEmbedId(
   }
 }
 
+const MOBILE_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
+
 async function fetchWithTimeout(
   url: string,
   method: 'HEAD' | 'GET',
@@ -87,15 +90,32 @@ async function fetchWithTimeout(
       redirect: 'manual',
       signal: controller.signal,
       headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'User-Agent': MOBILE_UA,
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        ...(method === 'GET' ? { Range: 'bytes=0-0' } : {}),
+        'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
       },
     });
   } finally {
     clearTimeout(timer);
   }
+}
+
+function extractUrlFromHtml(html: string): string | null {
+  const patterns = [
+    /<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i,
+    /<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i,
+    /<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:url["']/i,
+    /(https?:\/\/(?:www\.)?instagram\.com\/(?:p|reel|reels|tv)\/[A-Za-z0-9_-]+)/i,
+    /(https?:\/\/(?:www\.)?tiktok\.com\/@[^/"'\s]+\/video\/\d+)/i,
+  ];
+  for (const re of patterns) {
+    const m = html.match(re);
+    if (m && m[1]) {
+      return m[1].replace(/&amp;/g, '&');
+    }
+  }
+  return null;
 }
 
 Deno.serve(async (req) => {
@@ -158,13 +178,11 @@ Deno.serve(async (req) => {
       lastStatus = res.status;
       lastLocation = res.headers.get('location');
 
-      if ((res.status === 405 || res.status === 403 || !lastLocation) && res.status >= 300) {
-        // Fallback to GET with Range 0-0 when HEAD does not provide redirect
-        if (!lastLocation && res.status < 400) {
-          res = await fetchWithTimeout(currentUrl, 'GET', 5000);
-          lastStatus = res.status;
-          lastLocation = res.headers.get('location');
-        }
+      if (!lastLocation) {
+        // Fallback to GET when HEAD doesn't return a 3xx redirect (e.g. 200 HTML, 403, 405)
+        res = await fetchWithTimeout(currentUrl, 'GET', 5000);
+        lastStatus = res.status;
+        lastLocation = res.headers.get('location');
       }
 
       if (res.status >= 300 && res.status < 400 && lastLocation) {
@@ -195,6 +213,31 @@ Deno.serve(async (req) => {
         }
         currentUrl = nextUrl;
         continue;
+      }
+
+      // If 200 HTML returned without redirect, search canonical / og:url inside HTML
+      const contentType = res.headers.get('content-type') || '';
+      if (res.status >= 200 && res.status < 300 && contentType.includes('text/html')) {
+        const rawHtml = (await res.text()).slice(0, 150000);
+        const metaUrl = extractUrlFromHtml(rawHtml);
+        if (metaUrl) {
+          const metaPlatform = detectPlatform(new URL(metaUrl).hostname);
+          const metaExtracted = extractEmbedId(metaUrl, metaPlatform);
+          if (metaExtracted.embedId) {
+            return new Response(
+              JSON.stringify({
+                ok: true,
+                resolvedUrl: metaExtracted.canonicalUrl,
+                platform: metaPlatform,
+                embedId: metaExtracted.embedId,
+                status: lastStatus,
+                location: metaUrl,
+                source: 'html_meta',
+              }),
+              { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            );
+          }
+        }
       }
 
       break;
