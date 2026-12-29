@@ -935,4 +935,13 @@ export const en: TranslationDict = {
     settingsSectionTitle: 'Phone app (PWA)',
     alreadyInstalledBadge: 'Installed',
   },
+  unprovenDefense: {
+    chanceInfo: (pct, level) =>
+      `Not in your deck · ${pct}% defense chance (Level ${level})`,
+    badgeLow: 'Defended without it in the deck!',
+    badgeMid: (pct) => `Defended without it in the deck · ${pct}% chance!`,
+    badgeEpic: (pct) => `MIRACLE! ${pct}% chance!!`,
+    epicSubtitle: (name, trick) => `${name} defended ${trick} without it in the deck!`,
+    historyTag: (level, pct) => `Unproven · Lv ${level} · ${pct}%`,
+  },
 };

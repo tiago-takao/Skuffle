@@ -82,7 +82,8 @@ export const RollRevealModal: React.FC<RollRevealModalProps> = ({
     };
   }, [targetRoll, hit]);
 
-  const clampedMarker = Math.max(1, Math.min(100, displayRoll));
+  const clampedMarker = Math.max(0.5, Math.min(100, displayRoll));
+  const hitZoneWidth = chancePct > 0 ? Math.max(1, Math.min(100, chancePct)) : 0;
 
   return (
     <div
@@ -124,7 +125,7 @@ export const RollRevealModal: React.FC<RollRevealModalProps> = ({
           <div className="relative w-full h-4 rounded-full bg-surface2 border border-border overflow-hidden">
             <div
               className="absolute inset-y-0 left-0 bg-[#A3FF12]/35 border-r-2 border-[#A3FF12]"
-              style={{ width: `${Math.min(100, Math.max(0, chancePct))}%` }}
+              style={{ width: `${hitZoneWidth}%` }}
             />
             <div
               className={`absolute top-0 bottom-0 w-1.5 -ml-0.5 rounded-full transition-all duration-75 ${

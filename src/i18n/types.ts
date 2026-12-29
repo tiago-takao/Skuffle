@@ -827,4 +827,12 @@ export interface TranslationDict {
     settingsSectionTitle: string;
     alreadyInstalledBadge: string;
   };
+  unprovenDefense: {
+    chanceInfo: (pct: string, level: number) => string;
+    badgeLow: string;
+    badgeMid: (pct: string) => string;
+    badgeEpic: (pct: string) => string;
+    epicSubtitle: (name: string, trick: string) => string;
+    historyTag: (level: number, pct: string) => string;
+  };
 }

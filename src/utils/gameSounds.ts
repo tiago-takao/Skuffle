@@ -165,3 +165,22 @@ export function playDrawReveal(): void {
   playTone({ freq: 587.33, duration: 0.09, type: 'triangle', gain: 0.08, delay: 0 });
   playTone({ freq: 880, duration: 0.18, type: 'triangle', gain: 0.09, delay: 0.07 });
 }
+
+export function playMiracleDefenseLow(): void {
+  playTone({ freq: 587.33, duration: 0.09, type: 'triangle', gain: 0.08, delay: 0 });
+  playTone({ freq: 783.99, duration: 0.16, type: 'triangle', gain: 0.09, delay: 0.08 });
+}
+
+export function playMiracleDefenseMid(): void {
+  playTone({ freq: 523.25, duration: 0.09, type: 'triangle', gain: 0.09, delay: 0 });
+  playTone({ freq: 659.25, duration: 0.09, type: 'triangle', gain: 0.09, delay: 0.08 });
+  playTone({ freq: 987.77, duration: 0.22, type: 'triangle', gain: 0.1, delay: 0.16 });
+}
+
+export function playMiracleDefenseEpic(): void {
+  playTone({ freq: 523.25, duration: 0.1, type: 'triangle', gain: 0.1, delay: 0 });
+  playTone({ freq: 659.25, duration: 0.1, type: 'triangle', gain: 0.1, delay: 0.08 });
+  playTone({ freq: 783.99, duration: 0.12, type: 'triangle', gain: 0.1, delay: 0.16 });
+  playTone({ freq: 1046.5, duration: 0.16, type: 'triangle', gain: 0.11, delay: 0.24 });
+  playTone({ freq: 1318.51, duration: 0.3, type: 'triangle', gain: 0.11, delay: 0.34 });
+}

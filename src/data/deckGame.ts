@@ -57,6 +57,8 @@ export interface DeckGameTurnRecord {
   copier_pct: number | null;
   copier_roll: number | null;
   copier_hit: boolean | null;
+  copier_without_proof?: boolean;
+  trick_effective_level?: number | null;
   letter_to_user_id: string | null;
   is_auto_pass?: boolean;
   created_at: string;

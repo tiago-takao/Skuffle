@@ -36,6 +36,7 @@ import { RpsBattleAnimation } from './RpsBattleAnimation';
 import { TurnBanner } from './TurnBanner';
 import { RollRevealModal } from './RollRevealModal';
 import { HitTrickVideoOverlay } from './HitTrickVideoOverlay';
+import { MiracleDefenseOverlay } from './MiracleDefenseOverlay';
 import { GameResultCard } from './GameResultCard';
 import { GameChatDrawer } from './GameChatDrawer';
 import { ChallengeTiagoCard } from './ChallengeTiagoCard';
@@ -45,7 +46,10 @@ import {
   type WeeklyConsistencyRankRow,
   type WeeklyTricksRankRow,
 } from '../data/campaign';
-import { WEEKLY_CONSISTENCY_MIN_TRICKS } from '../config/campaignConfig';
+import {
+  UNPROVEN_DEFENSE_CHANCE_BY_LEVEL,
+  WEEKLY_CONSISTENCY_MIN_TRICKS,
+} from '../config/campaignConfig';
 import {
   playChatMessage,
   playLetterReceived,
@@ -178,11 +182,19 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
     skaterId: string;
     skaterName: string;
     trickId: number;
+    withoutProof?: boolean;
+    level?: number;
   } | null>(null);
   const [hitVideoOverlay, setHitVideoOverlay] = useState<{
     skaterName: string;
     trickName: string;
     video: UserProofVideo | null;
+  } | null>(null);
+  const [miracleOverlay, setMiracleOverlay] = useState<{
+    skaterName: string;
+    trickName: string;
+    level: number;
+    chancePct: number;
   } | null>(null);
   const [hostShake, setHostShake] = useState(false);
   const [guestShake, setGuestShake] = useState(false);
@@ -470,15 +482,20 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
       const isCopyEvent = lastTurn.copier_roll !== null;
       if (isCopyEvent) {
         const skaterName = lastTurn.copier_id === activeGame.host_id ? hostName : guestName;
+        const trItem = trickById.get(lastTurn.trick_id);
+        const effLevel =
+          lastTurn.trick_effective_level ?? (trItem ? getEffectiveLevel(trItem) : 1);
         setRollAnim({
           title: t.gamePolish.rollTitleCopy(skaterName),
           trickName,
-          chancePct: lastTurn.copier_pct ?? 0,
-          targetRoll: lastTurn.copier_roll ?? 100,
+          chancePct: Number(lastTurn.copier_pct ?? 0),
+          targetRoll: Number(lastTurn.copier_roll ?? 100),
           hit: Boolean(lastTurn.copier_hit),
           skaterId: lastTurn.copier_id,
           skaterName,
           trickId: lastTurn.trick_id,
+          withoutProof: Boolean(lastTurn.copier_without_proof),
+          level: effLevel,
         });
       } else {
         const skaterName = lastTurn.setter_id === activeGame.host_id ? hostName : guestName;
@@ -756,6 +773,7 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
     const isPresentationActive = Boolean(
       rollAnim ||
         hitVideoOverlay ||
+        miracleOverlay ||
         (activeGame.presentation_until &&
           nowMs < new Date(activeGame.presentation_until).getTime())
     );
@@ -782,7 +800,7 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
         className="w-full flex flex-col items-center p-4 sm:p-6"
       >
         <TurnBanner
-          message={!rollAnim && !hitVideoOverlay ? turnBanner?.message ?? null : null}
+          message={!rollAnim && !hitVideoOverlay && !miracleOverlay ? turnBanner?.message ?? null : null}
           isMyTurn={Boolean(turnBanner?.isMyTurn)}
           onDone={() => setTurnBanner(null)}
         />
@@ -807,18 +825,39 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
               const current = rollAnim;
               setRollAnim(null);
               if (current.hit) {
-                const vid = await fetchUserTrickBestVideo(
-                  current.skaterId,
-                  current.trickId
-                );
-                setHitVideoOverlay({
-                  skaterName: current.skaterName,
-                  trickName: current.trickName,
-                  video: vid,
-                });
+                if (current.withoutProof) {
+                  setMiracleOverlay({
+                    skaterName: current.skaterName,
+                    trickName: current.trickName,
+                    level: current.level ?? 1,
+                    chancePct: current.chancePct,
+                  });
+                } else {
+                  const vid = await fetchUserTrickBestVideo(
+                    current.skaterId,
+                    current.trickId
+                  );
+                  setHitVideoOverlay({
+                    skaterName: current.skaterName,
+                    trickName: current.trickName,
+                    video: vid,
+                  });
+                }
               } else {
                 finishDeckGamePresentation(activeGame.id).catch(() => {});
               }
+            }}
+          />
+        )}
+        {miracleOverlay && (
+          <MiracleDefenseOverlay
+            skaterName={miracleOverlay.skaterName}
+            trickName={miracleOverlay.trickName}
+            level={miracleOverlay.level}
+            chancePct={miracleOverlay.chancePct}
+            onDone={() => {
+              setMiracleOverlay(null);
+              finishDeckGamePresentation(activeGame.id).catch(() => {});
             }}
           />
         )}
@@ -1136,6 +1175,16 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                           trickPercentages.get(currentTrick.id) ?? 10
                         )}
                       </span>
+                    ) : currentTrick ? (
+                      (() => {
+                        const effLvl = getEffectiveLevel(currentTrick);
+                        const ch = UNPROVEN_DEFENSE_CHANCE_BY_LEVEL[effLvl] ?? 1;
+                        return (
+                          <span className="text-xs font-semibold text-amber-300 bg-amber-400/10 border border-amber-400/40 rounded-lg px-3 py-2">
+                            ⚡ {t.unprovenDefense.chanceInfo(String(ch), effLvl)}
+                          </span>
+                        );
+                      })()
                     ) : (
                       <span className="text-xs font-semibold text-miss bg-miss/10 border border-miss/30 rounded-lg px-3 py-2">
                         {t.deckBattle.notInYourDeckWarning}
@@ -1267,16 +1316,27 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                             )}
                           </span>
                           {turn.copier_hit !== null && (
-                            <span className={turn.copier_hit ? 'text-hit' : 'text-miss'}>
-                              {(turn.copier_pct ?? 0) === 0
-                                ? t.deckBattle.turnNoDeckLine(copierName)
-                                : t.deckBattle.turnCopyLine(
-                                    copierName,
-                                    turn.copier_pct ?? 0,
-                                    turn.copier_roll ?? 0,
-                                    turn.copier_hit
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={turn.copier_hit ? 'text-hit' : 'text-miss'}>
+                                {(turn.copier_pct ?? 0) === 0
+                                  ? t.deckBattle.turnNoDeckLine(copierName)
+                                  : t.deckBattle.turnCopyLine(
+                                      copierName,
+                                      turn.copier_pct ?? 0,
+                                      turn.copier_roll ?? 0,
+                                      turn.copier_hit
+                                    )}
+                              </span>
+                              {turn.copier_without_proof && (
+                                <span className="text-[0.65rem] font-bold px-2 py-0.5 rounded-full border border-amber-400/40 bg-amber-400/10 text-amber-300">
+                                  ✨{' '}
+                                  {t.unprovenDefense.historyTag(
+                                    turn.trick_effective_level ?? 1,
+                                    String(turn.copier_pct ?? 0)
                                   )}
-                            </span>
+                                </span>
+                              )}
+                            </div>
                           )}
                         </>
                       )}
