@@ -573,4 +573,10 @@ export interface TranslationDict {
     statusActive: string;
     loading: string;
   };
+  nav: {
+    home: string;
+    deck: string;
+    feed: string;
+    list: string;
+  };
 }

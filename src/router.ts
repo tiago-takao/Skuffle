@@ -1,0 +1,96 @@
+export type AppScreen =
+  | 'home'
+  | 'classic'
+  | 'gos-menu'
+  | 'gos-solo'
+  | 'gos-local'
+  | 'gos-online'
+  | 'gos-saved'
+  | 'deck'
+  | 'deck-battle'
+  | 'feed'
+  | 'donate'
+  | 'friends'
+  | 'settings'
+  | 'admin-validation';
+
+export interface ParsedRoute {
+  screen: AppScreen;
+  showTrickList: boolean;
+  trickId: number | null;
+}
+
+const SCREEN_TO_PATH: Record<AppScreen, string> = {
+  home: '/',
+  classic: '/classic',
+  'gos-menu': '/game',
+  'gos-solo': '/game/solo',
+  'gos-local': '/game/local',
+  'gos-online': '/game/online',
+  'gos-saved': '/game/salvos',
+  'deck-battle': '/batalha',
+  feed: '/feed',
+  deck: '/deck',
+  friends: '/amigos',
+  donate: '/apoie',
+  settings: '/configuracoes',
+  'admin-validation': '/validacao',
+};
+
+const PATH_TO_SCREEN: Record<string, AppScreen> = {
+  '/': 'home',
+  '/classic': 'classic',
+  '/game': 'gos-menu',
+  '/game/solo': 'gos-solo',
+  '/game/local': 'gos-local',
+  '/game/online': 'gos-online',
+  '/game/salvos': 'gos-saved',
+  '/batalha': 'deck-battle',
+  '/feed': 'feed',
+  '/deck': 'deck',
+  '/amigos': 'friends',
+  '/apoie': 'donate',
+  '/configuracoes': 'settings',
+  '/validacao': 'admin-validation',
+};
+
+export function normalizePathname(pathname: string): string {
+  const clean = pathname.replace(/\/+$/, '');
+  return clean === '' ? '/' : clean;
+}
+
+export function parseRoute(pathname: string): ParsedRoute {
+  const path = normalizePathname(pathname);
+
+  if (path === '/lista') {
+    return { screen: 'home', showTrickList: true, trickId: null };
+  }
+
+  const trickMatch = path.match(/^\/manobra\/(\d+)$/);
+  if (trickMatch) {
+    return {
+      screen: 'home',
+      showTrickList: false,
+      trickId: Number(trickMatch[1]),
+    };
+  }
+
+  const screen = PATH_TO_SCREEN[path] ?? 'home';
+  return { screen, showTrickList: false, trickId: null };
+}
+
+export function screenToPath(screen: AppScreen): string {
+  return SCREEN_TO_PATH[screen] ?? '/';
+}
+
+export function navigateToPath(path: string, replace = false): void {
+  if (typeof window === 'undefined') return;
+  const normalized = normalizePathname(path);
+  const current = normalizePathname(window.location.pathname);
+  if (normalized === current) return;
+  if (replace) {
+    window.history.replaceState(null, '', normalized);
+  } else {
+    window.history.pushState(null, '', normalized);
+  }
+}

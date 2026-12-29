@@ -1,7 +1,10 @@
 import React from 'react';
 import { useLanguage, type Language } from '../i18n';
 
-export const SettingsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+export const SettingsScreen: React.FC<{
+  onBack: () => void;
+  onOpenDonate?: () => void;
+}> = ({ onBack, onOpenDonate }) => {
   const { lang, setLang, t } = useLanguage();
 
   const options: { id: Language; label: string; flag: string }[] = [
@@ -55,6 +58,24 @@ export const SettingsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
 
           <p className="text-xs text-hit font-medium">{t.settings.savedNotice}</p>
         </div>
+
+        {onOpenDonate && (
+          <button
+            type="button"
+            onClick={onOpenDonate}
+            className="w-full bg-card border-[1.5px] border-border rounded-2xl p-4 flex items-center justify-between gap-3 hover:border-hit transition-all"
+          >
+            <div className="flex items-center gap-3">
+              <span className="text-xl">💚</span>
+              <span className="text-sm font-bold text-foreground">
+                {t.home.supportTitle}
+              </span>
+            </div>
+            <span className="text-[0.68rem] font-semibold uppercase tracking-widest text-hit border border-hit/40 rounded-full px-2.5 py-0.5">
+              Pix
+            </span>
+          </button>
+        )}
       </div>
     </div>
   );

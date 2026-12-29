@@ -130,7 +130,7 @@ export function getVideoEmbedInfo(
       }
       if (videoId && /^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
         return {
-          embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}`,
+          embedUrl: `https://www.youtube.com/embed/${videoId}`,
           thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
           hostname,
         };
@@ -151,10 +151,13 @@ export function getVideoEmbedInfo(
     }
 
     if (platform === 'instagram') {
-      const match = parsed.pathname.match(/^\/(p|reel|tv)\/([A-Za-z0-9_-]+)/);
-      if (match && match[1] && match[2]) {
+      const directMatch = parsed.pathname.match(
+        /^\/(?:share\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/
+      );
+      if (directMatch && directMatch[1] && directMatch[2]) {
+        const kind = directMatch[1] === 'p' ? 'p' : 'reel';
         return {
-          embedUrl: `https://www.instagram.com/${match[1]}/${match[2]}/embed/`,
+          embedUrl: `https://www.instagram.com/${kind}/${directMatch[2]}/embed`,
           thumbnailUrl: null,
           hostname,
         };

@@ -654,4 +654,10 @@ export const en: TranslationDict = {
     statusActive: 'Active',
     loading: 'Loading...',
   },
+  nav: {
+    home: 'Home',
+    deck: 'Deck',
+    feed: 'Feed',
+    list: 'List',
+  },
 };

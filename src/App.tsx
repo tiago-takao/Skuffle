@@ -28,6 +28,13 @@ import { TrickDetailModal } from "./components/TrickDetailModal";
 import { FeedScreen } from "./components/FeedScreen";
 import { AdminValidationQueue } from "./components/AdminValidationQueue";
 import { DeckGameScreen } from "./components/DeckGameScreen";
+import { BottomNav, type BottomNavTab } from "./components/BottomNav";
+import {
+  navigateToPath,
+  parseRoute,
+  screenToPath,
+  type AppScreen,
+} from "./router";
 import { fetchPendingValidationCount } from "./data/trickVideos";
 import {
   CommunityLevelBadge,
@@ -1330,26 +1337,26 @@ const TrickListModal = ({
   );
 };
 
-type Screen =
-  | "home"
-  | "classic"
-  | "gos-menu"
-  | "gos-solo"
-  | "gos-local"
-  | "gos-online"
-  | "gos-saved"
-  | "deck"
-  | "deck-battle"
-  | "feed"
-  | "admin-validation"
-  | "donate"
-  | "friends"
-  | "settings";
+type Screen = AppScreen;
+
+const HIDE_BOTTOM_NAV_SCREENS = new Set<Screen>([
+  "gos-solo",
+  "gos-local",
+  "gos-online",
+  "deck-battle",
+]);
 
 export default function App() {
   const { t, formatNumber } = useLanguage();
-  const [screen, setScreen] = useState<Screen>("home");
-  const [showTrickList, setShowTrickList] = useState(false);
+  const initialRoute = useMemo(
+    () =>
+      typeof window !== "undefined"
+        ? parseRoute(window.location.pathname)
+        : { screen: "home" as Screen, showTrickList: false, trickId: null },
+    []
+  );
+  const [screen, setScreenState] = useState<Screen>(initialRoute.screen);
+  const [showTrickList, setShowTrickList] = useState(initialRoute.showTrickList);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showExitAppConfirm, setShowExitAppConfirm] = useState(false);
   const [savedGames, setSavedGames] = useState<SavedGameRecord[]>(() => {
@@ -1359,6 +1366,58 @@ export default function App() {
   const [resumingGame, setResumingGame] = useState<SavedGameRecord | null>(null);
   const childBackHandlerRef = useRef<(() => boolean) | null>(null);
 
+  const [detailTrick, setDetailTrick] = useState<TrickItem | null>(() =>
+    initialRoute.trickId !== null ? trickById.get(initialRoute.trickId) ?? null : null
+  );
+
+  const setScreen = useCallback((next: Screen) => {
+    setShowTrickList(false);
+    setDetailTrick(null);
+    setScreenState(next);
+    navigateToPath(screenToPath(next));
+  }, []);
+
+  const openTrickList = useCallback(() => {
+    setDetailTrick(null);
+    setShowTrickList(true);
+    navigateToPath("/lista");
+  }, []);
+
+  const closeTrickList = useCallback(() => {
+    setShowTrickList(false);
+    navigateToPath(screenToPath(screen));
+  }, [screen]);
+
+  const openTrickDetail = useCallback((tr: TrickItem) => {
+    setDetailTrick(tr);
+    navigateToPath(`/manobra/${tr.id}`);
+  }, []);
+
+  const closeTrickDetail = useCallback(() => {
+    setDetailTrick(null);
+    if (
+      typeof window !== "undefined" &&
+      window.location.pathname.startsWith("/manobra/")
+    ) {
+      navigateToPath(showTrickList ? "/lista" : screenToPath(screen));
+    }
+  }, [screen, showTrickList]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseRoute(window.location.pathname);
+      if (parsed.trickId !== null) {
+        setDetailTrick(trickById.get(parsed.trickId) ?? null);
+        return;
+      }
+      setDetailTrick(null);
+      setShowTrickList(parsed.showTrickList);
+      setScreenState(parsed.screen);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
   const refreshSavedGames = useCallback(() => {
     setSavedGames(listSavedGames());
   }, []);
@@ -1367,8 +1426,20 @@ export default function App() {
     childBackHandlerRef.current = fn;
   }, []);
 
-  const navStateRef = useRef({ screen, showTrickList, showAuthModal, showExitAppConfirm });
-  navStateRef.current = { screen, showTrickList, showAuthModal, showExitAppConfirm };
+  const navStateRef = useRef({
+    screen,
+    showTrickList,
+    detailTrick,
+    showAuthModal,
+    showExitAppConfirm,
+  });
+  navStateRef.current = {
+    screen,
+    showTrickList,
+    detailTrick,
+    showAuthModal,
+    showExitAppConfirm,
+  };
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -1381,12 +1452,16 @@ export default function App() {
         return;
       }
 
-      if (cur.showTrickList) {
-        setShowTrickList(false);
-        return;
-      }
       if (cur.showAuthModal) {
         setShowAuthModal(false);
+        return;
+      }
+      if (cur.detailTrick) {
+        closeTrickDetail();
+        return;
+      }
+      if (cur.showTrickList) {
+        closeTrickList();
         return;
       }
       if (cur.showExitAppConfirm) {
@@ -1417,7 +1492,7 @@ export default function App() {
     return () => {
       listenerHandle?.remove();
     };
-  }, []);
+  }, [closeTrickDetail, closeTrickList, setScreen]);
 
   const {
     user,
@@ -1439,7 +1514,6 @@ export default function App() {
     markTricksLanded,
   } = useUserDeck();
 
-  const [detailTrick, setDetailTrick] = useState<TrickItem | null>(null);
   const [feedRevision, setFeedRevision] = useState(0);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
 
@@ -1482,12 +1556,12 @@ export default function App() {
       const result = await toggleTrick(trickId);
       if (result === "NEEDS_PROOF") {
         const found = trickById.get(trickId);
-        if (found) setDetailTrick(found);
+        if (found) openTrickDetail(found);
       } else if (result === "REMOVED") {
         setFeedRevision((r) => r + 1);
       }
     },
-    [toggleTrick]
+    [toggleTrick, openTrickDetail]
   );
 
   const isLoggedIn = Boolean(user);
@@ -1496,7 +1570,7 @@ export default function App() {
     <TrickDetailModal
       trick={detailTrick}
       isOpen={Boolean(detailTrick)}
-      onClose={() => setDetailTrick(null)}
+      onClose={closeTrickDetail}
       userId={user?.id ?? null}
       myProofVideo={detailTrick ? proofVideos.get(detailTrick.id) : undefined}
       myConsistencyVideo={detailTrick ? consistencyVideos.get(detailTrick.id) : undefined}
@@ -1509,29 +1583,50 @@ export default function App() {
     />
   );
 
-  if (screen === "settings") {
-    return <SettingsScreen onBack={() => setScreen("home")} />;
-  }
+  const showBottomNav = !HIDE_BOTTOM_NAV_SCREENS.has(screen);
+  const activeBottomTab: BottomNavTab = showTrickList
+    ? "list"
+    : screen === "deck"
+    ? "deck"
+    : screen === "feed"
+    ? "feed"
+    : "home";
 
-  if (screen === "classic") {
-    return (
-      <>
-        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
-        {renderTrickDetailModal()}
-        <ClassicScreen
+  const handleBottomNavSelect = (tab: BottomNavTab) => {
+    if (tab === "home") setScreen("home");
+    else if (tab === "deck") setScreen("deck");
+    else if (tab === "feed") setScreen("feed");
+    else if (tab === "list") openTrickList();
+  };
+
+  const renderActiveScreen = () => {
+    if (screen === "settings") {
+      return (
+        <SettingsScreen
           onBack={() => setScreen("home")}
-          isLoggedIn={isLoggedIn}
-          landedIds={landedIds}
-          isLanded={isLanded}
-          busyTrickId={busyTrickId}
-          deckError={deckError}
-          toggleTrick={handleToggleTrick}
-          onOpenAuth={() => setShowAuthModal(true)}
-          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
+          onOpenDonate={() => setScreen("donate")}
         />
-      </>
-    );
-  }
+      );
+    }
+
+    if (screen === "classic") {
+      return (
+        <>
+          <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+          <ClassicScreen
+            onBack={() => setScreen("home")}
+            isLoggedIn={isLoggedIn}
+            landedIds={landedIds}
+            isLanded={isLanded}
+            busyTrickId={busyTrickId}
+            deckError={deckError}
+            toggleTrick={handleToggleTrick}
+            onOpenAuth={() => setShowAuthModal(true)}
+            onOpenTrickDetail={openTrickDetail}
+          />
+        </>
+      );
+    }
   if (screen === "gos-menu") {
     return (
       <div className="w-full flex flex-col items-center min-h-screen p-6">
@@ -1653,14 +1748,13 @@ export default function App() {
     return (
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
-        {renderTrickDetailModal()}
         <OnlineGameOfSkate
           onBack={() => setScreen("gos-menu")}
           userId={user?.id ?? null}
           landedIds={landedIds}
           markTricksLanded={markTricksLanded}
           onOpenAuth={() => setShowAuthModal(true)}
-          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
+          onOpenTrickDetail={openTrickDetail}
           onRegisterBackHandler={registerBackHandler}
         />
       </>
@@ -1670,7 +1764,6 @@ export default function App() {
     return (
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
-        {renderTrickDetailModal()}
         <GameOfSkateScreen
           key={resumingGame?.id || "solo-new"}
           onBack={() => {
@@ -1684,7 +1777,7 @@ export default function App() {
           deckError={deckError}
           toggleTrick={handleToggleTrick}
           onOpenAuth={() => setShowAuthModal(true)}
-          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
+          onOpenTrickDetail={openTrickDetail}
           initialSavedGame={resumingGame?.mode === "solo" ? resumingGame : null}
           onSavedGamesChange={refreshSavedGames}
           onRegisterBackHandler={registerBackHandler}
@@ -1696,7 +1789,6 @@ export default function App() {
     return (
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
-        {renderTrickDetailModal()}
         <LocalGameOfSkate
           key={resumingGame?.id || "local-new"}
           onBack={() => {
@@ -1710,7 +1802,7 @@ export default function App() {
           onSavedGamesChange={refreshSavedGames}
           onRegisterBackHandler={registerBackHandler}
           onOpenAuth={() => setShowAuthModal(true)}
-          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
+          onOpenTrickDetail={openTrickDetail}
         />
       </>
     );
@@ -1748,7 +1840,6 @@ export default function App() {
     return (
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
-        {renderTrickDetailModal()}
         <DeckView
           title={t.deck.myDeckTitle}
           subtitle={user.email || undefined}
@@ -1761,7 +1852,7 @@ export default function App() {
           errorMsg={deckError}
           busyTrickId={busyTrickId}
           onToggleTrick={handleToggleTrick}
-          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
+          onOpenTrickDetail={openTrickDetail}
           onBack={() => setScreen("home")}
         />
       </>
@@ -1787,14 +1878,13 @@ export default function App() {
     return (
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
-        {renderTrickDetailModal()}
         <FeedScreen
           onBack={() => setScreen("home")}
           userId={user?.id ?? null}
           feedRevision={feedRevision}
           onOpenAuth={() => setShowAuthModal(true)}
           onOpenFriends={() => setScreen("friends")}
-          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
+          onOpenTrickDetail={openTrickDetail}
           onRegisterBackHandler={registerBackHandler}
         />
       </>
@@ -1933,115 +2023,19 @@ export default function App() {
           </span>
         </button>
 
-        {/* Feed Button */}
-        <button
-          onClick={() => setScreen("feed")}
-          className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[16px_22px] flex items-center justify-between gap-3 transition-all duration-200 hover:-translate-y-[2px] hover:border-sky-400 hover:shadow-[0_6px_24px_rgba(56,189,248,0.2)] group"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="text-xl">🎬</span>
-            <div className="flex flex-col text-left min-w-0">
-              <span className="text-[0.95rem] font-bold text-foreground group-hover:text-sky-400 transition-colors">
-                {t.feed.homeButton}
-              </span>
-              <span className="text-[0.74rem] text-muted-foreground truncate">
-                {t.feed.homeSubtitle}
-              </span>
-            </div>
-          </div>
-          <span className="text-xs font-semibold text-sky-400 shrink-0">→</span>
-        </button>
-
-        {/* Meu Deck Button */}
-        <button
-          onClick={() => setScreen("deck")}
-          className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[16px_22px] flex items-center justify-center gap-3 transition-all duration-200 hover:-translate-y-[2px] hover:border-[#A3FF12] hover:shadow-[0_6px_24px_rgba(163,255,18,0.18)] group"
-        >
-          <span className="text-xl">🛹</span>
-          <span className="text-[0.95rem] font-bold text-foreground group-hover:text-[#A3FF12] transition-colors">
-            {t.home.myDeckTitle}
-          </span>
-          <span className="text-[0.72rem] font-semibold text-[#A3FF12] bg-surface2 border border-[#A3FF12]/40 rounded-[10px] px-2 py-0.5">
-            {isLoggedIn ? `${landedIds.size} / ${TRICKS_DATA.length}` : t.home.myDeckEnter}
-          </span>
-        </button>
-
-        {/* Full Trick List Button */}
-        <button
-          onClick={() => setShowTrickList(true)}
-          className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[16px_22px] flex items-center justify-center gap-3 transition-all duration-200 hover:-translate-y-[2px] hover:border-primary hover:shadow-[0_6px_24px_rgba(249,115,22,0.2)] group"
-        >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 16 16"
-            fill="currentColor"
-            className="text-muted-foreground group-hover:text-primary transition-colors"
+        {/* Discreet Donate Link (full card also inside Settings) */}
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={() => setScreen("donate")}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border bg-card text-xs font-semibold text-muted-foreground hover:border-hit hover:text-hit transition-all"
           >
-            <path d="M2 4h12v1.5H2zm0 3.5h12V9H2zm0 3.5h8v1.5H2z" />
-          </svg>
-          <span className="text-[0.95rem] font-bold text-muted-foreground group-hover:text-primary transition-colors">
-            {t.home.fullTrickList}
-          </span>
-          <span className="text-[0.72rem] font-semibold text-muted-foreground bg-surface2 border border-border rounded-[10px] px-2 py-0.5">
-            {formatNumber(TRICKS_DATA.length)}
-          </span>
-        </button>
-
-        {/* Download Android APK Button (temporarily hidden until store release; set SHOW_APK_DOWNLOAD = true to re-enable) */}
-        {false && !Capacitor.isNativePlatform() && (
-          <a
-            href="/skuffle.apk"
-            download="skuffle.apk"
-            className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[16px_22px] flex items-center justify-between gap-3 transition-all duration-200 hover:-translate-y-[2px] hover:border-[#A3FF12] hover:shadow-[0_6px_24px_rgba(163,255,18,0.18)] group"
-          >
-            <div className="flex items-center gap-3 text-left min-w-0">
-              <span className="text-xl shrink-0">📲</span>
-              <div className="min-w-0">
-                <div className="text-[0.95rem] font-bold text-foreground group-hover:text-[#A3FF12] transition-colors">
-                  {t.home.downloadApkTitle}
-                </div>
-                <div className="text-[0.72rem] text-muted-foreground leading-snug">
-                  {t.home.downloadApkDesc}
-                </div>
-              </div>
-            </div>
-            <span className="text-[0.68rem] font-semibold uppercase tracking-widest text-[#A3FF12] border border-[#A3FF12]/40 rounded-full px-2.5 py-0.5 shrink-0">
-              APK
-            </span>
-          </a>
-        )}
-
-        {/* Donate Button */}
-        <button
-          onClick={() => setScreen("donate")}
-          className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[16px_22px] flex items-center justify-center gap-3 transition-all duration-200 hover:-translate-y-[2px] hover:border-hit hover:shadow-[0_6px_24px_rgba(34,197,94,0.2)] group"
-        >
-          <span className="text-xl">💚</span>
-          <span className="text-[0.95rem] font-bold text-muted-foreground group-hover:text-hit transition-colors">
-            {t.home.supportTitle}
-          </span>
-          <span className="text-[0.68rem] font-semibold uppercase tracking-widest text-hit border border-[rgba(34,197,94,0.4)] rounded-full px-2.5 py-0.5">
-            Pix
-          </span>
-        </button>
+            <span>💚</span>
+            <span>{t.home.supportTitle}</span>
+            <span className="text-[0.65rem] font-bold uppercase text-hit">Pix</span>
+          </button>
+        </div>
       </div>
-
-      {showTrickList && (
-        <TrickListModal
-          onClose={() => setShowTrickList(false)}
-          isLoggedIn={isLoggedIn}
-          landedIds={landedIds}
-          isLanded={isLanded}
-          busyTrickId={busyTrickId}
-          deckError={deckError}
-          toggleTrick={handleToggleTrick}
-          onOpenAuth={() => setShowAuthModal(true)}
-          onOpenTrickDetail={(tr) => setDetailTrick(tr)}
-          formatNumber={formatNumber}
-        />
-      )}
-      {renderTrickDetailModal()}
 
       {showExitAppConfirm && (
         <div
@@ -2072,6 +2066,37 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+    </div>
+  );
+  };
+
+  return (
+    <div className={showBottomNav ? "pb-[calc(76px+env(safe-area-inset-bottom))]" : ""}>
+      {renderActiveScreen()}
+      {showTrickList && (
+        <TrickListModal
+          onClose={closeTrickList}
+          isLoggedIn={isLoggedIn}
+          landedIds={landedIds}
+          isLanded={isLanded}
+          busyTrickId={busyTrickId}
+          deckError={deckError}
+          toggleTrick={handleToggleTrick}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onOpenTrickDetail={openTrickDetail}
+          formatNumber={formatNumber}
+        />
+      )}
+      {renderTrickDetailModal()}
+      {showBottomNav && (
+        <BottomNav
+          activeTab={activeBottomTab}
+          isLoggedIn={isLoggedIn}
+          landedCount={landedIds.size}
+          totalTricks={TRICKS_DATA.length}
+          onSelect={handleBottomNavSelect}
+        />
       )}
     </div>
   );

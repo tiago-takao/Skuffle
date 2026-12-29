@@ -654,4 +654,10 @@ export const pt: TranslationDict = {
     statusActive: 'Em andamento',
     loading: 'Carregando...',
   },
+  nav: {
+    home: 'Início',
+    deck: 'Deck',
+    feed: 'Feed',
+    list: 'Lista',
+  },
 };
