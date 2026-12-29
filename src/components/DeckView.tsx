@@ -204,6 +204,25 @@ export const DeckView: React.FC<DeckViewProps> = ({
               style={{ width: `${Math.min(100, (landedTricks.length / TRICKS_DATA.length) * 100)}%` }}
             />
           </div>
+          {trickPercentages && trickPercentages.size > 0 && (() => {
+            let maxPct = 0;
+            for (const p of trickPercentages.values()) {
+              if (p > maxPct) maxPct = p;
+            }
+            let countAtMax = 0;
+            for (const p of trickPercentages.values()) {
+              if (p === maxPct) countAtMax++;
+            }
+            if (maxPct <= 0 || countAtMax <= 0) return null;
+            return (
+              <div className="text-xs text-muted-foreground flex items-center justify-between pt-1">
+                <span>{t.campaign.shareDeckBestConsistencyLabel}</span>
+                <span className="font-bold text-primary">
+                  {maxPct}% · {t.campaign.shareDeckBestConsistencySub(countAtMax, maxPct)}
+                </span>
+              </div>
+            );
+          })()}
         </div>
 
         {/* 10 Levels Progress */}

@@ -809,6 +809,7 @@ export interface TranslationDict {
     shareDeckDownload: string;
     shareDeckProvenLabel: string;
     shareDeckBestConsistencyLabel: string;
+    shareDeckBestConsistencySub: (count: number, pct: number) => string;
     shareDeckRankLabel: string;
   };
 }

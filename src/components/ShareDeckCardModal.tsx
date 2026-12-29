@@ -9,6 +9,7 @@ interface ShareDeckCardModalProps {
   profile: ProfileItem | null;
   provenCount: number;
   bestConsistencyPct: number;
+  bestConsistencyCount: number;
   rankingPosition: number | null;
 }
 
@@ -18,6 +19,7 @@ export const ShareDeckCardModal: React.FC<ShareDeckCardModalProps> = ({
   profile,
   provenCount,
   bestConsistencyPct,
+  bestConsistencyCount,
   rankingPosition,
 }) => {
   const { t } = useLanguage();
@@ -142,18 +144,27 @@ export const ShareDeckCardModal: React.FC<ShareDeckCardModalProps> = ({
         {
           label: t.campaign.shareDeckProvenLabel,
           value: String(provenCount),
+          sub: null as string | null,
           color: '#a3ff12',
           y: 910,
         },
         {
           label: t.campaign.shareDeckBestConsistencyLabel,
           value: `${bestConsistencyPct}%`,
+          sub:
+            bestConsistencyCount > 0
+              ? t.campaign.shareDeckBestConsistencySub(
+                  bestConsistencyCount,
+                  bestConsistencyPct
+                )
+              : null,
           color: '#f97316',
           y: 1170,
         },
         {
           label: t.campaign.shareDeckRankLabel,
           value: rankingPosition ? `#${rankingPosition}` : '-',
+          sub: null as string | null,
           color: '#38bdf8',
           y: 1430,
         },
@@ -164,17 +175,23 @@ export const ShareDeckCardModal: React.FC<ShareDeckCardModalProps> = ({
         ctx.strokeStyle = '#2e2e2e';
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.roundRect(120, st.y, 840, 210, 32);
+        ctx.roundRect(120, st.y, 840, 218, 32);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = '#888888';
         ctx.font = '700 28px system-ui, -apple-system, sans-serif';
-        ctx.fillText(st.label, 540, st.y + 68);
+        ctx.fillText(st.label, 540, st.y + 60);
 
         ctx.fillStyle = st.color;
-        ctx.font = '900 84px system-ui, -apple-system, sans-serif';
-        ctx.fillText(st.value, 540, st.y + 165);
+        ctx.font = '900 82px system-ui, -apple-system, sans-serif';
+        ctx.fillText(st.value, 540, st.y + (st.sub ? 148 : 162));
+
+        if (st.sub) {
+          ctx.fillStyle = '#d4d4d4';
+          ctx.font = '700 28px system-ui, -apple-system, sans-serif';
+          ctx.fillText(st.sub, 540, st.y + 194);
+        }
       }
 
       // Footer URL
@@ -198,7 +215,7 @@ export const ShareDeckCardModal: React.FC<ShareDeckCardModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, profile, provenCount, bestConsistencyPct, rankingPosition, t]);
+  }, [isOpen, profile, provenCount, bestConsistencyPct, bestConsistencyCount, rankingPosition, t]);
 
   if (!isOpen) return null;
 

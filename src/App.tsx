@@ -2418,18 +2418,27 @@ export default function App() {
               setShowCompleteProfileModal(false);
             }}
           />
-          <ShareDeckCardModal
-            isOpen={showShareDeckModal}
-            onClose={() => setShowShareDeckModal(false)}
-            profile={myProfile}
-            provenCount={landedIds.size}
-            bestConsistencyPct={
-              trickPercentages.size > 0
-                ? Math.max(...Array.from(trickPercentages.values()))
-                : 0
+          {(() => {
+            let maxPct = 0;
+            for (const p of trickPercentages.values()) {
+              if (p > maxPct) maxPct = p;
             }
-            rankingPosition={myRankingPos}
-          />
+            let countAtMax = 0;
+            for (const p of trickPercentages.values()) {
+              if (p === maxPct) countAtMax++;
+            }
+            return (
+              <ShareDeckCardModal
+                isOpen={showShareDeckModal}
+                onClose={() => setShowShareDeckModal(false)}
+                profile={myProfile}
+                provenCount={landedIds.size}
+                bestConsistencyPct={maxPct}
+                bestConsistencyCount={countAtMax}
+                rankingPosition={myRankingPos}
+              />
+            );
+          })()}
         </>
       )}
       {showBottomNav && (

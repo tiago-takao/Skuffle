@@ -916,6 +916,8 @@ export const pt: TranslationDict = {
     shareDeckDownload: 'Baixar imagem',
     shareDeckProvenLabel: 'MANOBRAS COMPROVADAS',
     shareDeckBestConsistencyLabel: 'MELHOR CONSISTÊNCIA',
+    shareDeckBestConsistencySub: (count, pct) =>
+      `${count} ${count === 1 ? 'manobra' : 'manobras'} em ${pct}%`,
     shareDeckRankLabel: 'POSIÇÃO NO RANKING',
   },
 };
