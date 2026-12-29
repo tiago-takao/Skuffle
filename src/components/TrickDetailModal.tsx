@@ -161,13 +161,37 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
 
   const renderStatusBadge = (video?: UserProofVideo) => {
     if (!video) return null;
-    if (video.status === 'approved') {
+    if (video.status === 'approved' || video.status === 'auto_approved') {
       return (
         <span className="text-[0.68rem] font-semibold px-2 py-0.5 rounded-full border border-hit/40 bg-hit/10 text-hit">
-          ✓ {t.deckGame.statusApproved}
+          ✓{' '}
+          {video.status === 'auto_approved'
+            ? t.videoReports.statusAutoApproved
+            : t.deckGame.statusApproved}
           {video.video_type === 'consistency' && video.consistency_hits !== null
             ? ` · ${t.deckGame.hitsResult(video.consistency_hits)}`
             : ''}
+        </span>
+      );
+    }
+    if (video.status === 'reported') {
+      return (
+        <span className="text-[0.68rem] font-semibold px-2 py-0.5 rounded-full border border-amber-400/40 bg-amber-400/10 text-amber-300">
+          ⚑ {t.videoReports.statusReported}
+        </span>
+      );
+    }
+    if (video.status === 'suspended') {
+      return (
+        <span className="text-[0.68rem] font-semibold px-2 py-0.5 rounded-full border border-miss/50 bg-miss/15 text-miss">
+          ⚠ {t.videoReports.statusSuspended}
+        </span>
+      );
+    }
+    if (video.status === 'removed') {
+      return (
+        <span className="text-[0.68rem] font-semibold px-2 py-0.5 rounded-full border border-miss/50 bg-miss/15 text-miss">
+          ✕ {t.videoReports.statusRemoved}
         </span>
       );
     }
@@ -199,8 +223,14 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
       if (startSec !== null && endSec !== null && endSec <= startSec) {
         throw new Error('INVALID_TIME_RANGE');
       }
-      await onSaveProofVideo(trick, effectiveLevel, urlInput, startSec, endSec);
-      setUrlFeedback({ type: 'ok', text: t.deckGame.proofSubmittedPending });
+      const saved = await onSaveProofVideo(trick, effectiveLevel, urlInput, startSec, endSec);
+      setUrlFeedback({
+        type: 'ok',
+        text:
+          saved.status === 'auto_approved'
+            ? t.videoReports.statusAutoApproved
+            : t.deckGame.proofSubmittedPending,
+      });
       await loadVideos();
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
@@ -373,9 +403,17 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
                 )}
               </div>
             </div>
-            {myProofVideo?.status === 'rejected' && myProofVideo.rejection_reason && (
+            {(myProofVideo?.status === 'rejected' || myProofVideo?.status === 'removed') &&
+              myProofVideo.rejection_reason && (
+                <div className="text-xs text-miss bg-miss/10 border border-miss/30 rounded-lg px-3 py-2">
+                  {myProofVideo.status === 'removed'
+                    ? `${t.videoReports.removedReasonLabel} ${myProofVideo.rejection_reason}`
+                    : t.deckGame.rejectedReasonLabel(myProofVideo.rejection_reason)}
+                </div>
+              )}
+            {myProofVideo?.status === 'suspended' && (
               <div className="text-xs text-miss bg-miss/10 border border-miss/30 rounded-lg px-3 py-2">
-                {t.deckGame.rejectedReasonLabel(myProofVideo.rejection_reason)}
+                {t.videoReports.suspendedOwnerWarning}
               </div>
             )}
             <p className="text-xs text-muted-foreground leading-relaxed">

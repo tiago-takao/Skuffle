@@ -23,6 +23,107 @@ export interface ProfileItem {
   display_name: string | null;
   stance: string | null;
   avatar_url: string | null;
+  instagram_handle?: string | null;
+  other_social_url?: string | null;
+  is_profile_complete?: boolean;
+  fraud_removals_count?: number;
+  auto_approve_revoked?: boolean;
+}
+
+const PROFILE_SELF_COLS =
+  'id, username, display_name, stance, avatar_url, instagram_handle, other_social_url, is_profile_complete, fraud_removals_count, auto_approve_revoked';
+const PROFILE_PUBLIC_COLS =
+  'id, username, display_name, stance, avatar_url, instagram_handle, other_social_url, is_profile_complete';
+
+export function buildInstagramUrl(handle?: string | null): string | null {
+  const clean = (handle || '').trim().replace(/^@+/, '');
+  if (!clean) return null;
+  return `https://instagram.com/${encodeURIComponent(clean)}`;
+}
+
+export function normalizeInstagramHandle(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (
+    /https?:\/\//i.test(trimmed) ||
+    trimmed.toLowerCase().includes('instagram.com') ||
+    trimmed.includes('/')
+  ) {
+    throw new Error('INSTAGRAM_URL_NOT_ALLOWED');
+  }
+  const clean = trimmed.replace(/^@+/, '').trim();
+  if (!/^[a-zA-Z0-9._]{1,30}$/.test(clean)) {
+    throw new Error('INVALID_INSTAGRAM_HANDLE');
+  }
+  return clean;
+}
+
+export function validateOptionalSocialUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error('INVALID_OTHER_SOCIAL_URL');
+    }
+    return parsed.toString();
+  } catch {
+    throw new Error('INVALID_OTHER_SOCIAL_URL');
+  }
+}
+
+export async function resizeAvatarImage(file: File, maxSize = 256): Promise<Blob> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('AVATAR_READ_ERROR'));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('AVATAR_IMAGE_ERROR'));
+    el.src = dataUrl;
+  });
+
+  const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+  const width = Math.max(1, Math.round(img.width * scale));
+  const height = Math.max(1, Math.round(img.height * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('AVATAR_CANVAS_ERROR');
+  ctx.drawImage(img, 0, 0, width, height);
+
+  return await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) reject(new Error('AVATAR_ENCODE_ERROR'));
+        else resolve(blob);
+      },
+      'image/jpeg',
+      0.84
+    );
+  });
+}
+
+export async function uploadProfileAvatar(userId: string, file: File): Promise<string> {
+  const resized = await resizeAvatarImage(file, 256);
+  const path = `${userId}/avatar-${Date.now()}.jpg`;
+  const { error: uploadError } = await supabase.storage
+    .from('avatars')
+    .upload(path, resized, {
+      contentType: 'image/jpeg',
+      upsert: true,
+    });
+
+  if (uploadError) throw uploadError;
+
+  const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+  return data.publicUrl;
 }
 
 export type FriendshipStatus = 'pending' | 'accepted';
@@ -43,12 +144,46 @@ export function normalizeSearchTerm(raw: string): string {
 export async function getMyProfile(userId: string): Promise<ProfileItem | null> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, username, display_name, stance, avatar_url')
+    .select(PROFILE_SELF_COLS)
     .eq('id', userId)
     .maybeSingle();
 
   if (error) throw error;
   return (data as ProfileItem | null) ?? null;
+}
+
+export async function updateMyIdentity(
+  userId: string,
+  params: {
+    avatarUrl?: string | null;
+    instagramHandle?: string | null;
+    otherSocialUrl?: string | null;
+  }
+): Promise<ProfileItem> {
+  const updates: Record<string, string | null> = {};
+  if (params.avatarUrl !== undefined) {
+    updates.avatar_url = params.avatarUrl ? params.avatarUrl.trim() : null;
+  }
+  if (params.instagramHandle !== undefined) {
+    updates.instagram_handle = params.instagramHandle
+      ? normalizeInstagramHandle(params.instagramHandle)
+      : null;
+  }
+  if (params.otherSocialUrl !== undefined) {
+    updates.other_social_url = params.otherSocialUrl
+      ? validateOptionalSocialUrl(params.otherSocialUrl)
+      : null;
+  }
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .update(updates)
+    .eq('id', userId)
+    .select(PROFILE_SELF_COLS)
+    .single();
+
+  if (error) throw error;
+  return data as ProfileItem;
 }
 
 export async function upsertMyProfile(
@@ -84,7 +219,7 @@ export async function upsertMyProfile(
   const { data, error } = await supabase
     .from('profiles')
     .upsert(payload, { onConflict: 'id' })
-    .select('id, username, display_name, stance, avatar_url')
+    .select(PROFILE_SELF_COLS)
     .single();
 
   if (error) {
@@ -110,7 +245,7 @@ export async function updateMyStance(
     .from('profiles')
     .update({ stance: cleanStance })
     .eq('id', userId)
-    .select('id, username, display_name, stance, avatar_url')
+    .select(PROFILE_SELF_COLS)
     .single();
 
   if (error) throw error;
@@ -123,7 +258,7 @@ export async function searchProfiles(term: string, currentUserId: string): Promi
 
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, username, display_name, stance, avatar_url')
+    .select(PROFILE_PUBLIC_COLS)
     .ilike('username', `%${clean}%`)
     .neq('id', currentUserId)
     .limit(20);
@@ -151,7 +286,7 @@ export async function getFriendshipsData(userId: string): Promise<FriendshipReco
 
   const { data: profiles, error: profilesError } = await supabase
     .from('profiles')
-    .select('id, username, display_name, stance, avatar_url')
+    .select(PROFILE_PUBLIC_COLS)
     .in('id', otherIds);
 
   if (profilesError) throw profilesError;

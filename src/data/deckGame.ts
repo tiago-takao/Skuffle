@@ -143,14 +143,18 @@ export async function fetchDeckGameLeaderboard(): Promise<DeckGameRatingRecord[]
   const ids = rows.map((r) => r.user_id);
   const { data: profiles } = await supabase
     .from('profiles')
-    .select('id, username, display_name, stance, avatar_url')
+    .select('id, username, display_name, stance, avatar_url, instagram_handle, is_profile_complete')
     .in('id', ids);
 
   const map = new Map<string, ProfileItem>();
   for (const p of (profiles as ProfileItem[]) || []) {
-    map.set(p.id, p);
+    if (p.is_profile_complete) {
+      map.set(p.id, p);
+    }
   }
-  return rows.map((r) => ({ ...r, profile: map.get(r.user_id) }));
+  return rows
+    .filter((r) => map.has(r.user_id))
+    .map((r) => ({ ...r, profile: map.get(r.user_id) }));
 }
 
 export async function fetchFriendsApprovedTrickCounts(

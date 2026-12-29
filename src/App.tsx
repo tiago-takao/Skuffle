@@ -52,6 +52,8 @@ import {
 } from "./data/gameInvites";
 import { SavedGamesScreen } from "./components/SavedGamesScreen";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { CompleteProfileModal } from "./components/CompleteProfileModal";
+import { getMyProfile, type ProfileItem } from "./social";
 import {
   deleteSavedGame,
   deserializeFilters,
@@ -1539,6 +1541,32 @@ export default function App() {
 
   const [feedRevision, setFeedRevision] = useState(0);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
+  const [myProfile, setMyProfile] = useState<ProfileItem | null>(null);
+  const [showCompleteProfileModal, setShowCompleteProfileModal] = useState(false);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setMyProfile(null);
+      setShowCompleteProfileModal(false);
+      return;
+    }
+    let cancelled = false;
+    getMyProfile(user.id)
+      .then((prof) => {
+        if (cancelled) return;
+        setMyProfile(prof);
+        if (prof && !prof.is_profile_complete && screen !== "invite") {
+          const skipKey = `skuffle_profile_prompt_skipped_${user.id}`;
+          if (typeof window !== "undefined" && !window.localStorage.getItem(skipKey)) {
+            setShowCompleteProfileModal(true);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!isAdmin) {
@@ -1652,6 +1680,9 @@ export default function App() {
         <SettingsScreen
           onBack={() => setScreen("home")}
           onOpenDonate={() => setScreen("donate")}
+          userId={user?.id ?? null}
+          profile={myProfile}
+          onProfileUpdated={(updated) => setMyProfile(updated)}
         />
       );
     }
@@ -1804,6 +1835,8 @@ export default function App() {
           landedIds={landedIds}
           markTricksLanded={markTricksLanded}
           initialGameId={initialOnlineGameId}
+          isProfileComplete={Boolean(myProfile?.is_profile_complete)}
+          onOpenCompleteProfile={() => setShowCompleteProfileModal(true)}
           onOpenAuth={() => setShowAuthModal(true)}
           onOpenTrickDetail={openTrickDetail}
           onRegisterBackHandler={registerBackHandler}
@@ -1819,6 +1852,8 @@ export default function App() {
           token={inviteToken}
           userId={user?.id ?? null}
           landedCount={landedIds.size}
+          isProfileComplete={Boolean(myProfile?.is_profile_complete)}
+          onOpenCompleteProfile={() => setShowCompleteProfileModal(true)}
           onOpenAuth={() => setShowAuthModal(true)}
           onGoHome={() => {
             clearPendingInviteToken();
@@ -1970,6 +2005,8 @@ export default function App() {
           landedIds={landedIds}
           trickPercentages={trickPercentages}
           initialGameId={initialDeckGameId}
+          isProfileComplete={Boolean(myProfile?.is_profile_complete)}
+          onOpenCompleteProfile={() => setShowCompleteProfileModal(true)}
           onOpenAuth={() => setShowAuthModal(true)}
           onGoToDeck={() => setScreen("deck")}
           onRegisterBackHandler={registerBackHandler}
@@ -2192,6 +2229,27 @@ export default function App() {
         />
       )}
       {renderTrickDetailModal()}
+      {user?.id && (
+        <CompleteProfileModal
+          isOpen={showCompleteProfileModal}
+          userId={user.id}
+          profile={myProfile}
+          onClose={() => setShowCompleteProfileModal(false)}
+          onSkip={() => {
+            if (typeof window !== "undefined") {
+              window.localStorage.setItem(
+                `skuffle_profile_prompt_skipped_${user.id}`,
+                "1"
+              );
+            }
+            setShowCompleteProfileModal(false);
+          }}
+          onSaved={(updated) => {
+            setMyProfile(updated);
+            setShowCompleteProfileModal(false);
+          }}
+        />
+      )}
       {showBottomNav && (
         <BottomNav
           activeTab={activeBottomTab}

@@ -88,6 +88,8 @@ interface OnlineGameOfSkateProps {
   onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
   onOpenTrickDetail?: (trick: TrickItem) => void;
   initialGameId?: string | null;
+  isProfileComplete?: boolean;
+  onOpenCompleteProfile?: () => void;
 }
 
 export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
@@ -99,6 +101,8 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
   onRegisterBackHandler,
   onOpenTrickDetail,
   initialGameId = null,
+  isProfileComplete = true,
+  onOpenCompleteProfile,
 }) => {
   const { t, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
   const { effectiveLevelMap, getEffectiveLevel } = useCommunityLevels();
@@ -1388,6 +1392,26 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
       </div>
 
       <div className="w-full max-w-[740px] flex flex-col gap-5">
+        {userId && !isProfileComplete && (
+          <div className="p-4 rounded-2xl border border-amber-400/50 bg-amber-400/10 flex items-center justify-between gap-3 flex-wrap">
+            <div className="text-xs text-amber-200">
+              <strong className="block text-sm text-amber-300">
+                {t.identity.battleGateTitle}
+              </strong>
+              <span>{t.identity.battleGateReason}</span>
+            </div>
+            {onOpenCompleteProfile && (
+              <button
+                type="button"
+                onClick={onOpenCompleteProfile}
+                className="px-4 py-2 rounded-xl bg-amber-400 text-black text-xs font-extrabold hover:opacity-90 shrink-0"
+              >
+                {t.identity.completeNowButton}
+              </button>
+            )}
+          </div>
+        )}
+
         {errorMsg && (
           <div className="p-3.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-xs">
             <strong>{t.common.errorPrefix}</strong> {errorMsg}
@@ -1461,7 +1485,8 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       <div className="flex gap-2 shrink-0">
                         <button
                           type="button"
-                          disabled={actionBusy || cd.expired}
+                          disabled={actionBusy || cd.expired || !isProfileComplete}
+                          title={!isProfileComplete ? t.identity.battleGateReason : undefined}
                           onClick={() => handleAcceptInvite(g)}
                           className="px-3.5 py-2 rounded-lg bg-hit text-black text-xs font-extrabold disabled:opacity-40"
                         >
@@ -1563,11 +1588,13 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       </div>
                       <button
                         type="button"
+                        disabled={!isProfileComplete}
+                        title={!isProfileComplete ? t.identity.battleGateReason : undefined}
                         onClick={() => {
                           setInviteFilters(createDefaultFilters());
                           setInvitingFriend(f);
                         }}
-                        className="px-3.5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 shrink-0"
+                        className="px-3.5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 disabled:opacity-40 shrink-0"
                       >
                         {t.gosOnline.inviteButton}
                       </button>

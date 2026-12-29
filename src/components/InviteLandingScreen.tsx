@@ -15,6 +15,8 @@ interface InviteLandingScreenProps {
   token: string;
   userId: string | null;
   landedCount: number;
+  isProfileComplete?: boolean;
+  onOpenCompleteProfile?: () => void;
   onOpenAuth: () => void;
   onGoHome: () => void;
   onGoToDeck: () => void;
@@ -25,6 +27,8 @@ export const InviteLandingScreen: React.FC<InviteLandingScreenProps> = ({
   token,
   userId,
   landedCount,
+  isProfileComplete = true,
+  onOpenCompleteProfile,
   onOpenAuth,
   onGoHome,
   onGoToDeck,
@@ -263,9 +267,25 @@ export const InviteLandingScreen: React.FC<InviteLandingScreenProps> = ({
           </div>
         ) : (
           <div className="w-full flex flex-col items-center gap-3 pt-1">
+            {userId && !isProfileComplete && (
+              <div className="w-full p-3.5 rounded-xl border border-amber-400/50 bg-amber-400/10 flex flex-col items-center gap-2 text-center">
+                <p className="text-xs text-amber-200 font-semibold">
+                  {t.identity.battleGateReason}
+                </p>
+                {onOpenCompleteProfile && (
+                  <button
+                    type="button"
+                    onClick={onOpenCompleteProfile}
+                    className="px-4 py-2 rounded-xl bg-amber-400 text-black text-xs font-extrabold hover:opacity-90"
+                  >
+                    {t.identity.completeNowButton}
+                  </button>
+                )}
+              </div>
+            )}
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || (Boolean(userId) && !isProfileComplete)}
               onClick={handleAccept}
               className="w-full py-3.5 rounded-xl bg-primary text-black text-sm font-extrabold hover:opacity-90 disabled:opacity-50"
             >

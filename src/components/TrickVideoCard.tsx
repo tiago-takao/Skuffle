@@ -11,6 +11,9 @@ import {
 } from '../data/trickVideos';
 import { useLanguage } from '../i18n';
 import { VideoEmbedCard } from './VideoEmbedCard';
+import { SkaterIdentityBadge } from './SkaterIdentityBadge';
+import { ReportVideoModal } from './ReportVideoModal';
+import { TRICKS_DATA } from '../data/tricks';
 
 interface TrickVideoCardProps {
   video: TrickVideoItem;
@@ -45,6 +48,7 @@ export const TrickVideoCard: React.FC<TrickVideoCardProps> = ({
     videoId?: string;
     commentId?: string;
   } | null>(null);
+  const [showVideoReportModal, setShowVideoReportModal] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [reportFeedback, setReportFeedback] = useState<{
     type: 'ok' | 'err';
@@ -56,11 +60,10 @@ export const TrickVideoCard: React.FC<TrickVideoCardProps> = ({
     username: null,
     display_name: null,
     avatar_url: null,
+    instagram_handle: null,
+    is_profile_complete: false,
   };
-
-  const authorHandle = authorProfile.username
-    ? `@${authorProfile.username}`
-    : authorProfile.display_name || t.common.skater;
+  const resolvedTrick = trick || TRICKS_DATA.find((item) => item.id === video.trick_id);
 
   const handleToggleLike = async () => {
     if (!isLoggedIn) {
@@ -163,41 +166,40 @@ export const TrickVideoCard: React.FC<TrickVideoCardProps> = ({
 
   return (
     <div className="bg-surface2 border border-border rounded-xl p-3.5 flex flex-col gap-3">
-      {/* Top row: @user + date + report */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          {onOpenUserDeck ? (
-            <button
-              type="button"
-              onClick={() => onOpenUserDeck(authorProfile)}
-              className="text-xs font-bold text-primary hover:underline truncate"
-            >
-              {authorHandle}
-            </button>
-          ) : (
-            <span className="text-xs font-bold text-foreground truncate">
-              {authorHandle}
-            </span>
-          )}
+      {/* Top row: Skater identity (avatar + @user + @IG) + date + report */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+          <SkaterIdentityBadge
+            username={authorProfile.username}
+            displayName={authorProfile.display_name}
+            avatarUrl={authorProfile.avatar_url}
+            instagramHandle={authorProfile.instagram_handle}
+            isProfileComplete={authorProfile.is_profile_complete}
+            size="sm"
+            onClickUser={onOpenUserDeck ? () => onOpenUserDeck(authorProfile) : undefined}
+          />
           <span className="text-[0.68rem] text-muted-foreground shrink-0">
             · {formatDateTime(video.created_at)}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            if (!isLoggedIn) {
-              onOpenAuth();
-              return;
-            }
-            setReportingTarget({ type: 'video', videoId: video.id });
-            setReportFeedback(null);
-          }}
-          className="text-[0.68rem] text-muted-foreground hover:text-miss underline shrink-0"
-        >
-          {t.proofVideos.reportVideo}
-        </button>
+        {isLoggedIn && userId !== video.user_id && (
+          <button
+            type="button"
+            onClick={() => setShowVideoReportModal(true)}
+            className="text-[0.68rem] text-muted-foreground hover:text-miss underline shrink-0"
+          >
+            {t.videoReports.reportButton}
+          </button>
+        )}
       </div>
+
+      <ReportVideoModal
+        video={showVideoReportModal ? video : null}
+        trickName={resolvedTrick?.name || `Trick #${video.trick_id}`}
+        trickStance={resolvedTrick?.stance || ''}
+        effectiveLevel={resolvedTrick ? getEffectiveLevel(resolvedTrick) : 1}
+        onClose={() => setShowVideoReportModal(false)}
+      />
 
       {/* Optional Trick Info Header (used in Feed) */}
       {trick && effectiveLevel && lvlStyle && (

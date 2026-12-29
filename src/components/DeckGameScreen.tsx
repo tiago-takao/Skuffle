@@ -25,6 +25,7 @@ import { getFriendshipsData, type ProfileItem } from '../social';
 import { getOrCreateGameInvite, type GameInviteRow } from '../data/gameInvites';
 import { useLanguage } from '../i18n';
 import { InviteShareBox } from './InviteShareBox';
+import { SkaterIdentityBadge } from './SkaterIdentityBadge';
 
 const SKATE = ['S', 'K', 'A', 'T', 'E'] as const;
 const trickById = new Map<number, TrickItem>(TRICKS_DATA.map((t) => [t.id, t]));
@@ -59,6 +60,8 @@ interface DeckGameScreenProps {
   landedIds: Set<number>;
   trickPercentages: Map<number, number>;
   initialGameId?: string | null;
+  isProfileComplete?: boolean;
+  onOpenCompleteProfile?: () => void;
   onOpenAuth: () => void;
   onGoToDeck: () => void;
   onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
@@ -70,6 +73,8 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
   landedIds,
   trickPercentages,
   initialGameId = null,
+  isProfileComplete = true,
+  onOpenCompleteProfile,
   onOpenAuth,
   onGoToDeck,
   onRegisterBackHandler,
@@ -1077,10 +1082,11 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                       </button>
                       <button
                         type="button"
-                        disabled={actionBusy}
+                        disabled={actionBusy || !isProfileComplete || !hasMinDeck}
+                        title={!isProfileComplete ? t.identity.battleGateReason : undefined}
                         onClick={() => handleRespond(g.id, true)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                          hasMinDeck
+                          hasMinDeck && isProfileComplete
                             ? 'bg-hit text-black'
                             : 'bg-surface2 border border-border text-muted-foreground opacity-65'
                         }`}
@@ -1173,7 +1179,7 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                 friends.map((f) => {
                   const friendCount = friendDeckCounts.get(f.id) ?? 0;
                   const friendReady = friendCount >= 10;
-                  const canChallenge = hasMinDeck && friendReady;
+                  const canChallenge = hasMinDeck && friendReady && isProfileComplete;
                   return (
                     <div
                       key={f.id}
@@ -1192,6 +1198,7 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                       <button
                         type="button"
                         disabled={actionBusy || !canChallenge}
+                        title={!isProfileComplete ? t.identity.battleGateReason : undefined}
                         onClick={() => handleChallenge(f.id)}
                         className="px-3.5 py-1.5 rounded-lg bg-primary text-black text-xs font-bold disabled:opacity-40"
                       >
@@ -1202,6 +1209,26 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                 })
               )}
             </div>
+
+            {userId && !isProfileComplete && (
+              <div className="p-4 rounded-2xl border border-amber-400/50 bg-amber-400/10 flex items-center justify-between gap-3 flex-wrap">
+                <div className="text-xs text-amber-200">
+                  <strong className="block text-sm text-amber-300">
+                    {t.identity.battleGateTitle}
+                  </strong>
+                  <span>{t.identity.battleGateReason}</span>
+                </div>
+                {onOpenCompleteProfile && (
+                  <button
+                    type="button"
+                    onClick={onOpenCompleteProfile}
+                    className="px-4 py-2 rounded-xl bg-amber-400 text-black text-xs font-extrabold hover:opacity-90 shrink-0"
+                  >
+                    {t.identity.completeNowButton}
+                  </button>
+                )}
+              </div>
+            )}
           </>
         ) : tab === 'ranking' ? (
           <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-2.5">
@@ -1225,15 +1252,20 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-sm font-extrabold text-primary w-7">
+                      <span className="text-sm font-extrabold text-primary w-7 shrink-0">
                         #{idx + 1}
                       </span>
-                      <div className="flex flex-col min-w-0">
-                        <span className="text-sm font-bold text-foreground truncate">
-                          {playerLabel(row.profile, row.user_id)}
-                          {isMe ? ` (${t.common.you})` : ''}
-                        </span>
+                      <div className="flex flex-col min-w-0 gap-0.5">
+                        <SkaterIdentityBadge
+                          username={row.profile?.username}
+                          displayName={row.profile?.display_name}
+                          avatarUrl={row.profile?.avatar_url}
+                          instagramHandle={row.profile?.instagram_handle}
+                          isProfileComplete={row.profile?.is_profile_complete}
+                          size="sm"
+                        />
                         <span className="text-[0.68rem] text-muted-foreground">
+                          {isMe ? `(${t.common.you}) · ` : ''}
                           {t.deckBattle.rankingRecord(row.wins, row.losses)}
                         </span>
                       </div>

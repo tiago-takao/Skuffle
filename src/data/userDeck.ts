@@ -5,6 +5,7 @@ import {
   deleteMyTrickVideo,
   fetchIsAdmin,
   fetchUserAllVideos,
+  isVideoCounting,
   submitTrickVideo,
   type UserProofVideo,
 } from './trickVideos';
@@ -56,7 +57,7 @@ export async function fetchUserDeckState(userId: string): Promise<UserDeckSnapsh
     if (v.video_type === 'consistency' && !consistencyVideos.has(v.trick_id)) {
       consistencyVideos.set(v.trick_id, v);
     }
-    if (v.status === 'approved') {
+    if (isVideoCounting(v.status)) {
       const pct =
         v.video_type === 'consistency'
           ? Math.max(10, (v.consistency_hits ?? 0) * 10)

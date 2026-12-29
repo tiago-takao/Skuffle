@@ -17,6 +17,7 @@ interface BatchVideoItem {
 }
 
 interface NewVideoPayload {
+  eventType?: 'new_video' | 'video_suspended';
   videoId: string;
   trickId: number;
   trickName: string;
@@ -24,6 +25,8 @@ interface NewVideoPayload {
   effectiveLevel: number;
   videoType: 'proof' | 'consistency';
   videoUrl: string;
+  reportCount?: number;
+  ownerUsername?: string | null;
   batchItems?: BatchVideoItem[];
 }
 
@@ -122,11 +125,25 @@ Deno.serve(async (req) => {
       );
     }
 
-    const subject = batchItems
-      ? `[Skuffle] Importação em massa: ${batchItems.length} vídeos de ${username}`
-      : `[Skuffle] Novo vídeo para validar: ${payload.trickName} (${payload.trickStance ?? ''})`;
+    const isSuspendedAlert = payload?.eventType === 'video_suspended';
+    const subject = isSuspendedAlert
+      ? `[Skuffle] Vídeo suspenso por denúncias: ${payload.trickName} (${payload.trickStance ?? ''})`
+      : batchItems
+        ? `[Skuffle] Importação em massa: ${batchItems.length} vídeos de ${username}`
+        : `[Skuffle] Novo vídeo para validar: ${payload.trickName} (${payload.trickStance ?? ''})`;
 
-    const textBody = batchItems
+    const textBody = isSuspendedAlert
+      ? [
+          `Um vídeo atingiu ${payload.reportCount ?? 3}+ denúncias e foi suspenso automaticamente no Skuffle`,
+          ``,
+          `Dono do vídeo: ${payload.ownerUsername ? `@${payload.ownerUsername}` : username}`,
+          `Manobra: ${payload.trickName}`,
+          `Base: ${payload.trickStance ?? '-'}`,
+          `Link do vídeo: ${payload.videoUrl}`,
+          ``,
+          `Acesse a fila de moderação (Denúncias) no app para manter ou remover o vídeo.`,
+        ].join('\n')
+      : batchItems
       ? [
           `Importação em massa de vídeos no Skuffle`,
           ``,

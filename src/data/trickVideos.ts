@@ -3,13 +3,63 @@ import type { TrickItem, TrickLevel } from './tricks';
 
 export type VideoPlatform = 'instagram' | 'youtube' | 'tiktok' | 'other';
 export type VideoType = 'proof' | 'consistency';
-export type VideoStatus = 'pending' | 'approved' | 'rejected';
+export type VideoStatus =
+  | 'pending'
+  | 'approved'
+  | 'auto_approved'
+  | 'reported'
+  | 'suspended'
+  | 'removed'
+  | 'rejected';
+
+export const COUNTING_VIDEO_STATUSES: VideoStatus[] = [
+  'approved',
+  'auto_approved',
+  'reported',
+];
+
+export function isVideoCounting(status?: VideoStatus | null): boolean {
+  return (
+    status === 'approved' ||
+    status === 'auto_approved' ||
+    status === 'reported'
+  );
+}
 
 export interface VideoAuthorProfile {
   id: string;
   username: string | null;
   display_name: string | null;
   avatar_url: string | null;
+  instagram_handle?: string | null;
+  is_profile_complete?: boolean;
+}
+
+export type VideoReportReasonCode =
+  | 'wrong_trick'
+  | 'not_their_video'
+  | 'edited_video'
+  | 'other';
+
+export interface VideoReportItem {
+  id: string;
+  video_id: string;
+  reporter_id: string;
+  reason_code: string | null;
+  reason: string;
+  details: string | null;
+  created_at: string;
+  reporter?: VideoAuthorProfile;
+}
+
+export interface TrickVideoWithReports extends TrickVideoItem {
+  reports: VideoReportItem[];
+}
+
+export interface AdminModerationQueueData {
+  reported: TrickVideoWithReports[];
+  pendingConsistency: TrickVideoItem[];
+  otherPending: TrickVideoItem[];
 }
 
 export interface TrickVideoComment {
@@ -302,7 +352,7 @@ export async function fetchUserProofVideos(
   const rows = await fetchUserAllVideos(userId);
   const map = new Map<number, UserProofVideo>();
   for (const row of rows) {
-    if (row.status === 'approved' && !map.has(row.trick_id)) {
+    if (isVideoCounting(row.status) && !map.has(row.trick_id)) {
       map.set(row.trick_id, row);
     }
   }
@@ -366,7 +416,7 @@ async function enrichTrickVideos(
   if (userIds.length > 0) {
     const { data: profilesData } = await supabase
       .from('profiles')
-      .select('id, username, display_name, avatar_url')
+      .select('id, username, display_name, avatar_url, instagram_handle, is_profile_complete')
       .in('id', userIds);
 
     for (const p of (profilesData as VideoAuthorProfile[]) || []) {
@@ -412,7 +462,7 @@ export async function fetchTrickVideos(
       'id, user_id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, start_seconds, end_seconds, created_at, updated_at'
     )
     .eq('trick_id', trickId)
-    .eq('status', 'approved')
+    .in('status', COUNTING_VIDEO_STATUSES)
     .order('created_at', { ascending: false });
 
   if (videosError) throw videosError;
@@ -436,7 +486,7 @@ export async function fetchFeedVideos(params: {
     .select(
       'id, user_id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, start_seconds, end_seconds, created_at, updated_at'
     )
-    .eq('status', 'approved');
+    .in('status', COUNTING_VIDEO_STATUSES);
 
   if (params.mode === 'friends') {
     if (!params.userId) {
@@ -551,11 +601,12 @@ export async function submitTrickVideo(params: {
     saved = data as UserProofVideo;
   }
 
-  // Notifica o dono por e-mail sem bloquear o cadastro caso falhe
-  if (!params.skipNotification) {
+  // Notifica o dono por e-mail apenas quando o vídeo entra na fila manual ('pending')
+  if (!params.skipNotification && saved.status === 'pending') {
     try {
       await supabase.functions.invoke('notify-new-video', {
         body: {
+          eventType: 'new_video',
           videoId: saved.id,
           trickId: params.trick.id,
           trickName: params.trick.name,
@@ -606,9 +657,76 @@ export async function fetchPendingValidationCount(): Promise<number> {
   const { count, error } = await supabase
     .from('trick_videos')
     .select('id', { count: 'exact', head: true })
-    .eq('status', 'pending');
+    .in('status', ['pending', 'reported', 'suspended']);
   if (error) return 0;
   return count ?? 0;
+}
+
+export async function fetchAdminModerationQueue(): Promise<AdminModerationQueueData> {
+  const { data, error } = await supabase
+    .from('trick_videos')
+    .select(
+      'id, user_id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, start_seconds, end_seconds, created_at, updated_at'
+    )
+    .in('status', ['pending', 'reported', 'suspended'])
+    .order('created_at', { ascending: true });
+
+  if (error) throw error;
+  const enriched = await enrichTrickVideos((data as RawTrickVideoRow[]) || [], null);
+
+  const reportedRaw = enriched.filter(
+    (v) => v.status === 'suspended' || v.status === 'reported'
+  );
+  // Suspensos primeiro no topo, depois denunciados
+  reportedRaw.sort((a, b) => {
+    if (a.status === 'suspended' && b.status !== 'suspended') return -1;
+    if (a.status !== 'suspended' && b.status === 'suspended') return 1;
+    return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+  });
+
+  const reportsByVideo = new Map<string, VideoReportItem[]>();
+  if (reportedRaw.length > 0) {
+    const reportedIds = reportedRaw.map((v) => v.id);
+    const { data: repData } = await supabase
+      .from('video_content_reports')
+      .select('id, video_id, reporter_id, reason_code, reason, details, created_at')
+      .eq('target_type', 'video')
+      .in('video_id', reportedIds)
+      .is('resolved_at', null)
+      .order('created_at', { ascending: true });
+
+    const repList = (repData as VideoReportItem[]) || [];
+    const reporterIds = Array.from(new Set(repList.map((r) => r.reporter_id)));
+    const repProfileMap = new Map<string, VideoAuthorProfile>();
+    if (reporterIds.length > 0) {
+      const { data: repProfiles } = await supabase
+        .from('profiles')
+        .select('id, username, display_name, avatar_url, instagram_handle, is_profile_complete')
+        .in('id', reporterIds);
+      for (const p of (repProfiles as VideoAuthorProfile[]) || []) {
+        repProfileMap.set(p.id, p);
+      }
+    }
+    for (const r of repList) {
+      const arr = reportsByVideo.get(r.video_id) ?? [];
+      arr.push({ ...r, reporter: repProfileMap.get(r.reporter_id) });
+      reportsByVideo.set(r.video_id, arr);
+    }
+  }
+
+  const reported: TrickVideoWithReports[] = reportedRaw.map((v) => ({
+    ...v,
+    reports: reportsByVideo.get(v.id) ?? [],
+  }));
+
+  const pendingConsistency = enriched.filter(
+    (v) => v.status === 'pending' && v.video_type === 'consistency'
+  );
+  const otherPending = enriched.filter(
+    (v) => v.status === 'pending' && v.video_type !== 'consistency'
+  );
+
+  return { reported, pendingConsistency, otherPending };
 }
 
 export async function fetchPendingValidationVideos(): Promise<TrickVideoItem[]> {
@@ -622,6 +740,21 @@ export async function fetchPendingValidationVideos(): Promise<TrickVideoItem[]> 
 
   if (error) throw error;
   return enrichTrickVideos((data as RawTrickVideoRow[]) || [], null);
+}
+
+export async function resolveReportedVideo(params: {
+  videoId: string;
+  action: 'keep' | 'remove';
+  reason?: string;
+  isFraud?: boolean;
+}): Promise<void> {
+  const { error } = await supabase.rpc('resolve_reported_video', {
+    p_video_id: params.videoId,
+    p_action: params.action,
+    p_reason: params.action === 'remove' ? params.reason?.trim() || null : null,
+    p_is_fraud: params.isFraud ?? true,
+  });
+  if (error) throw error;
 }
 
 export async function reviewTrickVideo(params: {
@@ -717,6 +850,70 @@ export async function deleteVideoComment(commentId: string): Promise<void> {
     .eq('user_id', user.id);
 
   if (error) throw error;
+}
+
+export async function reportTrickVideo(params: {
+  video: TrickVideoItem;
+  trickName: string;
+  trickStance: string;
+  effectiveLevel: number;
+  reasonCode: VideoReportReasonCode;
+  reasonText: string;
+  details?: string;
+}): Promise<{ reportCount: number; autoSuspended: boolean }> {
+  const cleanReason = params.reasonText.trim();
+  if (!cleanReason) throw new Error('EMPTY_REPORT_REASON');
+
+  const { data, error } = await supabase.rpc('report_trick_video', {
+    p_video_id: params.video.id,
+    p_reason_code: params.reasonCode,
+    p_reason_text: cleanReason,
+    p_details: params.details?.trim() || null,
+  });
+
+  if (error) {
+    const msg = error.message || '';
+    if (msg.includes('CANNOT_REPORT_OWN_VIDEO')) {
+      throw new Error('CANNOT_REPORT_OWN_VIDEO');
+    }
+    if (msg.includes('uq_video_content_reports_user_video') || msg.includes('duplicate key')) {
+      throw new Error('ALREADY_REPORTED_VIDEO');
+    }
+    if (msg.includes('DAILY_CONTENT_REPORT_LIMIT_REACHED')) {
+      throw new Error('DAILY_CONTENT_REPORT_LIMIT_REACHED');
+    }
+    throw error;
+  }
+
+  const row = Array.isArray(data)
+    ? (data[0] as { report_count: number; auto_suspended: boolean } | undefined)
+    : (data as { report_count: number; auto_suspended: boolean } | null);
+
+  const reportCount = row?.report_count ?? 1;
+  const autoSuspended = Boolean(row?.auto_suspended);
+
+  if (autoSuspended) {
+    try {
+      await supabase.functions.invoke('notify-new-video', {
+        body: {
+          eventType: 'video_suspended',
+          videoId: params.video.id,
+          trickId: params.video.trick_id,
+          trickName: params.trickName,
+          trickStance: params.trickStance,
+          effectiveLevel: params.effectiveLevel,
+          videoType: params.video.video_type,
+          videoUrl: params.video.video_url,
+          reportCount,
+          ownerUsername: params.video.author?.username || params.video.author?.display_name || null,
+        },
+      });
+    } catch {
+      // Não bloqueia a resposta da denúncia caso o e-mail falhe
+    }
+  }
+
+  return { reportCount, autoSuspended };
 }
 
 export async function reportVideoContent(params: {
