@@ -151,7 +151,7 @@ export async function fetchGameInviteByToken(
 export async function acceptGameInvite(
   token: string
 ): Promise<{ mode: InviteGameMode; game_id: string }> {
-  const { data, error } = await supabase.rpc('accept_game_invite', {
+  const { data, error } = await supabase.rpc('accept_game_invite_by_token', {
     p_token: token,
   });
   if (error) throw error;

@@ -8,7 +8,7 @@ create table if not exists public.game_invites (
   mode text not null check (mode in ('online_gos', 'deck_battle')),
   inviter_id uuid not null references public.profiles(id) on delete cascade,
   invitee_id uuid null references public.profiles(id) on delete cascade,
-  online_game_id uuid null references public.online_games(id) on delete cascade,
+  online_game_id uuid null references public.games(id) on delete cascade,
   deck_game_id uuid null references public.deck_games(id) on delete cascade,
   status text not null default 'pending' check (status in ('pending', 'accepted', 'expired', 'cancelled')),
   created_at timestamptz not null default now(),
@@ -63,7 +63,7 @@ begin
 
   if p_mode = 'online_gos' then
     select guest_id, status into v_guest_id, v_status
-    from public.online_games
+    from public.games
     where id = p_game_id and host_id = v_uid;
 
     if not found or v_status <> 'waiting' then
@@ -71,7 +71,7 @@ begin
     end if;
 
     -- Garante validade de 24h na partida vinculada ao link
-    update public.online_games
+    update public.games
     set expires_at = greatest(expires_at, now() + interval '24 hours')
     where id = p_game_id;
 
@@ -179,7 +179,7 @@ begin
 
   if v_eff_status = 'pending' then
     if v_inv.mode = 'online_gos' and v_inv.online_game_id is not null then
-      select og.status into v_game_status from public.online_games og where og.id = v_inv.online_game_id;
+      select og.status into v_game_status from public.games og where og.id = v_inv.online_game_id;
       if v_game_status in ('cancelled', 'declined') then
         v_eff_status := 'cancelled';
       elsif v_game_status = 'expired' then
@@ -225,7 +225,7 @@ $$;
 grant execute on function public.get_game_invite_by_token(uuid) to anon, authenticated;
 
 -- 3. Aceitar convite por token (operação atômica: valida + cria amizade + entra na partida + marca aceito)
-create or replace function public.accept_game_invite(p_token uuid)
+create or replace function public.accept_game_invite_by_token(p_token uuid)
 returns table (
   mode text,
   game_id uuid
@@ -306,9 +306,13 @@ begin
 
   if v_inv.mode = 'online_gos' then
     v_game_id := v_inv.online_game_id;
-    update public.online_games
+    update public.games
     set guest_id = v_uid,
         status = 'setup',
+        host_filters = coalesce(host_filters, filters),
+        guest_filters = coalesce(guest_filters, filters),
+        host_ready_to_start = false,
+        guest_ready_to_start = false,
         expires_at = greatest(expires_at, now() + interval '24 hours')
     where id = v_game_id
       and status = 'waiting';
@@ -372,7 +376,7 @@ begin
   where id = v_inv.id;
 
   if v_inv.mode = 'online_gos' and v_inv.online_game_id is not null then
-    update public.online_games
+    update public.games
     set status = 'cancelled'
     where id = v_inv.online_game_id and status = 'waiting';
   elsif v_inv.mode = 'deck_battle' and v_inv.deck_game_id is not null then
