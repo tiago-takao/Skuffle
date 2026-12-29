@@ -34,3 +34,64 @@ body {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   min-height: 100vh;
 }
+
+@keyframes skuffle-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px) rotate(-1deg); }
+  40% { transform: translateX(5px) rotate(1deg); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes skuffle-letter-pop {
+  0% { transform: scale(0.75); filter: brightness(1.6); }
+  55% { transform: scale(1.22); filter: brightness(1.4); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+@keyframes skuffle-banner-slide {
+  0% { opacity: 0; transform: translateY(-10px) scale(0.96); }
+  15% { opacity: 1; transform: translateY(0) scale(1); }
+  85% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-6px) scale(0.98); }
+}
+
+@keyframes skuffle-rps-bounce {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-12px) rotate(-6deg); }
+}
+
+@keyframes skuffle-confetti-fall {
+  0% { opacity: 1; transform: translateY(-12px) rotate(0deg); }
+  100% { opacity: 0; transform: translateY(130px) rotate(320deg); }
+}
+
+.animate-skuffle-shake {
+  animation: skuffle-shake 0.42s ease-in-out;
+}
+
+.animate-skuffle-letter-pop {
+  animation: skuffle-letter-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-skuffle-banner {
+  animation: skuffle-banner-slide 2.1s ease-in-out forwards;
+}
+
+.animate-skuffle-rps-bounce {
+  animation: skuffle-rps-bounce 0.38s ease-in-out infinite;
+}
+
+.animate-skuffle-confetti {
+  animation: skuffle-confetti-fall 1.6s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-skuffle-shake,
+  .animate-skuffle-letter-pop,
+  .animate-skuffle-banner,
+  .animate-skuffle-rps-bounce,
+  .animate-skuffle-confetti {
+    animation: none !important;
+  }
+}

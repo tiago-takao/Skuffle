@@ -26,6 +26,13 @@ import {
 } from './TrickCommunityControls';
 import { useCommunityLevels } from '../data/communityLevels';
 import { useLanguage } from '../i18n';
+import { SoundToggleButton } from './SoundToggleButton';
+import {
+  playHit,
+  playMatchWin,
+  playMiss,
+  unlockGameAudio,
+} from '../utils/gameSounds';
 
 const SKATE = ['S', 'K', 'A', 'T', 'E'] as const;
 
@@ -329,11 +336,15 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
     let nextPhase: LocalGosPhase = 'playing';
     let nextWinners: string[] = [];
 
+    if (result === 'hit') playHit();
+    else playMiss();
+
     if (roundDone) {
       const aliveNow = nextPlayers.filter((p) => p.letters < 5);
       if (aliveNow.length === 1) {
         nextPhase = 'finished';
         nextWinners = [aliveNow[0].id];
+        playMatchWin();
       } else if (aliveNow.length === 0) {
         const minLetters = Math.min(
           ...aliveAtRoundStart.map((p) => snapshot.lettersAtRoundStart[p.id] ?? 0)
@@ -342,6 +353,7 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
           .filter((p) => (snapshot.lettersAtRoundStart[p.id] ?? 0) === minLetters)
           .map((p) => p.id);
         nextPhase = 'finished';
+        playMatchWin();
       }
     }
 
@@ -427,9 +439,12 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
   const winners = snapshot.players.filter((p) => snapshot.winnerIds.includes(p.id));
 
   return (
-    <div className="w-full flex flex-col items-center pb-12">
+    <div
+      onPointerDown={() => unlockGameAudio()}
+      className="w-full flex flex-col items-center pb-12"
+    >
       {/* Header */}
-      <div className="w-full max-w-[740px] px-5 pt-7 pb-2 flex items-center justify-between">
+      <div className="w-full max-w-[740px] px-5 pt-7 pb-2 flex items-center justify-between gap-2">
         <button
           onClick={handleBackClick}
           className="px-3.5 py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium hover:border-primary hover:text-primary transition-all"
@@ -442,18 +457,19 @@ export const LocalGameOfSkate: React.FC<LocalGameOfSkateProps> = ({
           </h1>
           <p className="text-xs text-muted-foreground">{t.gosLocal.subtitle}</p>
         </div>
-        {snapshot.phase === 'playing' || (snapshot.phase === 'finished' && undoStack.length > 0) ? (
-          <button
-            type="button"
-            disabled={undoStack.length === 0}
-            onClick={handleUndo}
-            className="px-3 py-2 rounded-lg border border-border bg-card text-xs font-semibold text-foreground hover:border-primary hover:text-primary disabled:opacity-40 transition-all"
-          >
-            {t.gosLocal.undo}
-          </button>
-        ) : (
-          <div className="w-[76px]" />
-        )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <SoundToggleButton />
+          {(snapshot.phase === 'playing' || (snapshot.phase === 'finished' && undoStack.length > 0)) && (
+            <button
+              type="button"
+              disabled={undoStack.length === 0}
+              onClick={handleUndo}
+              className="px-3 py-2 rounded-lg border border-border bg-card text-xs font-semibold text-foreground hover:border-primary hover:text-primary disabled:opacity-40 transition-all"
+            >
+              {t.gosLocal.undo}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Exit confirmation modal */}

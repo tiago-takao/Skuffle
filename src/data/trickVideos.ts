@@ -359,6 +359,24 @@ export async function fetchUserProofVideos(
   return map;
 }
 
+export async function fetchUserTrickBestVideo(
+  userId: string,
+  trickId: number
+): Promise<UserProofVideo | null> {
+  const { data, error } = await supabase
+    .from('trick_videos')
+    .select(VIDEO_SELECT_COLS)
+    .eq('user_id', userId)
+    .eq('trick_id', trickId)
+    .in('status', COUNTING_VIDEO_STATUSES)
+    .order('created_at', { ascending: false });
+
+  if (error || !data || data.length === 0) return null;
+  const rows = data as UserProofVideo[];
+  const consistency = rows.find((r) => r.video_type === 'consistency');
+  return consistency ?? rows[0];
+}
+
 type RawTrickVideoRow = {
   id: string;
   user_id: string;

@@ -76,7 +76,7 @@ async function attachProfiles(games: DeckGameRecord[]): Promise<DeckGameRecord[]
   const ids = Array.from(new Set(games.flatMap((g) => [g.host_id, g.guest_id])));
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, username, display_name, stance, avatar_url')
+    .select('id, username, display_name, stance, avatar_url, instagram_handle, is_profile_complete')
     .in('id', ids);
 
   if (error) throw error;
@@ -170,6 +170,43 @@ export async function fetchFriendsApprovedTrickCounts(
     map.set(row.user_id, row.approved_count);
   }
   return map;
+}
+
+export interface DeckGameMessageRecord {
+  id: string;
+  game_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+}
+
+export async function fetchDeckGameMessages(
+  gameId: string
+): Promise<DeckGameMessageRecord[]> {
+  const { data, error } = await supabase
+    .from('deck_game_messages')
+    .select('*')
+    .eq('game_id', gameId)
+    .order('created_at', { ascending: true })
+    .limit(200);
+  if (error) throw error;
+  return (data as DeckGameMessageRecord[]) || [];
+}
+
+export async function sendDeckGameMessage(
+  gameId: string,
+  senderId: string,
+  body: string
+): Promise<DeckGameMessageRecord> {
+  const clean = body.trim();
+  if (!clean) throw new Error('EMPTY_MESSAGE');
+  const { data, error } = await supabase
+    .from('deck_game_messages')
+    .insert({ game_id: gameId, sender_id: senderId, body: clean.slice(0, 500) })
+    .select()
+    .single();
+  if (error) throw error;
+  return data as DeckGameMessageRecord;
 }
 
 export async function createDeckGameInvite(guestId: string): Promise<DeckGameRecord> {

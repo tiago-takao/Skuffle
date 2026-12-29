@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../supabase';
 import { LEVEL_STYLES, TRICKS_DATA, type TrickItem } from '../data/tricks';
 import { useCommunityLevels } from '../data/communityLevels';
@@ -9,6 +9,7 @@ import {
   createDeckGameInvite,
   fetchDeckGameById,
   fetchDeckGameLeaderboard,
+  fetchDeckGameMessages,
   fetchDeckGameTurns,
   fetchFriendsApprovedTrickCounts,
   forfeitDeckGame,
@@ -16,16 +17,31 @@ import {
   playDeckGameRps,
   pullDeckGameTrick,
   respondDeckGameInvite,
+  sendDeckGameMessage,
+  type DeckGameMessageRecord,
   type DeckGameRatingRecord,
   type DeckGameRecord,
   type DeckGameTurnRecord,
   type RpsChoice,
 } from '../data/deckGame';
+import { fetchUserTrickBestVideo, type UserProofVideo } from '../data/trickVideos';
 import { getFriendshipsData, type ProfileItem } from '../social';
 import { getOrCreateGameInvite, type GameInviteRow } from '../data/gameInvites';
 import { useLanguage } from '../i18n';
 import { InviteShareBox } from './InviteShareBox';
 import { SkaterIdentityBadge } from './SkaterIdentityBadge';
+import { SoundToggleButton } from './SoundToggleButton';
+import { RpsBattleAnimation } from './RpsBattleAnimation';
+import { TurnBanner } from './TurnBanner';
+import { RollRevealModal } from './RollRevealModal';
+import { HitTrickVideoOverlay } from './HitTrickVideoOverlay';
+import { GameResultCard } from './GameResultCard';
+import { GameChatDrawer } from './GameChatDrawer';
+import {
+  playChatMessage,
+  playLetterReceived,
+  unlockGameAudio,
+} from '../utils/gameSounds';
 
 const SKATE = ['S', 'K', 'A', 'T', 'E'] as const;
 const trickById = new Map<number, TrickItem>(TRICKS_DATA.map((t) => [t.id, t]));
@@ -103,6 +119,51 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
   >({});
   const [inviteLinksByGame, setInviteLinksByGame] = useState<Record<string, GameInviteRow>>({});
   const [openShareGameId, setOpenShareGameId] = useState<string | null>(null);
+
+  const [messages, setMessages] = useState<DeckGameMessageRecord[]>([]);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const chatOpenRef = useRef(false);
+  chatOpenRef.current = chatOpen;
+
+  const [rpsAnim, setRpsAnim] = useState<{
+    myChoice: RpsChoice;
+    oppChoice: RpsChoice;
+    outcome: 'win' | 'lose' | 'tie';
+  } | null>(null);
+  const [turnBanner, setTurnBanner] = useState<{
+    message: string;
+    isMyTurn: boolean;
+  } | null>(null);
+  const [rollAnim, setRollAnim] = useState<{
+    title: string;
+    trickName: string;
+    chancePct: number;
+    targetRoll: number;
+    hit: boolean;
+    skaterId: string;
+    skaterName: string;
+    trickId: number;
+  } | null>(null);
+  const [hitVideoOverlay, setHitVideoOverlay] = useState<{
+    skaterName: string;
+    trickName: string;
+    video: UserProofVideo | null;
+  } | null>(null);
+  const [hostShake, setHostShake] = useState(false);
+  const [guestShake, setGuestShake] = useState(false);
+  const [hostPopIdx, setHostPopIdx] = useState<number | null>(null);
+  const [guestPopIdx, setGuestPopIdx] = useState<number | null>(null);
+
+  const prevSnapshotRef = useRef<{
+    gameId: string;
+    status: string;
+    rpsRound: number;
+    turnKey: string;
+    hostLetters: number;
+    guestLetters: number;
+    turnsSig: string;
+  } | null>(null);
 
   useEffect(() => {
     if (initialGameId) {
@@ -207,17 +268,24 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
   }, [userId, loadLobby]);
 
   const refreshSelectedGame = useCallback(async (gameId: string) => {
-    const [g, tList] = await Promise.all([
+    const [g, tList, mList] = await Promise.all([
       fetchDeckGameById(gameId),
       fetchDeckGameTurns(gameId),
+      fetchDeckGameMessages(gameId),
     ]);
     if (g) setActiveGame(g);
     setTurns(tList);
+    setMessages(mList);
   }, []);
 
-  // Realtime for active battle
+  // Realtime for active battle + chat
   useEffect(() => {
-    if (!selectedGameId) return;
+    if (!selectedGameId) {
+      prevSnapshotRef.current = null;
+      setMessages([]);
+      setUnreadCount(0);
+      return;
+    }
     refreshSelectedGame(selectedGameId).catch(() => {});
 
     const ch = supabase
@@ -246,12 +314,148 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
           refreshSelectedGame(selectedGameId).catch(() => {});
         }
       )
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'deck_game_messages',
+          filter: `game_id=eq.${selectedGameId}`,
+        },
+        (payload: { new: DeckGameMessageRecord }) => {
+          const msg = payload.new;
+          setMessages((prev) =>
+            prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
+          );
+          if (msg.sender_id !== userId) {
+            playChatMessage();
+            if (!chatOpenRef.current) {
+              setUnreadCount((c) => c + 1);
+            }
+          }
+        }
+      )
       .subscribe();
 
     return () => {
       supabase.removeChannel(ch);
     };
-  }, [selectedGameId, refreshSelectedGame]);
+  }, [selectedGameId, refreshSelectedGame, userId]);
+
+  // Detect live state transitions for RPS, Turn Banner, Roll Reveal, and Letters
+  useEffect(() => {
+    if (!activeGame || !userId) return;
+    const isHost = activeGame.host_id === userId;
+    const hostName = playerLabel(activeGame.host_profile, activeGame.host_id, t.common.skater);
+    const guestName = playerLabel(activeGame.guest_profile, activeGame.guest_id, t.common.skater);
+    const turnKey = `${activeGame.turn_user_id || ''}:${activeGame.turn_phase}`;
+    const lastTurn = turns.length > 0 ? turns[turns.length - 1] : null;
+    const turnsSig = lastTurn
+      ? `${lastTurn.id}:${lastTurn.setter_roll}:${lastTurn.copier_roll ?? ''}`
+      : '';
+
+    const prev = prevSnapshotRef.current;
+    if (!prev || prev.gameId !== activeGame.id) {
+      prevSnapshotRef.current = {
+        gameId: activeGame.id,
+        status: activeGame.status,
+        rpsRound: activeGame.rps_round,
+        turnKey,
+        hostLetters: activeGame.host_letters,
+        guestLetters: activeGame.guest_letters,
+        turnsSig,
+      };
+      return;
+    }
+
+    // 1. RPS reveal (tie or win)
+    if (
+      prev.status === 'rps' &&
+      (activeGame.status === 'active' || activeGame.rps_round > prev.rpsRound) &&
+      activeGame.last_rps_host &&
+      activeGame.last_rps_guest
+    ) {
+      const myChoice = isHost ? activeGame.last_rps_host : activeGame.last_rps_guest;
+      const oppChoice = isHost ? activeGame.last_rps_guest : activeGame.last_rps_host;
+      const outcome: 'win' | 'lose' | 'tie' =
+        activeGame.status === 'rps'
+          ? 'tie'
+          : activeGame.setter_id === userId
+            ? 'win'
+            : 'lose';
+      setRpsAnim({ myChoice, oppChoice, outcome });
+    }
+
+    // 2. Letter received
+    if (activeGame.host_letters > prev.hostLetters) {
+      playLetterReceived();
+      setHostPopIdx(activeGame.host_letters - 1);
+      setHostShake(true);
+      setTimeout(() => setHostShake(false), 500);
+      setTimeout(() => setHostPopIdx(null), 650);
+    }
+    if (activeGame.guest_letters > prev.guestLetters) {
+      playLetterReceived();
+      setGuestPopIdx(activeGame.guest_letters - 1);
+      setGuestShake(true);
+      setTimeout(() => setGuestShake(false), 500);
+      setTimeout(() => setGuestPopIdx(null), 650);
+    }
+
+    // 3. Roll reveal on new setter or copier roll
+    if (turnsSig && turnsSig !== prev.turnsSig && lastTurn && !lastTurn.is_auto_pass && lastTurn.trick_id > 0) {
+      const trickName = trickById.get(lastTurn.trick_id)?.name || `#${lastTurn.trick_id}`;
+      const isCopyEvent = lastTurn.copier_roll !== null;
+      if (isCopyEvent) {
+        const skaterName = lastTurn.copier_id === activeGame.host_id ? hostName : guestName;
+        setRollAnim({
+          title: t.gamePolish.rollTitleCopy(skaterName),
+          trickName,
+          chancePct: lastTurn.copier_pct ?? 0,
+          targetRoll: lastTurn.copier_roll ?? 100,
+          hit: Boolean(lastTurn.copier_hit),
+          skaterId: lastTurn.copier_id,
+          skaterName,
+          trickId: lastTurn.trick_id,
+        });
+      } else {
+        const skaterName = lastTurn.setter_id === activeGame.host_id ? hostName : guestName;
+        setRollAnim({
+          title: t.gamePolish.rollTitlePull(skaterName),
+          trickName,
+          chancePct: lastTurn.setter_pct,
+          targetRoll: lastTurn.setter_roll,
+          hit: lastTurn.setter_hit,
+          skaterId: lastTurn.setter_id,
+          skaterName,
+          trickId: lastTurn.trick_id,
+        });
+      }
+    }
+
+    // 4. Turn banner on turn/phase change while active
+    if (activeGame.status === 'active' && (turnKey !== prev.turnKey || prev.status !== 'active')) {
+      const isMyTurn = activeGame.turn_user_id === userId;
+      const turnOwnerName =
+        activeGame.turn_user_id === activeGame.host_id ? hostName : guestName;
+      const message = isMyTurn
+        ? activeGame.turn_phase === 'set'
+          ? t.gamePolish.turnBannerYourSet
+          : t.gamePolish.turnBannerYourCopy
+        : t.gamePolish.turnBannerOtherTurn(turnOwnerName);
+      setTurnBanner({ message, isMyTurn });
+    }
+
+    prevSnapshotRef.current = {
+      gameId: activeGame.id,
+      status: activeGame.status,
+      rpsRound: activeGame.rps_round,
+      turnKey,
+      hostLetters: activeGame.host_letters,
+      guestLetters: activeGame.guest_letters,
+      turnsSig,
+    };
+  }, [activeGame, turns, userId, t]);
 
   const hasMinDeck = landedIds.size >= 10;
 
@@ -431,16 +635,16 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
     }
   };
 
-  const renderLetters = (count: number) => (
-    <div className="flex gap-1">
+  const renderLetters = (count: number, popIdx: number | null = null) => (
+    <div className="flex gap-1.5">
       {SKATE.map((letter, idx) => (
         <span
           key={letter}
-          className={`w-6 h-6 rounded border text-xs font-extrabold flex items-center justify-center ${
+          className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg border text-sm font-black flex items-center justify-center transition-all ${
             idx < count
-              ? 'border-miss bg-miss/20 text-miss'
-              : 'border-border bg-surface2 text-muted-foreground/40'
-          }`}
+              ? 'border-miss bg-miss/20 text-miss shadow-[0_0_8px_rgba(239,68,68,0.25)]'
+              : 'border-border bg-surface2 text-muted-foreground/35'
+          } ${popIdx === idx ? 'animate-skuffle-letter-pop' : ''}`}
         >
           {letter}
         </span>
@@ -502,8 +706,59 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
       : undefined;
 
     return (
-      <div className="w-full flex flex-col items-center p-6">
-        <div className="w-full max-w-[740px] flex items-center justify-between mb-5">
+      <div
+        onPointerDown={() => unlockGameAudio()}
+        className="w-full flex flex-col items-center p-4 sm:p-6"
+      >
+        <TurnBanner
+          message={turnBanner?.message ?? null}
+          isMyTurn={Boolean(turnBanner?.isMyTurn)}
+          onDone={() => setTurnBanner(null)}
+        />
+        {rpsAnim && (
+          <RpsBattleAnimation
+            myChoice={rpsAnim.myChoice}
+            oppChoice={rpsAnim.oppChoice}
+            myName={isHost ? hostName : guestName}
+            oppName={isHost ? guestName : hostName}
+            outcome={rpsAnim.outcome}
+            onDone={() => setRpsAnim(null)}
+          />
+        )}
+        {rollAnim && (
+          <RollRevealModal
+            title={rollAnim.title}
+            trickName={rollAnim.trickName}
+            chancePct={rollAnim.chancePct}
+            targetRoll={rollAnim.targetRoll}
+            hit={rollAnim.hit}
+            onDone={async () => {
+              const current = rollAnim;
+              setRollAnim(null);
+              if (current.hit) {
+                const vid = await fetchUserTrickBestVideo(
+                  current.skaterId,
+                  current.trickId
+                );
+                setHitVideoOverlay({
+                  skaterName: current.skaterName,
+                  trickName: current.trickName,
+                  video: vid,
+                });
+              }
+            }}
+          />
+        )}
+        {hitVideoOverlay && (
+          <HitTrickVideoOverlay
+            skaterName={hitVideoOverlay.skaterName}
+            trickName={hitVideoOverlay.trickName}
+            video={hitVideoOverlay.video}
+            onClose={() => setHitVideoOverlay(null)}
+          />
+        )}
+
+        <div className="w-full max-w-[740px] flex items-center justify-between mb-5 gap-2">
           <button
             onClick={() => {
               setSelectedGameId(null);
@@ -511,24 +766,25 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
               setTurns([]);
               loadLobby();
             }}
-            className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary"
+            className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary shrink-0"
           >
             ← {t.common.back}
           </button>
-          <h2 className="text-lg font-extrabold text-foreground">
+          <h2 className="text-base sm:text-lg font-extrabold text-foreground truncate text-center">
             {hostName} vs {guestName}
           </h2>
-          {(activeGame.status === 'rps' || activeGame.status === 'active') ? (
-            <button
-              type="button"
-              onClick={() => setShowForfeitConfirm(true)}
-              className="px-3 py-1.5 rounded-lg border border-miss/40 bg-miss/10 text-miss text-xs font-bold hover:bg-miss/20"
-            >
-              {t.deckBattle.forfeitButton}
-            </button>
-          ) : (
-            <div className="w-[72px]" />
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <SoundToggleButton />
+            {(activeGame.status === 'rps' || activeGame.status === 'active') && (
+              <button
+                type="button"
+                onClick={() => setShowForfeitConfirm(true)}
+                className="px-3 py-1.5 rounded-lg border border-miss/40 bg-miss/10 text-miss text-xs font-bold hover:bg-miss/20"
+              >
+                {t.deckBattle.forfeitButton}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="w-full max-w-[740px] flex flex-col gap-4">
@@ -539,18 +795,48 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
           )}
 
           {/* Scoreboard */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="bg-card border border-border rounded-xl p-3.5 flex flex-col gap-2">
-              <span className="text-xs font-bold text-foreground truncate">
-                {hostName} {isHost ? `(${t.common.you})` : ''}
-              </span>
-              {renderLetters(activeGame.host_letters)}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div
+              className={`bg-card rounded-2xl p-3.5 flex flex-col gap-2.5 transition-all ${
+                activeGame.status === 'active' && activeGame.turn_user_id === activeGame.host_id
+                  ? 'border-2 border-primary shadow-[0_0_16px_rgba(249,115,22,0.22)]'
+                  : 'border border-border'
+              } ${hostShake ? 'animate-skuffle-shake' : ''}`}
+            >
+              <SkaterIdentityBadge
+                username={activeGame.host_profile?.username}
+                displayName={
+                  activeGame.host_profile?.display_name ||
+                  `${hostName}${isHost ? ` (${t.common.you})` : ''}`
+                }
+                avatarUrl={activeGame.host_profile?.avatar_url}
+                instagramHandle={activeGame.host_profile?.instagram_handle}
+                isProfileComplete={activeGame.host_profile?.is_profile_complete}
+                size="sm"
+                showInstagram={false}
+              />
+              {renderLetters(activeGame.host_letters, hostPopIdx)}
             </div>
-            <div className="bg-card border border-border rounded-xl p-3.5 flex flex-col gap-2">
-              <span className="text-xs font-bold text-foreground truncate">
-                {guestName} {!isHost ? `(${t.common.you})` : ''}
-              </span>
-              {renderLetters(activeGame.guest_letters)}
+            <div
+              className={`bg-card rounded-2xl p-3.5 flex flex-col gap-2.5 transition-all ${
+                activeGame.status === 'active' && activeGame.turn_user_id === activeGame.guest_id
+                  ? 'border-2 border-primary shadow-[0_0_16px_rgba(249,115,22,0.22)]'
+                  : 'border border-border'
+              } ${guestShake ? 'animate-skuffle-shake' : ''}`}
+            >
+              <SkaterIdentityBadge
+                username={activeGame.guest_profile?.username}
+                displayName={
+                  activeGame.guest_profile?.display_name ||
+                  `${guestName}${!isHost ? ` (${t.common.you})` : ''}`
+                }
+                avatarUrl={activeGame.guest_profile?.avatar_url}
+                instagramHandle={activeGame.guest_profile?.instagram_handle}
+                isProfileComplete={activeGame.guest_profile?.is_profile_complete}
+                size="sm"
+                showInstagram={false}
+              />
+              {renderLetters(activeGame.guest_letters, guestPopIdx)}
             </div>
           </div>
 
@@ -803,42 +1089,68 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
 
           {/* Finished Banner */}
           {activeGame.status === 'finished' && (
-            <div className="bg-card border border-hit/50 rounded-2xl p-5 text-center flex flex-col gap-2">
-              <div className="text-lg font-extrabold text-hit">
-                {activeGame.winner_id === null || activeGame.end_reason === 'draw'
+            <GameResultCard
+              outcome={
+                activeGame.winner_id === null || activeGame.end_reason === 'draw'
+                  ? 'draw'
+                  : activeGame.winner_id === userId
+                    ? 'win'
+                    : 'lose'
+              }
+              winnerLabel={
+                activeGame.winner_id === null || activeGame.end_reason === 'draw'
                   ? t.deckBattle.drawBannerLabel
                   : t.deckBattle.winnerLabel(
                       activeGame.winner_id === activeGame.host_id ? hostName : guestName
-                    )}
-              </div>
-              {activeGame.end_reason && (
-                <div className="text-xs text-muted-foreground">
-                  {t.deckBattle.endReasons[activeGame.end_reason]}
-                </div>
-              )}
-              {activeGame.points_applied &&
-                activeGame.host_points_before !== null &&
-                activeGame.host_points_after !== null &&
-                activeGame.guest_points_before !== null &&
-                activeGame.guest_points_after !== null && (
-                  <div className="text-xs text-foreground mt-1 flex flex-col gap-1">
-                    <span>
-                      {hostName}:{' '}
-                      {t.deckBattle.pointsChange(
-                        activeGame.host_points_before,
-                        activeGame.host_points_after
-                      )}
-                    </span>
-                    <span>
-                      {guestName}:{' '}
-                      {t.deckBattle.pointsChange(
-                        activeGame.guest_points_before,
-                        activeGame.guest_points_after
-                      )}
-                    </span>
-                  </div>
-                )}
-            </div>
+                    )
+              }
+              endReasonText={
+                activeGame.end_reason ? t.deckBattle.endReasons[activeGame.end_reason] : null
+              }
+              hostName={hostName}
+              guestName={guestName}
+              hostPointsBefore={activeGame.host_points_before}
+              hostPointsAfter={activeGame.host_points_after}
+              guestPointsBefore={activeGame.guest_points_before}
+              guestPointsAfter={activeGame.guest_points_after}
+              rematchBusy={actionBusy}
+              onRematch={() =>
+                handleChallenge(isHost ? activeGame.guest_id : activeGame.host_id)
+              }
+              onBack={() => {
+                setSelectedGameId(null);
+                setActiveGame(null);
+                setTurns([]);
+                loadLobby();
+              }}
+            />
+          )}
+
+          {/* Chat da Batalha (disponível em RPS, ativa e finalizada) */}
+          {(activeGame.status === 'rps' ||
+            activeGame.status === 'active' ||
+            activeGame.status === 'finished') && (
+            <GameChatDrawer
+              messages={messages}
+              userId={userId}
+              hostProfile={activeGame.host_profile}
+              guestProfile={activeGame.guest_profile}
+              hostId={activeGame.host_id}
+              unreadCount={unreadCount}
+              isOpen={chatOpen}
+              onToggleOpen={() => {
+                setChatOpen((o) => {
+                  if (!o) setUnreadCount(0);
+                  return !o;
+                });
+              }}
+              onSendMessage={async (body) => {
+                const sent = await sendDeckGameMessage(activeGame.id, userId, body);
+                setMessages((prev) =>
+                  prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]
+                );
+              }}
+            />
           )}
 
           {/* Turn History */}

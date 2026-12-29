@@ -40,6 +40,14 @@ import {
 import { FilterPanel } from './FilterPanel';
 import { TrickVideoButtons } from './TrickVideoButtons';
 import { InviteShareBox } from './InviteShareBox';
+import { SoundToggleButton } from './SoundToggleButton';
+import {
+  playChatMessage,
+  playLetterReceived,
+  playMatchLose,
+  playMatchWin,
+  unlockGameAudio,
+} from '../utils/gameSounds';
 import {
   getOrCreateGameInvite,
   type GameInviteRow,
@@ -316,6 +324,9 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
           if (!mounted) return;
           const msg = payload.new;
           setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+          if (msg.sender_id !== userId) {
+            playChatMessage();
+          }
         }
       )
       .subscribe();
@@ -329,6 +340,46 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
+
+  const prevSoundSnapshotRef = useRef<{
+    id: string;
+    hostLetters: number;
+    guestLetters: number;
+    status: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!activeGame || !userId) {
+      prevSoundSnapshotRef.current = null;
+      return;
+    }
+    const prev = prevSoundSnapshotRef.current;
+    if (!prev || prev.id !== activeGame.id) {
+      prevSoundSnapshotRef.current = {
+        id: activeGame.id,
+        hostLetters: activeGame.host_letters,
+        guestLetters: activeGame.guest_letters,
+        status: activeGame.status,
+      };
+      return;
+    }
+    if (
+      activeGame.host_letters > prev.hostLetters ||
+      activeGame.guest_letters > prev.guestLetters
+    ) {
+      playLetterReceived();
+    }
+    if (activeGame.status === 'finished' && prev.status !== 'finished') {
+      if (activeGame.winner_id === userId) playMatchWin();
+      else playMatchLose();
+    }
+    prevSoundSnapshotRef.current = {
+      id: activeGame.id,
+      hostLetters: activeGame.host_letters,
+      guestLetters: activeGame.guest_letters,
+      status: activeGame.status,
+    };
+  }, [activeGame, userId]);
 
   useEffect(() => {
     if (activeGame?.status === 'finished' && userId) {
@@ -630,8 +681,11 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
     const countdown = formatCountdown(activeGame.expires_at, nowMs);
 
     return (
-      <div className="w-full flex flex-col items-center min-h-screen p-5 pb-12">
-        <div className="w-full max-w-[740px] flex items-center justify-between mb-5">
+      <div
+        onPointerDown={() => unlockGameAudio()}
+        className="w-full flex flex-col items-center min-h-screen p-5 pb-12"
+      >
+        <div className="w-full max-w-[740px] flex items-center justify-between mb-5 gap-2">
           <button
             onClick={() => {
               setSelectedGameId(null);
@@ -659,17 +713,18 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                           : t.gosOnline.cancelledStatus}
             </p>
           </div>
-          {activeGame.status === 'active' || activeGame.status === 'setup' ? (
-            <button
-              type="button"
-              onClick={() => setShowAbandonConfirm(true)}
-              className="px-2.5 py-2 rounded-lg border border-miss/40 bg-miss/10 text-miss text-[0.72rem] font-bold hover:bg-miss/20"
-            >
-              {activeGame.status === 'setup' ? t.gosOnline.cancelButton : t.gosOnline.abandonButton}
-            </button>
-          ) : (
-            <div className="w-[72px]" />
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <SoundToggleButton />
+            {(activeGame.status === 'active' || activeGame.status === 'setup') && (
+              <button
+                type="button"
+                onClick={() => setShowAbandonConfirm(true)}
+                className="px-2.5 py-2 rounded-lg border border-miss/40 bg-miss/10 text-miss text-[0.72rem] font-bold hover:bg-miss/20"
+              >
+                {activeGame.status === 'setup' ? t.gosOnline.cancelButton : t.gosOnline.abandonButton}
+              </button>
+            )}
+          </div>
         </div>
 
         {showAbandonConfirm && (
