@@ -60,6 +60,8 @@ export interface VideoEmbedInfo {
   embedUrl: string | null;
   thumbnailUrl: string | null;
   hostname: string;
+  videoId?: string | null;
+  isVertical?: boolean;
 }
 
 export function detectVideoPlatform(hostname: string): VideoPlatform {
@@ -216,11 +218,15 @@ export function getVideoEmbedInfo(
 
     if (platform === 'youtube') {
       let videoId: string | null = null;
+      let isVertical = false;
       if (parsed.hostname.toLowerCase() === 'youtu.be') {
         videoId = parsed.pathname.split('/').filter(Boolean)[0] || null;
       } else {
         const parts = parsed.pathname.split('/').filter(Boolean);
-        if (parts[0] === 'shorts' || parts[0] === 'embed' || parts[0] === 'live') {
+        if (parts[0] === 'shorts') {
+          isVertical = true;
+          videoId = parts[1] || null;
+        } else if (parts[0] === 'embed' || parts[0] === 'live') {
           videoId = parts[1] || null;
         } else {
           videoId = parsed.searchParams.get('v');
@@ -231,9 +237,11 @@ export function getVideoEmbedInfo(
           embedUrl: `https://www.youtube.com/embed/${videoId}`,
           thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
           hostname,
+          videoId,
+          isVertical,
         };
       }
-      return { embedUrl: null, thumbnailUrl: null, hostname };
+      return { embedUrl: null, thumbnailUrl: null, hostname, isVertical };
     }
 
     if (platform === 'tiktok') {
@@ -243,9 +251,11 @@ export function getVideoEmbedInfo(
           embedUrl: `https://www.tiktok.com/embed/v2/${match[1]}`,
           thumbnailUrl: null,
           hostname,
+          videoId: match[1],
+          isVertical: true,
         };
       }
-      return { embedUrl: null, thumbnailUrl: null, hostname };
+      return { embedUrl: null, thumbnailUrl: null, hostname, isVertical: true };
     }
 
     if (platform === 'instagram') {
@@ -258,9 +268,11 @@ export function getVideoEmbedInfo(
           embedUrl: `https://www.instagram.com/${kind}/${directMatch[2]}/embed`,
           thumbnailUrl: null,
           hostname,
+          videoId: directMatch[2],
+          isVertical: true,
         };
       }
-      return { embedUrl: null, thumbnailUrl: null, hostname };
+      return { embedUrl: null, thumbnailUrl: null, hostname, isVertical: true };
     }
 
     return { embedUrl: null, thumbnailUrl: null, hostname };

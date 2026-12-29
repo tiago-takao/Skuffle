@@ -64,16 +64,24 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
     }
   }, [videoUrl, platform]);
 
-  const { embedUrl: baseEmbedUrl, thumbnailUrl, hostname } = getVideoEmbedInfo(
-    resolvedUrl,
-    resolvedPlatform
-  );
+  const {
+    embedUrl: baseEmbedUrl,
+    thumbnailUrl,
+    hostname,
+    videoId,
+    isVertical,
+  } = getVideoEmbedInfo(resolvedUrl, resolvedPlatform);
   const platformLabel = t.proofVideos.platformLabels[resolvedPlatform];
 
   let finalEmbedUrl = baseEmbedUrl;
   if (finalEmbedUrl && resolvedPlatform === 'youtube') {
     const params = new URLSearchParams();
     params.set('autoplay', '1');
+    params.set('playsinline', '1');
+    params.set('loop', '1');
+    if (videoId) {
+      params.set('playlist', videoId);
+    }
     if (typeof startSeconds === 'number' && startSeconds >= 0) {
       params.set('start', String(startSeconds));
     }
@@ -98,6 +106,13 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
       ? formatSecondsToTimestamp(endSeconds)
       : null;
 
+  const isVerticalFrame =
+    isVertical || resolvedPlatform === 'instagram' || resolvedPlatform === 'tiktok';
+
+  const frameContainerClass = isVerticalFrame
+    ? `w-full ${compact ? 'max-w-[340px]' : 'max-w-[380px]'} mx-auto aspect-[9/16] overflow-hidden rounded-xl border border-border bg-black relative`
+    : 'w-full aspect-video overflow-hidden rounded-xl border border-border bg-black relative';
+
   return (
     <div className="w-full flex flex-col gap-2">
       {hasTimestamp && (
@@ -108,41 +123,42 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
 
       {canEmbed && finalEmbedUrl ? (
         isPlaying ? (
-          <div
-            className={`w-full overflow-hidden rounded-xl border border-border bg-black ${
-              resolvedPlatform === 'youtube'
-                ? compact
-                  ? 'aspect-video max-h-[240px]'
-                  : 'aspect-video'
-                : compact
-                ? 'h-[360px]'
-                : 'h-[440px]'
-            }`}
-          >
-            <iframe
-              src={finalEmbedUrl}
-              title={`${platformLabel} video`}
-              className="w-full h-full border-0"
-              loading="lazy"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-              onError={() => setEmbedFailed(true)}
-            />
+          <div className={frameContainerClass}>
+            {resolvedPlatform === 'instagram' ? (
+              <iframe
+                src={finalEmbedUrl}
+                title={`${platformLabel} video`}
+                scrolling="no"
+                className="w-full border-0 block"
+                style={{
+                  height: 'calc(100% + 124px)',
+                  marginTop: '-54px',
+                }}
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+                onError={() => setEmbedFailed(true)}
+              />
+            ) : (
+              <iframe
+                src={finalEmbedUrl}
+                title={`${platformLabel} video`}
+                scrolling="no"
+                className="w-full h-full border-0 block"
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+                onError={() => setEmbedFailed(true)}
+              />
+            )}
           </div>
         ) : (
           <button
             type="button"
             onClick={() => setIsPlaying(true)}
-            className={`relative w-full overflow-hidden rounded-xl border border-border bg-black group text-left ${
-              resolvedPlatform === 'youtube'
-                ? compact
-                  ? 'aspect-video max-h-[220px]'
-                  : 'aspect-video'
-                : compact
-                ? 'h-[200px]'
-                : 'h-[240px]'
-            }`}
+            className={`${frameContainerClass} group text-left`}
           >
             {thumbnailUrl && (
               <img
