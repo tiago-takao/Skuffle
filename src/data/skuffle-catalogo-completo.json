@@ -7776,24 +7776,6 @@
     "description_en": "In regular stance, your front foot kicks the board toward the heel side, making it spin on its own axis; you catch it in the air and land on top, and only at the peak, with the board already leveled out, do you kick the late heelflip."
   },
   {
-    "id": 433,
-    "name": "Bs anti bigspin (F)",
-    "stance": "fakie",
-    "status": "landed",
-    "difficulty": "alta",
-    "family": "anti-bigspin",
-    "level": 6,
-    "level_name": "Profissional",
-    "description": "De fakie, o shape gira 360° de shove it backside, mas seu corpo gira 180° para o lado oposto ao do shape, ao contrário do bigspin comum.",
-    "jamie_number": 433,
-    "jamie_video_url": "https://www.youtube.com/watch?v=XD_CmCkpskc&t=158s",
-    "tutorial_search_url": "https://www.youtube.com/results?search_query=Bs+anti+bigspin+skateboard+tutorial",
-    "tiago_instagram_url": null,
-    "jamie_part": 5,
-    "jamie_timestamp_seconds": 158,
-    "description_en": "In fakie stance, the board spins a 360° backside shove-it, but your body rotates 180° in the opposite direction to the board, unlike a regular bigspin."
-  },
-  {
     "id": 434,
     "name": "Fakie Bs 180 Impossible",
     "stance": "fakie",
@@ -7828,24 +7810,6 @@
     "jamie_part": 5,
     "jamie_timestamp_seconds": 166,
     "description_en": "In switch stance, the board rotates 180° in a shove-it while flipping twice like a kickflip."
-  },
-  {
-    "id": 436,
-    "name": "Varial Flip Anti Casper Flip (F)",
-    "stance": "fakie",
-    "status": "new",
-    "difficulty": "media",
-    "family": "flip",
-    "level": 5,
-    "level_name": "Avançado",
-    "description": "De fakie, o shape faz o movimento de varial flip anti casper flip embaixo de você.",
-    "jamie_number": 436,
-    "jamie_video_url": "https://www.youtube.com/watch?v=XD_CmCkpskc&t=169s",
-    "tutorial_search_url": "https://www.youtube.com/results?search_query=Sigma+flip+skateboard+tutorial",
-    "tiago_instagram_url": null,
-    "jamie_part": 5,
-    "jamie_timestamp_seconds": 169,
-    "description_en": "In fakie, the board does the varial flip anti casper flip motion beneath you."
   },
   {
     "id": 437,
@@ -8298,24 +8262,6 @@
     "description_en": "In switch stance, skateboarding's basic jump: you pop the tail, the board rises and levels out in the air and you land with both feet over the trucks, and only at the peak do you throw the late hardflip, after the leveled-out ollie."
   },
   {
-    "id": 462,
-    "name": "Ollie late bs shove it (N)",
-    "stance": "nollie",
-    "status": "planned",
-    "difficulty": "media",
-    "family": "late",
-    "level": 5,
-    "level_name": "Avançado",
-    "description": "De nollie, batendo o nose, é o ollie batendo o nose, com o pé da frente: o shape sobe e nivela no ar e você aterrissa com os dois pés sobre os trucks e só no alto, com o shape já nivelado, você manda o bs shove it tarde, depois do ollie.",
-    "jamie_number": 462,
-    "jamie_video_url": "https://www.youtube.com/watch?v=XD_CmCkpskc&t=295s",
-    "tutorial_search_url": "https://www.youtube.com/results?search_query=Ollie+late+bs+shove+it+skateboard+tutorial",
-    "tiago_instagram_url": null,
-    "jamie_part": 5,
-    "jamie_timestamp_seconds": 295,
-    "description_en": "Nollie, popping the nose, it's the ollie popping the nose with your front foot: the board rises and levels out in the air and you land with both feet over the trucks, and only at the peak, with the board already levelled out, do you throw the bs shove-it late, after the ollie."
-  },
-  {
     "id": 463,
     "name": "Nollie Late Hardflip",
     "stance": "nollie",
@@ -8548,24 +8494,6 @@
     "jamie_part": 5,
     "jamie_timestamp_seconds": 358,
     "description_en": "Nollie, popping the nose, the board spins 540° frontside shove-it style and your body turns 360° in the same direction; it is the evolution of the bigspin."
-  },
-  {
-    "id": 476,
-    "name": "Bs 360 heelflip (N)",
-    "stance": "nollie",
-    "status": "landed",
-    "difficulty": "alta",
-    "family": "heelflip",
-    "level": 5,
-    "level_name": "Avançado",
-    "description": "De nollie, batendo o nose, o shape gira 360° de shove it backside e ao mesmo tempo flipa como um heelflip, sem seu corpo girar.",
-    "jamie_number": 476,
-    "jamie_video_url": "https://www.youtube.com/watch?v=XD_CmCkpskc&t=361s",
-    "tutorial_search_url": "https://www.youtube.com/results?search_query=Bs+360+heelflip+skateboard+tutorial",
-    "tiago_instagram_url": null,
-    "jamie_part": 5,
-    "jamie_timestamp_seconds": 361,
-    "description_en": "Nollie, popping the nose, the board spins 360° in a backside shove-it and at the same time flips like a heelflip, without your body turning."
   },
   {
     "id": 477,
@@ -12799,7 +12727,7 @@
   },
   {
     "id": 712,
-    "name": "Nollie Ollie Late Bs Shove It",
+    "name": "Nollie Late Bs Shove It",
     "stance": "nollie",
     "status": "planned",
     "difficulty": "media",
