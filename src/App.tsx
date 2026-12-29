@@ -1602,6 +1602,7 @@ export default function App() {
 
   const {
     user,
+    authReady,
     isAdmin,
     landedIds,
     unverifiedIds,
@@ -1641,6 +1642,14 @@ export default function App() {
   const [myRankingPos, setMyRankingPos] = useState<number | null>(null);
   const [deckAttentionCount, setDeckAttentionCount] = useState(0);
   const [swUpdateWaiting, setSwUpdateWaiting] = useState(false);
+  const [bootReady, setBootReady] = useState(false);
+
+  useEffect(() => {
+    if (bootReady) return;
+    if (authReady && (!user || !deckLoading)) {
+      setBootReady(true);
+    }
+  }, [bootReady, authReady, user, deckLoading]);
 
   const isInActiveMatch =
     inDeckMatch ||
@@ -2397,6 +2406,16 @@ export default function App() {
     </div>
   );
   };
+
+  if (!bootReady) {
+    return (
+      <div className="min-h-screen w-full bg-background flex flex-col items-center justify-center p-6">
+        <div className="motion-safe:animate-pulse flex flex-col items-center gap-3">
+          <SkuffleLogo className="w-[180px] sm:w-[210px]" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={showBottomNav ? "pb-[calc(76px+env(safe-area-inset-bottom))]" : ""}>

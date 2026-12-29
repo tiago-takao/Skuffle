@@ -112,6 +112,7 @@ export async function fetchUserLandedTricks(userId: string): Promise<Set<number>
 
 export function useUserDeck() {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [landedIds, setLandedIds] = useState<Set<number>>(new Set());
   const [unverifiedIds, setUnverifiedIds] = useState<Set<number>>(new Set());
@@ -167,13 +168,26 @@ export function useUserDeck() {
     let mounted = true;
 
     supabase.auth
-      .getUser()
-      .then(({ data }: { data: { user: AuthUser | null } }) => {
+      .getSession()
+      .then(({ data }: { data: { session: { user: AuthUser | null } | null } }) => {
         if (!mounted) return;
-        const u = data.user ?? null;
+        const u = data.session?.user ?? null;
         setUser(u);
+        setAuthReady(true);
         if (u) {
           loadDeck(u.id);
+          // Validação em segundo plano com o servidor sem travar a abertura
+          supabase.auth
+            .getUser()
+            .then(({ data: userData, error: userErr }: { data: { user: AuthUser | null }; error: unknown }) => {
+              if (!mounted) return;
+              if (userErr || !userData.user) {
+                setUser(null);
+                resetDeckState();
+                setLoading(false);
+              }
+            })
+            .catch(() => {});
         } else {
           resetDeckState();
           setLoading(false);
@@ -182,6 +196,7 @@ export function useUserDeck() {
       .catch((err: unknown) => {
         if (!mounted) return;
         setDeckError(formatSupabaseError(err));
+        setAuthReady(true);
         setLoading(false);
       });
 
@@ -190,6 +205,7 @@ export function useUserDeck() {
         if (!mounted) return;
         const u = session?.user ?? null;
         setUser(u);
+        setAuthReady(true);
         if (u) {
           loadDeck(u.id);
         } else {
@@ -333,6 +349,7 @@ export function useUserDeck() {
 
   return {
     user,
+    authReady,
     isAdmin,
     landedIds,
     unverifiedIds,
