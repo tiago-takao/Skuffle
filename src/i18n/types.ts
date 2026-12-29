@@ -766,4 +766,14 @@ export interface TranslationDict {
     homeCardNeedProfile: string;
     homeCardInviteWaiting: string;
   };
+  immersiveFeed: {
+    soundOn: string;
+    soundOff: string;
+    tapToPlay: string;
+    instagramManualHint: string;
+    dataSaverHint: string;
+    viewOnPlatform: (platform: string) => string;
+    commentsTitle: (count: number) => string;
+    bestPlatformTip: string;
+  };
 }

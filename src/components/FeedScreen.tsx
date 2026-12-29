@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TRICKS_DATA, type TrickItem } from '../data/tricks';
 import {
+  addVideoComment,
+  deleteVideoComment,
   fetchFeedVideos,
   type FeedMode,
   type TrickVideoItem,
@@ -8,12 +10,15 @@ import {
   type VideoAuthorProfile,
 } from '../data/trickVideos';
 import { fetchUserDeckState } from '../data/userDeck';
+import { useCommunityLevels } from '../data/communityLevels';
 import { getFriendshipsData } from '../social';
 import { useLanguage } from '../i18n';
-import { TrickVideoCard } from './TrickVideoCard';
+import { ImmersiveFeedCard } from './ImmersiveFeedCard';
 import { DeckView } from './DeckView';
+import { ReportVideoModal } from './ReportVideoModal';
 
 const PAGE_SIZE = 20;
+const FEED_SOUND_PREF_KEY = 'skuffle_feed_sound_enabled';
 const trickById = new Map<number, TrickItem>(TRICKS_DATA.map((t) => [t.id, t]));
 
 interface FeedScreenProps {
@@ -35,7 +40,8 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
   onOpenTrickDetail,
   onRegisterBackHandler,
 }) => {
-  const { t } = useLanguage();
+  const { t, formatDateTime } = useLanguage();
+  const { getEffectiveLevel } = useCommunityLevels();
   const [mode, setMode] = useState<FeedMode>('all');
   const [items, setItems] = useState<TrickVideoItem[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -44,6 +50,34 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [friendIds, setFriendIds] = useState<string[]>([]);
   const [friendsLoaded, setFriendsLoaded] = useState(false);
+
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(FEED_SOUND_PREF_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const saveData = useMemo(() => {
+    if (typeof navigator === 'undefined') return false;
+    const conn = (navigator as unknown as { connection?: { saveData?: boolean } })
+      .connection;
+    return Boolean(conn?.saveData);
+  }, []);
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const slideRefs = useRef<Array<HTMLDivElement | null>>([]);
+
+  // Bottom-half Comments Drawer
+  const [commentsVideoId, setCommentsVideoId] = useState<string | null>(null);
+  const [commentInput, setCommentInput] = useState('');
+  const [commentBusy, setCommentBusy] = useState(false);
+  const [commentError, setCommentError] = useState<string | null>(null);
+
+  // Report Modal
+  const [reportingVideo, setReportingVideo] = useState<TrickVideoItem | null>(null);
 
   // Viewing a skater's deck from @username click
   const [viewingUser, setViewingUser] = useState<VideoAuthorProfile | null>(null);
@@ -60,6 +94,14 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
   useEffect(() => {
     if (!onRegisterBackHandler) return;
     onRegisterBackHandler(() => {
+      if (reportingVideo) {
+        setReportingVideo(null);
+        return true;
+      }
+      if (commentsVideoId) {
+        setCommentsVideoId(null);
+        return true;
+      }
       if (viewingUser) {
         setViewingUser(null);
         return true;
@@ -67,7 +109,19 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
       return false;
     });
     return () => onRegisterBackHandler(null);
-  }, [onRegisterBackHandler, viewingUser]);
+  }, [onRegisterBackHandler, viewingUser, commentsVideoId, reportingVideo]);
+
+  const toggleFeedSound = () => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(FEED_SOUND_PREF_KEY, next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   // Load accepted friend IDs when user is logged in
   useEffect(() => {
@@ -115,6 +169,7 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
 
     setLoading(true);
     setErrorMsg(null);
+    setActiveIndex(0);
     try {
       const res = await fetchFeedVideos({
         mode,
@@ -125,6 +180,9 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
       });
       setItems(res.items);
       setHasMore(res.hasMore);
+      if (containerRef.current) {
+        containerRef.current.scrollTop = 0;
+      }
     } catch {
       setErrorMsg(t.feed.loadError);
     } finally {
@@ -136,7 +194,7 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
     loadFirstPage();
   }, [loadFirstPage, feedRevision]);
 
-  const handleLoadMore = async () => {
+  const handleLoadMore = useCallback(async () => {
     if (loadingMore || !hasMore) return;
     setLoadingMore(true);
     try {
@@ -161,7 +219,43 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
     } finally {
       setLoadingMore(false);
     }
-  };
+  }, [loadingMore, hasMore, mode, userId, friendIds, items.length, t.feed.loadError]);
+
+  // IntersectionObserver (>= 60% visibility) to activate exactly one video at a time
+  useEffect(() => {
+    const root = containerRef.current;
+    if (!root || items.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+            const idxAttr = entry.target.getAttribute('data-index');
+            if (idxAttr !== null) {
+              const idx = Number(idxAttr);
+              if (!Number.isNaN(idx)) {
+                setActiveIndex(idx);
+              }
+            }
+          }
+        }
+      },
+      { root, threshold: [0.6] }
+    );
+
+    for (const el of slideRefs.current) {
+      if (el) observer.observe(el);
+    }
+
+    return () => observer.disconnect();
+  }, [items.length]);
+
+  // Auto-load next page when approaching the end
+  useEffect(() => {
+    if (hasMore && !loadingMore && items.length > 0 && activeIndex >= items.length - 3) {
+      handleLoadMore();
+    }
+  }, [activeIndex, items.length, hasMore, loadingMore, handleLoadMore]);
 
   const handleOpenUserDeck = async (profile: VideoAuthorProfile) => {
     setViewingUser(profile);
@@ -183,7 +277,9 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
 
   const viewingTitle = useMemo(() => {
     if (!viewingUser) return '';
-    return t.friends.deckTitle(viewingUser.username || viewingUser.display_name || t.common.skater);
+    return t.friends.deckTitle(
+      viewingUser.username || viewingUser.display_name || t.common.skater
+    );
   }, [viewingUser, t]);
 
   if (viewingUser) {
@@ -203,142 +299,303 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
     );
   }
 
+  const commentsVideo = commentsVideoId
+    ? items.find((x) => x.id === commentsVideoId) ?? null
+    : null;
+
+  const handleSendComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commentsVideo) return;
+    if (!userId) {
+      onOpenAuth();
+      return;
+    }
+    const clean = commentInput.trim();
+    if (!clean) {
+      setCommentError(t.proofVideos.commentEmpty);
+      return;
+    }
+    setCommentBusy(true);
+    setCommentError(null);
+    try {
+      const created = await addVideoComment(commentsVideo.id, clean);
+      setCommentInput('');
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === commentsVideo.id
+            ? { ...item, comments: [...item.comments, created] }
+            : item
+        )
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      setCommentError(
+        msg === 'DAILY_COMMENT_LIMIT_REACHED'
+          ? t.proofVideos.commentDailyLimit
+          : t.proofVideos.commentError
+      );
+    } finally {
+      setCommentBusy(false);
+    }
+  };
+
+  const handleDeleteComment = async (videoId: string, commentId: string) => {
+    try {
+      await deleteVideoComment(commentId);
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === videoId
+            ? { ...item, comments: item.comments.filter((c) => c.id !== commentId) }
+            : item
+        )
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const reportingTrick = reportingVideo ? trickById.get(reportingVideo.trick_id) : undefined;
+
   return (
-    <div className="w-full flex flex-col items-center p-6">
-      <div className="w-full max-w-[700px] flex items-center justify-between mb-5">
+    <div className="relative w-full h-[calc(100dvh-64px-env(safe-area-inset-bottom))] bg-black overflow-hidden">
+      {/* Discrete Floating Top Bar: Back + Todos/Amigos */}
+      <div className="pointer-events-none absolute top-3 inset-x-0 z-40 px-3 flex items-center justify-between gap-2">
         <button
+          type="button"
           onClick={onBack}
-          className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary transition-all"
+          className="pointer-events-auto px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-sm border border-white/20 text-white text-xs font-bold hover:border-primary"
         >
           ← {t.common.back}
         </button>
-        <h2 className="text-xl font-extrabold text-foreground">{t.feed.title}</h2>
-        <div className="w-[72px]" />
+
+        <div className="pointer-events-auto flex items-center gap-1 p-1 rounded-full bg-black/55 backdrop-blur-sm border border-white/20">
+          <button
+            type="button"
+            onClick={() => setMode('all')}
+            className={`px-3.5 py-1 rounded-full text-xs font-bold transition-all ${
+              mode === 'all' ? 'bg-primary text-black' : 'text-white/80 hover:text-white'
+            }`}
+          >
+            {t.feed.tabAll}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('friends')}
+            className={`px-3.5 py-1 rounded-full text-xs font-bold transition-all ${
+              mode === 'friends' ? 'bg-primary text-black' : 'text-white/80 hover:text-white'
+            }`}
+          >
+            {t.feed.tabFriends}
+          </button>
+        </div>
+
+        <div className="w-[60px]" />
       </div>
 
-      {/* Tabs: Todos | Amigos */}
-      <div className="w-full max-w-[700px] grid grid-cols-2 gap-2 p-1 bg-card border border-border rounded-xl mb-5">
-        <button
-          type="button"
-          onClick={() => setMode('all')}
-          className={`py-2 rounded-lg text-sm font-bold transition-all ${
-            mode === 'all'
-              ? 'bg-primary text-black'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          {t.feed.tabAll}
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode('friends')}
-          className={`py-2 rounded-lg text-sm font-bold transition-all ${
-            mode === 'friends'
-              ? 'bg-primary text-black'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          {t.feed.tabFriends}
-        </button>
-      </div>
-
-      <div className="w-full max-w-[700px] flex flex-col gap-4">
-        {errorMsg && (
-          <div className="p-4 rounded-xl border border-miss/40 bg-miss/10 text-miss text-sm flex items-center justify-between gap-3">
-            <span>{errorMsg}</span>
-            <button
-              type="button"
-              onClick={loadFirstPage}
-              className="px-3 py-1.5 rounded-lg bg-card border border-border text-foreground text-xs font-bold hover:border-primary"
-            >
-              {t.feed.retry}
-            </button>
-          </div>
-        )}
-
-        {mode === 'friends' && !userId ? (
-          <div className="bg-card border border-border rounded-2xl p-8 text-center flex flex-col items-center gap-3">
-            <span className="text-3xl">👥</span>
-            <h3 className="text-base font-bold text-foreground">
-              {t.feed.emptyFriendsLoggedOutTitle}
-            </h3>
-            <p className="text-xs text-muted-foreground max-w-md">
-              {t.feed.emptyFriendsLoggedOutDesc}
-            </p>
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="px-5 py-2.5 rounded-xl bg-primary text-black text-xs font-bold hover:opacity-90"
-            >
-              {t.common.signInOrRegister}
-            </button>
-          </div>
-        ) : loading ? (
-          <p className="text-center text-muted-foreground text-sm py-10">
-            {t.feed.loading}
+      {/* Content */}
+      {errorMsg && items.length === 0 ? (
+        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center gap-3">
+          <p className="text-sm text-miss">{errorMsg}</p>
+          <button
+            type="button"
+            onClick={loadFirstPage}
+            className="px-4 py-2 rounded-xl bg-card border border-border text-foreground text-xs font-bold"
+          >
+            {t.feed.retry}
+          </button>
+        </div>
+      ) : mode === 'friends' && !userId ? (
+        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center gap-3">
+          <span className="text-3xl">👥</span>
+          <h3 className="text-base font-bold text-white">
+            {t.feed.emptyFriendsLoggedOutTitle}
+          </h3>
+          <p className="text-xs text-white/70 max-w-md">
+            {t.feed.emptyFriendsLoggedOutDesc}
           </p>
-        ) : items.length === 0 ? (
-          <div className="bg-card border border-border rounded-2xl p-8 text-center flex flex-col items-center gap-3">
-            <span className="text-3xl">🎬</span>
-            <h3 className="text-base font-bold text-foreground">
-              {mode === 'all'
-                ? t.feed.emptyAllTitle
-                : friendIds.length === 0
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="px-5 py-2.5 rounded-xl bg-primary text-black text-xs font-bold"
+          >
+            {t.common.signInOrRegister}
+          </button>
+        </div>
+      ) : loading ? (
+        <div className="w-full h-full flex items-center justify-center text-sm text-white/75">
+          {t.feed.loading}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center gap-3">
+          <span className="text-3xl">🎬</span>
+          <h3 className="text-base font-bold text-white">
+            {mode === 'all'
+              ? t.feed.emptyAllTitle
+              : friendIds.length === 0
                 ? t.feed.emptyFriendsNoFriendsTitle
                 : t.feed.emptyFriendsNoVideosTitle}
-            </h3>
-            <p className="text-xs text-muted-foreground max-w-md">
-              {mode === 'all'
-                ? t.feed.emptyAllDesc
-                : friendIds.length === 0
+          </h3>
+          <p className="text-xs text-white/70 max-w-md">
+            {mode === 'all'
+              ? t.feed.emptyAllDesc
+              : friendIds.length === 0
                 ? t.feed.emptyFriendsNoFriendsDesc
                 : t.feed.emptyFriendsNoVideosDesc}
-            </p>
-            {mode === 'friends' && friendIds.length === 0 && (
-              <button
-                type="button"
-                onClick={onOpenFriends}
-                className="px-5 py-2.5 rounded-xl bg-primary text-black text-xs font-bold hover:opacity-90"
-              >
-                {t.feed.addFriendsButton}
-              </button>
-            )}
-          </div>
-        ) : (
-          <>
-            {items.map((v) => {
-              const trick = trickById.get(v.trick_id);
-              return (
-                <TrickVideoCard
-                  key={v.id}
-                  video={v}
-                  userId={userId}
-                  onOpenAuth={onOpenAuth}
-                  trick={trick}
-                  onOpenTrickDetail={onOpenTrickDetail}
-                  onOpenUserDeck={handleOpenUserDeck}
-                  onVideoUpdated={(updated) =>
-                    setItems((prev) =>
-                      prev.map((item) => (item.id === updated.id ? updated : item))
-                    )
-                  }
-                />
-              );
-            })}
+          </p>
+          {mode === 'friends' && friendIds.length === 0 && (
+            <button
+              type="button"
+              onClick={onOpenFriends}
+              className="px-5 py-2.5 rounded-xl bg-primary text-black text-xs font-bold"
+            >
+              {t.feed.addFriendsButton}
+            </button>
+          )}
+        </div>
+      ) : (
+        <div
+          ref={containerRef}
+          className="w-full h-full overflow-y-scroll snap-y snap-mandatory"
+        >
+          {items.map((v, idx) => (
+            <div
+              key={v.id}
+              data-index={idx}
+              ref={(el) => {
+                slideRefs.current[idx] = el;
+              }}
+              className="w-full h-full snap-start snap-always"
+            >
+              <ImmersiveFeedCard
+                video={v}
+                trick={trickById.get(v.trick_id)}
+                userId={userId}
+                isActive={idx === activeIndex}
+                shouldMountPlayer={Math.abs(idx - activeIndex) <= 1}
+                soundEnabled={soundEnabled}
+                saveData={saveData}
+                onToggleSound={toggleFeedSound}
+                onOpenAuth={onOpenAuth}
+                onVideoUpdated={(updated) =>
+                  setItems((prev) =>
+                    prev.map((item) => (item.id === updated.id ? updated : item))
+                  )
+                }
+                onOpenTrickDetail={onOpenTrickDetail}
+                onOpenUserDeck={handleOpenUserDeck}
+                onOpenComments={(vid) => {
+                  setCommentsVideoId(vid.id);
+                  setCommentError(null);
+                }}
+                onOpenReport={(vid) => setReportingVideo(vid)}
+              />
+            </div>
+          ))}
+        </div>
+      )}
 
-            {hasMore && (
+      {/* Bottom-half Comments Drawer (does not stop video playback behind it) */}
+      {commentsVideo && (
+        <div
+          onClick={() => setCommentsVideoId(null)}
+          className="fixed inset-0 z-[110] bg-black/45 flex items-end justify-center"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[520px] h-[52dvh] bg-card border-t border-x border-border rounded-t-2xl p-4 flex flex-col gap-3 animate-modal-in"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-extrabold text-foreground">
+                {t.immersiveFeed.commentsTitle(commentsVideo.comments.length)}
+              </span>
               <button
                 type="button"
-                disabled={loadingMore}
-                onClick={handleLoadMore}
-                className="w-full py-3 rounded-xl border border-border bg-card text-foreground text-sm font-bold hover:border-primary hover:text-primary transition-all disabled:opacity-50"
+                onClick={() => setCommentsVideoId(null)}
+                className="px-2.5 py-1 rounded-lg border border-border text-xs text-muted-foreground hover:text-foreground"
               >
-                {loadingMore ? t.feed.loadingMore : t.feed.loadMore}
+                ✕
               </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto flex flex-col gap-2 pr-1">
+              {commentsVideo.comments.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-8">
+                  {t.proofVideos.commentsCount(0)}
+                </p>
+              ) : (
+                commentsVideo.comments.map((c) => {
+                  const handle = c.author?.username
+                    ? `@${c.author.username}`
+                    : c.author?.display_name || t.common.skater;
+                  return (
+                    <div
+                      key={c.id}
+                      className="bg-surface2 border border-border rounded-xl px-3 py-2 flex items-start justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[0.68rem] font-bold text-primary">
+                          {handle}{' '}
+                          <span className="text-muted-foreground font-normal">
+                            · {formatDateTime(c.created_at)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-foreground mt-0.5 break-words whitespace-pre-wrap">
+                          {c.body}
+                        </p>
+                      </div>
+                      {userId && c.user_id === userId && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteComment(commentsVideo.id, c.id)}
+                          className="text-[0.68rem] text-muted-foreground hover:text-miss shrink-0"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {commentError && (
+              <p className="text-xs text-miss font-semibold">{commentError}</p>
             )}
-          </>
-        )}
-      </div>
+
+            <form onSubmit={handleSendComment} className="flex gap-2 pt-1">
+              <input
+                type="text"
+                value={commentInput}
+                onChange={(e) => setCommentInput(e.target.value)}
+                maxLength={500}
+                placeholder={t.proofVideos.commentPlaceholder}
+                className="flex-1 px-3 py-2 rounded-xl border border-border bg-surface2 text-foreground text-xs outline-none focus:border-primary"
+              />
+              <button
+                type="submit"
+                disabled={commentBusy || !commentInput.trim()}
+                className="px-4 py-2 rounded-xl bg-primary text-black text-xs font-extrabold disabled:opacity-40 shrink-0"
+              >
+                {t.proofVideos.commentSend}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Report Video Modal */}
+      <ReportVideoModal
+        video={reportingVideo}
+        trickName={reportingTrick?.name || (reportingVideo ? `Trick #${reportingVideo.trick_id}` : '')}
+        trickStance={reportingTrick?.stance || ''}
+        effectiveLevel={reportingTrick ? getEffectiveLevel(reportingTrick) : 1}
+        onClose={() => setReportingVideo(null)}
+        onReported={({ videoId, autoSuspended }) => {
+          if (autoSuspended) {
+            setItems((prev) => prev.filter((item) => item.id !== videoId));
+          }
+        }}
+      />
     </div>
   );
 };

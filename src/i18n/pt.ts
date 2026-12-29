@@ -865,4 +865,16 @@ export const pt: TranslationDict = {
       'Complete sua foto e @ do Instagram para batalhar com seu deck',
     homeCardInviteWaiting: 'Você tem um convite ou jogada esperando!',
   },
+  immersiveFeed: {
+    soundOn: 'Som ligado',
+    soundOff: 'Mudo',
+    tapToPlay: 'Toque para assistir',
+    instagramManualHint:
+      'O Instagram não permite autoplay no embed — toque para tocar.',
+    dataSaverHint: 'Economia de dados ativa — toque para carregar o vídeo.',
+    viewOnPlatform: (platform) => `Ver no ${platform}`,
+    commentsTitle: (count) => `Comentários (${count})`,
+    bestPlatformTip:
+      'Dica: links do YouTube Shorts ou TikTok tocam automaticamente no feed.',
+  },
 };

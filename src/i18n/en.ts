@@ -864,4 +864,16 @@ export const en: TranslationDict = {
       'Complete your photo and Instagram handle to battle with your deck',
     homeCardInviteWaiting: 'You have an invite or turn waiting!',
   },
+  immersiveFeed: {
+    soundOn: 'Sound on',
+    soundOff: 'Muted',
+    tapToPlay: 'Tap to play',
+    instagramManualHint:
+      'Instagram does not allow embed autoplay — tap to play.',
+    dataSaverHint: 'Data saver active — tap to load video.',
+    viewOnPlatform: (platform) => `Open on ${platform}`,
+    commentsTitle: (count) => `Comments (${count})`,
+    bestPlatformTip:
+      'Tip: YouTube Shorts or TikTok links autoplay smoothly in the feed.',
+  },
 };

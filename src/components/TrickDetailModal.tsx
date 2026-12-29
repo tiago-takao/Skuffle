@@ -419,6 +419,9 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
             <p className="text-xs text-muted-foreground leading-relaxed">
               {t.proofVideos.proofRequiredHint}
             </p>
+            <p className="text-[0.7rem] text-muted-foreground/80">
+              💡 {t.immersiveFeed.bestPlatformTip}
+            </p>
 
             {!isLoggedIn ? (
               <button
