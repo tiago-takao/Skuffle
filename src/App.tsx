@@ -237,33 +237,37 @@ const ClassicScreen = ({
       className="w-full flex flex-col items-center"
     >
       {/* Header */}
-      <div className="w-full px-6 pt-7 pb-0 text-center relative">
-        <button
-          onClick={onBack}
-          className="absolute left-6 top-7 flex items-center gap-1.5 px-[14px] py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary"
-        >
-          ← {t.common.back}
-        </button>
-        <div className="flex items-center justify-center gap-[14px] mb-1.5">
-          <LogoIcon size={40} />
-          <h1 className="text-[2rem] font-extrabold tracking-[-0.5px]">
-            Sk<span className="text-primary">uffle</span> {t.classic.title}
-          </h1>
-        </div>
-        <p className="text-muted-foreground text-[0.9rem] mt-1">
-          {t.classic.subtitle(TRICKS_DATA.length, LEVELS.length, FAMILIES.length)}
-        </p>
-        <div className="absolute right-6 top-7 flex items-center gap-2">
-          <SoundToggleButton />
+      <div className="w-full max-w-[700px] px-4 sm:px-6 pt-5 pb-0 flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2">
           <button
-            onClick={() => setShowModal(true)}
-            className="flex items-center gap-1.5 px-[14px] py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary"
+            onClick={onBack}
+            className="flex items-center gap-1 px-3 py-1.5 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-xs sm:text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary shrink-0"
           >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-              <path d="M2 4h12v1.5H2zm0 3.5h12V9H2zm0 3.5h8v1.5H2z" />
-            </svg>
-            {t.classic.trickListButton}
+            ← {t.common.back}
           </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <SoundToggleButton />
+            <button
+              onClick={() => setShowModal(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-xs sm:text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary"
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M2 4h12v1.5H2zm0 3.5h12V9H2zm0 3.5h8v1.5H2z" />
+              </svg>
+              {t.classic.trickListButton}
+            </button>
+          </div>
+        </div>
+        <div className="text-center">
+          <div className="flex items-center justify-center gap-2.5">
+            <LogoIcon size={34} />
+            <h1 className="text-2xl sm:text-[2rem] font-extrabold tracking-[-0.5px]">
+              Sk<span className="text-primary">uffle</span> {t.classic.title}
+            </h1>
+          </div>
+          <p className="text-muted-foreground text-xs sm:text-[0.9rem] mt-1">
+            {t.classic.subtitle(TRICKS_DATA.length, LEVELS.length, FAMILIES.length)}
+          </p>
         </div>
       </div>
 
@@ -704,15 +708,14 @@ const GameOfSkateScreen = ({
     }
   };
 
+  useEffect(() => {
+    if (phase === "win" || phase === "gameover") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [phase]);
+
   const restart = () => {
-    setStarted(false);
-    setPhase("idle");
-    setLetters([]);
-    setCurrentTrick(null);
-    setPool([]);
-    setTotalTricks(0);
-    setStats({ rolled: 0, hit: 0, missed: 0 });
-    setHistory([]);
+    startGame();
   };
 
   const rolled = totalTricks - pool.length;
@@ -724,31 +727,35 @@ const GameOfSkateScreen = ({
       className="w-full flex flex-col items-center"
     >
       {/* Header */}
-      <div className="w-full px-6 pt-7 pb-0 text-center relative">
-        <button
-          onClick={handleBackClick}
-          className="absolute left-6 top-7 flex items-center gap-1.5 px-[14px] py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary"
-        >
-          ← {t.common.back}
-        </button>
-        <div className="flex items-center justify-center gap-[14px] mb-1.5">
-          <LogoIcon size={40} />
-          <h1 className="text-[2rem] font-extrabold tracking-[-0.5px]">
-            {t.gosMenu.title}
-          </h1>
-        </div>
-        <p className="text-muted-foreground text-[0.9rem] mt-1">{t.gosSolo.subtitle}</p>
-        <div className="absolute right-6 top-7 flex items-center gap-2">
-          <SoundToggleButton />
+      <div className="w-full max-w-[700px] px-4 sm:px-6 pt-5 pb-0 flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2">
           <button
-            onClick={() => setShowModal(true)}
-            className="flex items-center gap-1.5 px-[14px] py-2 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary"
+            onClick={handleBackClick}
+            className="flex items-center gap-1 px-3 py-1.5 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-xs sm:text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary shrink-0"
           >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-              <path d="M2 4h12v1.5H2zm0 3.5h12V9H2zm0 3.5h8v1.5H2z" />
-            </svg>
-            {t.classic.trickListButton}
+            ← {t.common.back}
           </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <SoundToggleButton />
+            <button
+              onClick={() => setShowModal(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-[1.5px] border-border bg-card text-muted-foreground text-xs sm:text-[0.82rem] font-medium transition-all hover:border-primary hover:text-primary"
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M2 4h12v1.5H2zm0 3.5h12V9H2zm0 3.5h8v1.5H2z" />
+              </svg>
+              {t.classic.trickListButton}
+            </button>
+          </div>
+        </div>
+        <div className="text-center">
+          <div className="flex items-center justify-center gap-2.5">
+            <LogoIcon size={34} />
+            <h1 className="text-2xl sm:text-[2rem] font-extrabold tracking-[-0.5px]">
+              {t.gosMenu.title}
+            </h1>
+          </div>
+          <p className="text-muted-foreground text-xs sm:text-[0.9rem] mt-1">{t.gosSolo.subtitle}</p>
         </div>
       </div>
 
@@ -952,11 +959,11 @@ const GameOfSkateScreen = ({
         )}
 
         {/* SKATE Letters */}
-        <div className="bg-card border border-border rounded-[14px] p-5 flex items-center justify-center gap-2">
+        <div className="bg-card border border-border rounded-[14px] p-3.5 sm:p-5 flex items-center justify-center gap-1.5 sm:gap-2">
           {SKATE.map((l, i) => (
-            <div key={l} className="flex items-center gap-2">
+            <div key={l} className="flex items-center gap-1.5 sm:gap-2">
               <div
-                className={`w-[52px] h-[60px] rounded-[10px] border-2 bg-surface2 flex items-center justify-center text-[1.6rem] font-black transition-all duration-300 ${
+                className={`w-10 h-11 sm:w-[52px] sm:h-[60px] rounded-[10px] border-2 bg-surface2 flex items-center justify-center text-xl sm:text-[1.6rem] font-black transition-all duration-300 ${
                   i < letters.length
                     ? "border-miss text-miss bg-[rgba(239,68,68,0.08)] animate-letter-pop"
                     : letters.length === 4 && i === 4
@@ -966,10 +973,57 @@ const GameOfSkateScreen = ({
               >
                 {l}
               </div>
-              {i < 4 && <span className="text-[1.2rem] text-[#333] font-black">·</span>}
+              {i < 4 && <span className="text-base sm:text-[1.2rem] text-[#333] font-black">·</span>}
             </div>
           ))}
         </div>
+
+        {/* Result Card right below SKATE letters */}
+        {phase === "win" && (
+          <div className="bg-card border-2 border-[#A3FF12] rounded-[16px] p-5 sm:p-[30px_24px] text-center flex flex-col items-center gap-3 shadow-[0_0_45px_rgba(163,255,18,0.18)] animate-pop-in">
+            <span className="text-4xl">🏆</span>
+            <div className="text-2xl sm:text-[2rem] font-black text-[#A3FF12] tracking-[0.05em]">
+              {t.gosSolo.winTitle}
+            </div>
+            <div className="text-muted-foreground text-xs sm:text-[0.9rem] leading-[1.4]">
+              {letters.length === 0
+                ? t.gosSolo.winPerfect(totalTricks)
+                : t.gosSolo.winSurvived(totalTricks, letters.join("."))}
+            </div>
+            <StatsGrid rolled={stats.rolled} hit={stats.hit} missed={stats.missed} />
+            <button
+              onClick={restart}
+              className="w-full p-3.5 sm:p-[15px] rounded-[12px] border-none bg-primary text-primary-foreground text-[1rem] font-bold tracking-[0.02em] transition-all hover:bg-[#ea6c0a] hover:shadow-[0_6px_28px_rgba(249,115,22,0.5)]"
+              style={{ boxShadow: "0 4px 20px rgba(249,115,22,0.35)" }}
+            >
+              {t.gosSolo.playAgain}
+            </button>
+          </div>
+        )}
+
+        {phase === "gameover" && (
+          <div className="bg-card border-2 border-miss rounded-[16px] p-5 sm:p-[30px_24px] text-center flex flex-col items-center gap-3 shadow-[0_0_40px_rgba(239,68,68,0.25)] animate-pop-in">
+            <div className="text-2xl sm:text-[2.2rem] font-black text-miss tracking-[0.12em]">
+              {t.gosSolo.gameOverTitle}
+            </div>
+            <div className="text-muted-foreground text-xs sm:text-[0.9rem]">{t.gosSolo.gameOverDesc}</div>
+            <StatsGrid rolled={stats.rolled} hit={stats.hit} missed={stats.missed} />
+            {currentTrick && (
+              <p className="text-[0.82rem] text-muted-foreground">
+                {t.gosSolo.fellOn}{" "}
+                <span className="text-foreground font-semibold">{currentTrick.name}</span>
+                {pool.length > 0 && <span> {t.gosSolo.leftUnplayed(pool.length)}</span>}
+              </p>
+            )}
+            <button
+              onClick={restart}
+              className="w-full p-3.5 sm:p-[15px] rounded-[12px] border-none bg-primary text-primary-foreground text-[1rem] font-bold tracking-[0.02em] transition-all hover:bg-[#ea6c0a] hover:shadow-[0_6px_28px_rgba(249,115,22,0.5)]"
+              style={{ boxShadow: "0 4px 20px rgba(249,115,22,0.35)" }}
+            >
+              {t.gosSolo.playAgain}
+            </button>
+          </div>
+        )}
 
         {started && phase !== "gameover" && phase !== "win" && (
           <div className="bg-card border border-border rounded-[14px] p-[16px_20px] flex items-center gap-4">
@@ -993,58 +1047,14 @@ const GameOfSkateScreen = ({
           </div>
         )}
 
-        <FilterPanel
-          filters={filters}
-          onChange={setFilters}
-          locked={started}
-          isLoggedIn={isLoggedIn}
-          landedCount={landedIds.size}
-        />
-
-        {phase === "win" && (
-          <div className="bg-card border-2 border-[#A3FF12] rounded-[16px] p-[36px_24px] text-center flex flex-col items-center gap-[14px] shadow-[0_0_45px_rgba(163,255,18,0.18)] animate-pop-in">
-            <span className="text-[2.8rem]">🏆</span>
-            <div className="text-[2rem] font-black text-[#A3FF12] tracking-[0.05em]">
-              {t.gosSolo.winTitle}
-            </div>
-            <div className="text-muted-foreground text-[0.9rem] leading-[1.5]">
-              {letters.length === 0
-                ? t.gosSolo.winPerfect(totalTricks)
-                : t.gosSolo.winSurvived(totalTricks, letters.join("."))}
-            </div>
-            <StatsGrid rolled={stats.rolled} hit={stats.hit} missed={stats.missed} />
-            <button
-              onClick={restart}
-              className="w-full p-[15px] rounded-[12px] border-none bg-primary text-primary-foreground text-[1rem] font-bold tracking-[0.02em] transition-all hover:bg-[#ea6c0a] hover:shadow-[0_6px_28px_rgba(249,115,22,0.5)]"
-              style={{ boxShadow: "0 4px 20px rgba(249,115,22,0.35)" }}
-            >
-              {t.gosSolo.playAgain}
-            </button>
-          </div>
-        )}
-
-        {phase === "gameover" && (
-          <div className="bg-card border-2 border-miss rounded-[16px] p-[36px_24px] text-center flex flex-col items-center gap-[14px] shadow-[0_0_40px_rgba(239,68,68,0.25)] animate-pop-in">
-            <div className="text-[2.2rem] font-black text-miss tracking-[0.15em]">
-              {t.gosSolo.gameOverTitle}
-            </div>
-            <div className="text-muted-foreground text-[0.9rem]">{t.gosSolo.gameOverDesc}</div>
-            <StatsGrid rolled={stats.rolled} hit={stats.hit} missed={stats.missed} />
-            {currentTrick && (
-              <p className="text-[0.82rem] text-muted-foreground mt-[6px]">
-                {t.gosSolo.fellOn}{" "}
-                <span className="text-foreground font-semibold">{currentTrick.name}</span>
-                {pool.length > 0 && <span> {t.gosSolo.leftUnplayed(pool.length)}</span>}
-              </p>
-            )}
-            <button
-              onClick={restart}
-              className="w-full p-[15px] rounded-[12px] border-none bg-primary text-primary-foreground text-[1rem] font-bold tracking-[0.02em] transition-all hover:bg-[#ea6c0a] hover:shadow-[0_6px_28px_rgba(249,115,22,0.5)]"
-              style={{ boxShadow: "0 4px 20px rgba(249,115,22,0.35)" }}
-            >
-              {t.gosSolo.playAgain}
-            </button>
-          </div>
+        {!started && (
+          <FilterPanel
+            filters={filters}
+            onChange={setFilters}
+            locked={started}
+            isLoggedIn={isLoggedIn}
+            landedCount={landedIds.size}
+          />
         )}
 
         <div className="bg-card border border-border rounded-[14px] p-[18px_20px]">
