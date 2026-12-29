@@ -64,6 +64,7 @@ export const ImmersiveFeedCard: React.FC<ImmersiveFeedCardProps> = ({
   const [resolvedPlatform, setResolvedPlatform] = useState<VideoPlatform>(video.platform);
   const [pausedByTap, setPausedByTap] = useState(false);
   const [manualPlay, setManualPlay] = useState(false);
+  const [iframeLoaded, setIframeLoaded] = useState(false);
   const [tapFeedback, setTapFeedback] = useState<'play' | 'pause' | 'heart' | null>(null);
   const lastTapRef = useRef<number>(0);
   const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -105,31 +106,36 @@ export const ImmersiveFeedCard: React.FC<ImmersiveFeedCardProps> = ({
     }
   };
 
-  // Visibility control: play/restart on enter, pause immediately on leave
+  // Visibility control: play/restart ONLY when active, pause + mute IMMEDIATELY on leave
   useEffect(() => {
     if (isActive && !wasActiveRef.current) {
       setPausedByTap(false);
-      if (resolvedPlatform === 'youtube') {
+      if (resolvedPlatform === 'youtube' && iframeLoaded) {
+        sendYtCommand(soundEnabled ? 'unMute' : 'mute');
         sendYtCommand('seekTo', [video.start_seconds ?? 0, true]);
         if (!saveData) sendYtCommand('playVideo');
-        sendYtCommand(soundEnabled ? 'unMute' : 'mute');
       }
     } else if (!isActive && wasActiveRef.current) {
       setManualPlay(false);
       setPausedByTap(false);
       if (resolvedPlatform === 'youtube') {
-        sendYtCommand('pauseVideo');
         sendYtCommand('mute');
+        sendYtCommand('pauseVideo');
       }
     }
     wasActiveRef.current = isActive;
-  }, [isActive, resolvedPlatform, saveData, soundEnabled, video.start_seconds]);
+  }, [isActive, iframeLoaded, resolvedPlatform, saveData, soundEnabled, video.start_seconds]);
 
-  // Sync mute state on active YouTube player
+  // Sync mute state ONLY on active YouTube player; neighbors stay muted
   useEffect(() => {
-    if (!isActive || resolvedPlatform !== 'youtube') return;
+    if (resolvedPlatform !== 'youtube' || !iframeLoaded) return;
+    if (!isActive) {
+      sendYtCommand('mute');
+      sendYtCommand('pauseVideo');
+      return;
+    }
     sendYtCommand(soundEnabled ? 'unMute' : 'mute');
-  }, [soundEnabled, isActive, resolvedPlatform]);
+  }, [soundEnabled, isActive, iframeLoaded, resolvedPlatform]);
 
   const handleToggleLike = async (forceLikeOnly = false) => {
     if (!userId) {
@@ -188,12 +194,14 @@ export const ImmersiveFeedCard: React.FC<ImmersiveFeedCardProps> = ({
     }, 260);
   };
 
+  // Stable YouTube URL: ALWAYS mounts paused (autoplay=0) and muted (mute=1),
+  // never reloads when isActive or soundEnabled changes.
   const buildYoutubeUrl = () => {
     if (!baseEmbedUrl) return null;
     const params = new URLSearchParams();
     params.set('enablejsapi', '1');
-    params.set('autoplay', isActive && !saveData ? '1' : '0');
-    params.set('mute', soundEnabled ? '0' : '1');
+    params.set('autoplay', '0');
+    params.set('mute', '1');
     params.set('controls', '0');
     params.set('loop', '1');
     if (videoId) params.set('playlist', videoId);
@@ -278,13 +286,16 @@ export const ImmersiveFeedCard: React.FC<ImmersiveFeedCardProps> = ({
               allowFullScreen
               referrerPolicy="strict-origin-when-cross-origin"
               onLoad={() => {
+                setIframeLoaded(true);
                 if (isYoutube) {
                   if (isActive && !saveData && !pausedByTap) {
+                    sendYtCommand(soundEnabled ? 'unMute' : 'mute');
+                    sendYtCommand('seekTo', [video.start_seconds ?? 0, true]);
                     sendYtCommand('playVideo');
                   } else {
+                    sendYtCommand('mute');
                     sendYtCommand('pauseVideo');
                   }
-                  sendYtCommand(soundEnabled ? 'unMute' : 'mute');
                 }
               }}
             />

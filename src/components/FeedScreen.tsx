@@ -51,7 +51,8 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
   const [friendIds, setFriendIds] = useState<string[]>([]);
   const [friendsLoaded, setFriendsLoaded] = useState(false);
 
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState<number | null>(0);
+  const [windowCenter, setWindowCenter] = useState<number>(0);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -170,6 +171,7 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
     setLoading(true);
     setErrorMsg(null);
     setActiveIndex(0);
+    setWindowCenter(0);
     try {
       const res = await fetchFeedVideos({
         mode,
@@ -221,41 +223,56 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
     }
   }, [loadingMore, hasMore, mode, userId, friendIds, items.length, t.feed.loadError]);
 
-  // IntersectionObserver (>= 60% visibility) to activate exactly one video at a time
+  // Strict single-active visibility: if neither slide is >= 60% visible during drag,
+  // activeIndex becomes null so the outgoing video pauses & mutes immediately.
   useEffect(() => {
     const root = containerRef.current;
     if (!root || items.length === 0) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-            const idxAttr = entry.target.getAttribute('data-index');
-            if (idxAttr !== null) {
-              const idx = Number(idxAttr);
-              if (!Number.isNaN(idx)) {
-                setActiveIndex(idx);
-              }
-            }
-          }
-        }
-      },
-      { root, threshold: [0.6] }
-    );
+    const updateVisibility = () => {
+      const h = root.clientHeight;
+      if (h <= 0) return;
+      const top = root.scrollTop;
+      const nearest = Math.round(top / h);
+      if (nearest < 0 || nearest >= items.length) {
+        setActiveIndex(null);
+        return;
+      }
+      const ratio = 1 - Math.abs(top - nearest * h) / h;
+      if (ratio >= 0.6) {
+        setActiveIndex(nearest);
+        setWindowCenter(nearest);
+      } else {
+        setActiveIndex(null);
+      }
+    };
 
-    for (const el of slideRefs.current) {
-      if (el) observer.observe(el);
-    }
+    updateVisibility();
 
-    return () => observer.disconnect();
+    let rafId = 0;
+    const onScroll = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(updateVisibility);
+    };
+
+    root.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      root.removeEventListener('scroll', onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [items.length]);
 
   // Auto-load next page when approaching the end
   useEffect(() => {
-    if (hasMore && !loadingMore && items.length > 0 && activeIndex >= items.length - 3) {
+    if (
+      hasMore &&
+      !loadingMore &&
+      items.length > 0 &&
+      windowCenter >= items.length - 3
+    ) {
       handleLoadMore();
     }
-  }, [activeIndex, items.length, hasMore, loadingMore, handleLoadMore]);
+  }, [windowCenter, items.length, hasMore, loadingMore, handleLoadMore]);
 
   const handleOpenUserDeck = async (profile: VideoAuthorProfile) => {
     setViewingUser(profile);
@@ -471,7 +488,7 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
                 trick={trickById.get(v.trick_id)}
                 userId={userId}
                 isActive={idx === activeIndex}
-                shouldMountPlayer={Math.abs(idx - activeIndex) <= 1}
+                shouldMountPlayer={Math.abs(idx - windowCenter) <= 1}
                 soundEnabled={soundEnabled}
                 saveData={saveData}
                 onToggleSound={toggleFeedSound}
