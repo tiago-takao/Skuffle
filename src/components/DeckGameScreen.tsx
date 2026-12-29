@@ -200,6 +200,14 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
   const [guestShake, setGuestShake] = useState(false);
   const [hostPopIdx, setHostPopIdx] = useState<number | null>(null);
   const [guestPopIdx, setGuestPopIdx] = useState<number | null>(null);
+  const [revealedLettersOverride, setRevealedLettersOverride] = useState<{
+    host: number;
+    guest: number;
+  } | null>(null);
+  const pendingLetterRef = useRef<{
+    hostLetters: number | null;
+    guestLetters: number | null;
+  } | null>(null);
 
   const prevSnapshotRef = useRef<{
     gameId: string;
@@ -460,6 +468,8 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
 
     const prev = prevSnapshotRef.current;
     if (!prev || prev.gameId !== activeGame.id) {
+      pendingLetterRef.current = null;
+      setRevealedLettersOverride(null);
       prevSnapshotRef.current = {
         gameId: activeGame.id,
         status: activeGame.status,
@@ -471,6 +481,14 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
       };
       return;
     }
+
+    const hasNewRollReveal = Boolean(
+      turnsSig &&
+        turnsSig !== prev.turnsSig &&
+        lastTurn &&
+        !lastTurn.is_auto_pass &&
+        lastTurn.trick_id > 0
+    );
 
     // 1. RPS reveal (tie or win)
     if (
@@ -490,24 +508,39 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
       setRpsAnim({ myChoice, oppChoice, outcome });
     }
 
-    // 2. Letter received
-    if (activeGame.host_letters > prev.hostLetters) {
-      playLetterReceived();
-      setHostPopIdx(activeGame.host_letters - 1);
-      setHostShake(true);
-      setTimeout(() => setHostShake(false), 500);
-      setTimeout(() => setHostPopIdx(null), 650);
-    }
-    if (activeGame.guest_letters > prev.guestLetters) {
-      playLetterReceived();
-      setGuestPopIdx(activeGame.guest_letters - 1);
-      setGuestShake(true);
-      setTimeout(() => setGuestShake(false), 500);
-      setTimeout(() => setGuestPopIdx(null), 650);
+    // 2. Letter received (deferred until RollRevealModal reveals when a roll is active)
+    const hostGotLetter = activeGame.host_letters > prev.hostLetters;
+    const guestGotLetter = activeGame.guest_letters > prev.guestLetters;
+    if (hostGotLetter || guestGotLetter) {
+      if (hasNewRollReveal || rollAnim) {
+        pendingLetterRef.current = {
+          hostLetters: hostGotLetter ? activeGame.host_letters : null,
+          guestLetters: guestGotLetter ? activeGame.guest_letters : null,
+        };
+        setRevealedLettersOverride((curr) => ({
+          host: curr?.host ?? prev.hostLetters,
+          guest: curr?.guest ?? prev.guestLetters,
+        }));
+      } else {
+        if (hostGotLetter) {
+          playLetterReceived();
+          setHostPopIdx(activeGame.host_letters - 1);
+          setHostShake(true);
+          setTimeout(() => setHostShake(false), 500);
+          setTimeout(() => setHostPopIdx(null), 650);
+        }
+        if (guestGotLetter) {
+          playLetterReceived();
+          setGuestPopIdx(activeGame.guest_letters - 1);
+          setGuestShake(true);
+          setTimeout(() => setGuestShake(false), 500);
+          setTimeout(() => setGuestPopIdx(null), 650);
+        }
+      }
     }
 
     // 3. Roll reveal on new setter or copier roll
-    if (turnsSig && turnsSig !== prev.turnsSig && lastTurn && !lastTurn.is_auto_pass && lastTurn.trick_id > 0) {
+    if (hasNewRollReveal && lastTurn) {
       const trickName = trickById.get(lastTurn.trick_id)?.name || `#${lastTurn.trick_id}`;
       const isCopyEvent = lastTurn.copier_roll !== null;
       if (isCopyEvent) {
@@ -685,8 +718,7 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
     setErrorMsg(null);
     setRollingBanner(t.deckBattle.rollingLabel);
     try {
-      const updated = await pullDeckGameTrick(activeGame.id, trickId);
-      setActiveGame(updated);
+      await pullDeckGameTrick(activeGame.id, trickId);
       await refreshSelectedGame(activeGame.id);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '');
@@ -702,8 +734,7 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
     setErrorMsg(null);
     setRollingBanner(t.deckBattle.rollingLabel);
     try {
-      const updated = await copyDeckGameTrick(activeGame.id);
-      setActiveGame(updated);
+      await copyDeckGameTrick(activeGame.id);
       await refreshSelectedGame(activeGame.id);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '');
@@ -851,7 +882,27 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
             chancePct={rollAnim.chancePct}
             targetRoll={rollAnim.targetRoll}
             hit={rollAnim.hit}
+            onReveal={() => {
+              setRevealedLettersOverride(null);
+              const pending = pendingLetterRef.current;
+              pendingLetterRef.current = null;
+              if (pending?.hostLetters != null) {
+                playLetterReceived();
+                setHostPopIdx(pending.hostLetters - 1);
+                setHostShake(true);
+                setTimeout(() => setHostShake(false), 500);
+                setTimeout(() => setHostPopIdx(null), 650);
+              }
+              if (pending?.guestLetters != null) {
+                playLetterReceived();
+                setGuestPopIdx(pending.guestLetters - 1);
+                setGuestShake(true);
+                setTimeout(() => setGuestShake(false), 500);
+                setTimeout(() => setGuestPopIdx(null), 650);
+              }
+            }}
             onDone={async () => {
+              setRevealedLettersOverride(null);
               const current = rollAnim;
               setRollAnim(null);
               if (current.hit) {
@@ -964,7 +1015,10 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                 size="sm"
                 showInstagram={false}
               />
-              {renderLetters(activeGame.host_letters, hostPopIdx)}
+              {renderLetters(
+                revealedLettersOverride?.host ?? activeGame.host_letters,
+                hostPopIdx
+              )}
             </div>
             <div
               className={`bg-card rounded-2xl p-3.5 flex flex-col gap-2.5 transition-all ${
@@ -985,7 +1039,10 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                 size="sm"
                 showInstagram={false}
               />
-              {renderLetters(activeGame.guest_letters, guestPopIdx)}
+              {renderLetters(
+                revealedLettersOverride?.guest ?? activeGame.guest_letters,
+                guestPopIdx
+              )}
             </div>
           </div>
 
@@ -1089,7 +1146,7 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                 </div>
               )}
 
-              {lastTurn && (
+              {lastTurn && !rollAnim && (
                 <div className="bg-surface2 border border-border rounded-xl p-3 text-xs flex flex-col gap-1">
                   {lastTurn.is_auto_pass || lastTurn.trick_id === 0 ? (
                     <span className="font-semibold text-amber-300">
@@ -1247,7 +1304,10 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
           )}
 
           {/* Finished Banner */}
-          {activeGame.status === 'finished' && (
+          {activeGame.status === 'finished' &&
+            !rollAnim &&
+            !hitVideoOverlay &&
+            !miracleOverlay && (
             <GameResultCard
               outcome={
                 activeGame.winner_id === null || activeGame.end_reason === 'draw'

@@ -8,6 +8,7 @@ interface RollRevealModalProps {
   chancePct: number;
   targetRoll: number;
   hit: boolean;
+  onReveal?: () => void;
   onDone: () => void;
 }
 
@@ -17,29 +18,45 @@ export const RollRevealModal: React.FC<RollRevealModalProps> = ({
   chancePct,
   targetRoll,
   hit,
+  onReveal,
   onDone,
 }) => {
   const { t } = useLanguage();
   const [displayRoll, setDisplayRoll] = useState<number>(0);
   const [settled, setSettled] = useState(false);
+  const revealedRef = useRef(false);
   const doneRef = useRef(false);
+  const onRevealRef = useRef(onReveal);
+  onRevealRef.current = onReveal;
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+
+  const triggerReveal = () => {
+    if (revealedRef.current) return;
+    revealedRef.current = true;
+    setDisplayRoll(targetRoll);
+    setSettled(true);
+    if (hit) playHit();
+    else playMiss();
+    onRevealRef.current?.();
+  };
 
   const finish = () => {
     if (doneRef.current) return;
+    if (!revealedRef.current) triggerReveal();
     doneRef.current = true;
-    onDone();
+    onDoneRef.current();
   };
 
   useEffect(() => {
+    revealedRef.current = false;
+    doneRef.current = false;
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     if (reduced) {
-      setDisplayRoll(targetRoll);
-      setSettled(true);
-      if (hit) playHit();
-      else playMiss();
+      triggerReveal();
       const tEnd = setTimeout(finish, 900);
       return () => clearTimeout(tEnd);
     }
@@ -66,10 +83,7 @@ export const RollRevealModal: React.FC<RollRevealModalProps> = ({
         }
         rafId = requestAnimationFrame(frame);
       } else {
-        setDisplayRoll(targetRoll);
-        setSettled(true);
-        if (hit) playHit();
-        else playMiss();
+        triggerReveal();
         endTimer = setTimeout(finish, 950);
       }
     };
