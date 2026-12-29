@@ -7,7 +7,8 @@ export type DeckGameStatus =
   | 'active'
   | 'finished'
   | 'declined'
-  | 'cancelled';
+  | 'cancelled'
+  | 'voided';
 
 export type RpsChoice = 'rock' | 'paper' | 'scissors';
 
@@ -35,6 +36,10 @@ export interface DeckGameRecord {
   guest_points_before: number | null;
   guest_points_after: number | null;
   points_applied: boolean;
+  voided_at?: string | null;
+  void_reason?: string | null;
+  host_points_delta_reverted?: number | null;
+  guest_points_delta_reverted?: number | null;
   presentation_until?: string | null;
   turn_deadline_at: string | null;
   created_at: string;

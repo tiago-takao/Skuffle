@@ -839,4 +839,32 @@ export interface TranslationDict {
     epicSubtitle: (name: string, trick: string) => string;
     historyTag: (level: number, pct: string) => string;
   };
+  deckMatchReports: {
+    reportButton: string;
+    reportTitle: string;
+    reportSubtitle: string;
+    reasonWrongTrick: string;
+    reasonWrongPerson: string;
+    reasonOther: string;
+    detailsPlaceholder: string;
+    submitButton: string;
+    submittingButton: string;
+    submittedToast: string;
+    alreadyReportedToast: string;
+    windowExpiredError: string;
+    voidedBadge: string;
+    voidedPointsInfo: (delta: number) => string;
+    statusPending: string;
+    statusVoided: string;
+    statusDismissed: string;
+    adminSectionTitle: (count: number) => string;
+    adminMatchScore: (hostLetters: number, guestLetters: number) => string;
+    adminTurnTrick: (turnNumber: number, trickName: string) => string;
+    adminReportedBy: (name: string) => string;
+    adminReasonLabel: string;
+    adminVoidMatchButton: string;
+    adminDismissButton: string;
+    adminConfirmVoidHint: string;
+    myReportsTitle: string;
+  };
 }

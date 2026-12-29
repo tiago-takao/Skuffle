@@ -51,6 +51,15 @@ import {
   WEEKLY_CONSISTENCY_MIN_TRICKS,
 } from '../config/campaignConfig';
 import {
+  canReportMatchWithinWindow,
+  fetchMyDeckMatchReports,
+  type DeckMatchReportRecord,
+} from '../data/deckMatchReports';
+import {
+  DeckMatchReportModal,
+  type DeckMatchReportTarget,
+} from './DeckMatchReportModal';
+import {
   playChatMessage,
   playLetterReceived,
   unlockGameAudio,
@@ -182,14 +191,23 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
     skaterId: string;
     skaterName: string;
     trickId: number;
+    turnId: string;
+    turnNumber: number;
     withoutProof?: boolean;
     level?: number;
   } | null>(null);
   const [hitVideoOverlay, setHitVideoOverlay] = useState<{
+    skaterId: string;
     skaterName: string;
+    trickId: number;
     trickName: string;
+    turnId: string;
+    turnNumber: number;
     video: UserProofVideo | null;
   } | null>(null);
+  const [myMatchReports, setMyMatchReports] = useState<DeckMatchReportRecord[]>([]);
+  const [reportTarget, setReportTarget] = useState<DeckMatchReportTarget | null>(null);
+  const [reportToast, setReportToast] = useState<string | null>(null);
   const [miracleOverlay, setMiracleOverlay] = useState<{
     skaterName: string;
     trickName: string;
@@ -302,13 +320,15 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [gList, fList, lb] = await Promise.all([
+      const [gList, fList, lb, mrList] = await Promise.all([
         listMyDeckGames(userId),
         getFriendshipsData(userId),
         fetchDeckGameLeaderboard(),
+        fetchMyDeckMatchReports(userId),
       ]);
       setGames(gList);
       setLeaderboard(lb);
+      setMyMatchReports(mrList);
       const accepted: ProfileItem[] = [];
       for (const f of fList) {
         if (f.status === 'accepted' && f.profile) {
@@ -557,6 +577,8 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
           skaterId: lastTurn.copier_id,
           skaterName,
           trickId: lastTurn.trick_id,
+          turnId: lastTurn.id,
+          turnNumber: lastTurn.turn_number,
           withoutProof: Boolean(lastTurn.copier_without_proof),
           level: effLevel,
         });
@@ -571,6 +593,8 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
           skaterId: lastTurn.setter_id,
           skaterName,
           trickId: lastTurn.trick_id,
+          turnId: lastTurn.id,
+          turnNumber: lastTurn.turn_number,
         });
       }
     }
@@ -923,8 +947,12 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                           current.trickId
                         ).catch(() => null);
                   setHitVideoOverlay({
+                    skaterId: current.skaterId,
                     skaterName: current.skaterName,
+                    trickId: current.trickId,
                     trickName: current.trickName,
+                    turnId: current.turnId,
+                    turnNumber: current.turnNumber,
                     video: vid,
                   });
                 }
@@ -951,11 +979,68 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
             skaterName={hitVideoOverlay.skaterName}
             trickName={hitVideoOverlay.trickName}
             video={hitVideoOverlay.video}
+            canReport={
+              hitVideoOverlay.skaterId !== userId &&
+              canReportMatchWithinWindow(activeGame)
+            }
+            reportedStatus={
+              myMatchReports.find(
+                (r) =>
+                  r.game_id === activeGame.id &&
+                  (r.turn_id === hitVideoOverlay.turnId ||
+                    (hitVideoOverlay.video?.id &&
+                      r.video_id === hitVideoOverlay.video.id))
+              )?.status ?? null
+            }
+            onReportClick={() => {
+              const trick = trickById.get(hitVideoOverlay.trickId);
+              const oppProfile = isHost
+                ? activeGame.guest_profile
+                : activeGame.host_profile;
+              const myProfile = isHost
+                ? activeGame.host_profile
+                : activeGame.guest_profile;
+              setReportTarget({
+                gameId: activeGame.id,
+                turnId: hitVideoOverlay.turnId,
+                turnNumber: hitVideoOverlay.turnNumber,
+                trickId: hitVideoOverlay.trickId,
+                trickName: hitVideoOverlay.trickName,
+                trickStance: trick?.stance || 'regular',
+                reportedUserId: hitVideoOverlay.skaterId,
+                reportedUsername: oppProfile?.username,
+                reporterUsername: myProfile?.username,
+                videoId: hitVideoOverlay.video?.id ?? null,
+              });
+            }}
             onClose={() => {
               setHitVideoOverlay(null);
               finishDeckGamePresentation(activeGame.id).catch(() => {});
             }}
           />
+        )}
+        {reportTarget && (
+          <DeckMatchReportModal
+            target={reportTarget}
+            onClose={() => setReportTarget(null)}
+            onSubmitted={(res) => {
+              setReportTarget(null);
+              setReportToast(
+                res.alreadyReported
+                  ? t.deckMatchReports.alreadyReportedToast
+                  : t.deckMatchReports.submittedToast
+              );
+              setTimeout(() => setReportToast(null), 4000);
+              if (userId) {
+                fetchMyDeckMatchReports(userId).then(setMyMatchReports).catch(() => {});
+              }
+            }}
+          />
+        )}
+        {reportToast && (
+          <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[145] px-4 py-2 rounded-full bg-card border border-primary/50 text-xs font-bold text-foreground shadow-lg">
+            {reportToast}
+          </div>
         )}
 
         <div className="w-full max-w-[740px] flex items-center justify-between mb-5 gap-2">
@@ -1487,7 +1572,9 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
   const outgoingInvites = games.filter(
     (g) => g.status === 'waiting' && g.host_id === userId
   );
-  const finishedGames = games.filter((g) => g.status === 'finished');
+  const finishedGames = games.filter(
+    (g) => g.status === 'finished' || g.status === 'voided'
+  );
 
   return (
     <div className={embedded ? 'w-full flex flex-col items-center' : 'w-full flex flex-col items-center p-6'}>
@@ -1995,20 +2082,33 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                 const oppLetters = isHost ? g.guest_letters : g.host_letters;
                 const myBefore = isHost ? g.host_points_before : g.guest_points_before;
                 const myAfter = isHost ? g.host_points_after : g.guest_points_after;
-                const won = g.winner_id === userId;
+                const isVoided = g.status === 'voided';
+                const won = !isVoided && g.winner_id === userId;
+                const revertedDelta = isHost
+                  ? g.host_points_delta_reverted
+                  : g.guest_points_delta_reverted;
+                const canReportGame = canReportMatchWithinWindow(g);
                 const gameTurns = expandedHistoryTurns[g.id];
 
                 return (
                   <div
                     key={g.id}
-                    className="bg-surface2 border border-border rounded-xl p-3 flex flex-col gap-2"
+                    className={`bg-surface2 border rounded-xl p-3 flex flex-col gap-2 ${
+                      isVoided ? 'border-amber-400/50 opacity-85' : 'border-border'
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-sm font-bold text-foreground">
-                        vs {opp} ·{' '}
-                        <span className={won ? 'text-hit' : 'text-miss'}>
-                          {won ? '✓' : '✗'} {myLetters}-{oppLetters}
-                        </span>
+                      <span className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
+                        <span>vs {opp} ·</span>
+                        {isVoided ? (
+                          <span className="text-xs font-extrabold px-2 py-0.5 rounded-full border border-amber-400/50 bg-amber-400/10 text-amber-300">
+                            ⚖️ {t.deckMatchReports.voidedBadge} ({myLetters}-{oppLetters})
+                          </span>
+                        ) : (
+                          <span className={won ? 'text-hit' : 'text-miss'}>
+                            {won ? '✓' : '✗'} {myLetters}-{oppLetters}
+                          </span>
+                        )}
                       </span>
                       <span className="text-[0.68rem] text-muted-foreground">
                         {g.finished_at ? formatDateTime(g.finished_at) : ''}
@@ -2016,10 +2116,18 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                     </div>
                     <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
                       <span className="text-muted-foreground">
-                        {g.end_reason ? t.deckBattle.endReasons[g.end_reason] : ''}
-                        {myBefore !== null && myAfter !== null
-                          ? ` · ${t.deckBattle.pointsChange(myBefore, myAfter)}`
-                          : ''}
+                        {isVoided
+                          ? typeof revertedDelta === 'number'
+                            ? t.deckMatchReports.voidedPointsInfo(revertedDelta)
+                            : t.deckMatchReports.voidedBadge
+                          : (
+                            <>
+                              {g.end_reason ? t.deckBattle.endReasons[g.end_reason] : ''}
+                              {myBefore !== null && myAfter !== null
+                                ? ` · ${t.deckBattle.pointsChange(myBefore, myAfter)}`
+                                : ''}
+                            </>
+                          )}
                       </span>
                       <button
                         type="button"
@@ -2045,23 +2153,106 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                     </div>
                     {gameTurns && (
                       <div className="flex flex-col gap-1.5 pt-2 border-t border-border/60">
-                        {gameTurns.map((turn) => (
-                          <div key={turn.id} className="text-[0.7rem] text-muted-foreground">
-                            #{turn.turn_number}{' '}
-                            <strong className="text-foreground">
-                              {trickById.get(turn.trick_id)?.name}
-                            </strong>{' '}
-                            — {turn.setter_pct}% ({turn.setter_roll})
-                            {turn.copier_hit !== null
-                              ? ` / ${turn.copier_pct ?? 0}% (${turn.copier_roll ?? 0})`
-                              : ''}
-                          </div>
-                        ))}
+                        {gameTurns.map((turn) => {
+                          const trick = trickById.get(turn.trick_id);
+                          const oppId = isHost ? g.guest_id : g.host_id;
+                          const oppHitTrick =
+                            !turn.is_auto_pass &&
+                            turn.trick_id > 0 &&
+                            ((turn.setter_id === oppId && turn.setter_hit) ||
+                              (turn.copier_id === oppId &&
+                                turn.copier_hit === true &&
+                                !turn.copier_without_proof));
+                          const existingReport = myMatchReports.find(
+                            (r) => r.game_id === g.id && r.turn_id === turn.id
+                          );
+
+                          return (
+                            <div
+                              key={turn.id}
+                              className="flex items-center justify-between gap-2 flex-wrap text-[0.7rem] text-muted-foreground"
+                            >
+                              <span>
+                                #{turn.turn_number}{' '}
+                                <strong className="text-foreground">
+                                  {trick?.name}
+                                </strong>{' '}
+                                — {turn.setter_pct}% ({turn.setter_roll})
+                                {turn.copier_hit !== null
+                                  ? ` / ${turn.copier_pct ?? 0}% (${turn.copier_roll ?? 0})`
+                                  : ''}
+                              </span>
+                              {oppHitTrick &&
+                                (existingReport ? (
+                                  <span className="text-[0.65rem] font-semibold px-2 py-0.5 rounded-full border border-border bg-card text-muted-foreground">
+                                    🚩{' '}
+                                    {existingReport.status === 'pending'
+                                      ? t.deckMatchReports.statusPending
+                                      : existingReport.status === 'voided'
+                                      ? t.deckMatchReports.statusVoided
+                                      : t.deckMatchReports.statusDismissed}
+                                  </span>
+                                ) : canReportGame ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const oppProfile = isHost
+                                        ? g.guest_profile
+                                        : g.host_profile;
+                                      const myProfile = isHost
+                                        ? g.host_profile
+                                        : g.guest_profile;
+                                      setReportTarget({
+                                        gameId: g.id,
+                                        turnId: turn.id,
+                                        turnNumber: turn.turn_number,
+                                        trickId: turn.trick_id,
+                                        trickName:
+                                          trick?.name || `#${turn.trick_id}`,
+                                        trickStance: trick?.stance || 'regular',
+                                        reportedUserId: oppId,
+                                        reportedUsername: oppProfile?.username,
+                                        reporterUsername: myProfile?.username,
+                                      });
+                                    }}
+                                    className="text-[0.68rem] font-semibold text-muted-foreground hover:text-miss underline shrink-0"
+                                  >
+                                    🚩 {t.deckMatchReports.reportButton}
+                                  </button>
+                                ) : null)}
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
                 );
               })
+            )}
+            {reportTarget && (
+              <DeckMatchReportModal
+                target={reportTarget}
+                onClose={() => setReportTarget(null)}
+                onSubmitted={(res) => {
+                  setReportTarget(null);
+                  setReportToast(
+                    res.alreadyReported
+                      ? t.deckMatchReports.alreadyReportedToast
+                      : t.deckMatchReports.submittedToast
+                  );
+                  setTimeout(() => setReportToast(null), 4000);
+                  if (userId) {
+                    fetchMyDeckMatchReports(userId)
+                      .then(setMyMatchReports)
+                      .catch(() => {});
+                  }
+                }}
+              />
+            )}
+            {reportToast && (
+              <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[145] px-4 py-2 rounded-full bg-card border border-primary/50 text-xs font-bold text-foreground shadow-lg">
+                {reportToast}
+              </div>
             )}
           </div>
         )}

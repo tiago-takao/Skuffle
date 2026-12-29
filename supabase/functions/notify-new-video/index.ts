@@ -17,7 +17,7 @@ interface BatchVideoItem {
 }
 
 interface NewVideoPayload {
-  eventType?: 'new_video' | 'video_suspended';
+  eventType?: 'new_video' | 'video_suspended' | 'deck_match_report';
   videoId: string;
   trickId: number;
   trickName: string;
@@ -27,6 +27,11 @@ interface NewVideoPayload {
   videoUrl: string;
   reportCount?: number;
   ownerUsername?: string | null;
+  reporterUsername?: string | null;
+  reasonLabel?: string | null;
+  details?: string | null;
+  turnNumber?: number | null;
+  gameId?: string | null;
   batchItems?: BatchVideoItem[];
 }
 
@@ -125,14 +130,33 @@ Deno.serve(async (req) => {
       );
     }
 
+    const isMatchReportAlert = payload?.eventType === 'deck_match_report';
     const isSuspendedAlert = payload?.eventType === 'video_suspended';
-    const subject = isSuspendedAlert
+    const subject = isMatchReportAlert
+      ? `[Skuffle] Denúncia de partida: ${payload.trickName} (${payload.ownerUsername ? `@${payload.ownerUsername}` : '-'})`
+      : isSuspendedAlert
       ? `[Skuffle] Vídeo suspenso por denúncias: ${payload.trickName} (${payload.trickStance ?? ''})`
       : batchItems
         ? `[Skuffle] Importação em massa: ${batchItems.length} vídeos de ${username}`
         : `[Skuffle] Novo vídeo para validar: ${payload.trickName} (${payload.trickStance ?? ''})`;
 
-    const textBody = isSuspendedAlert
+    const textBody = isMatchReportAlert
+      ? [
+          `Nova denúncia de vídeo na Batalha de Deck`,
+          ``,
+          `Denunciante: ${payload.reporterUsername ? `@${payload.reporterUsername}` : username}`,
+          `Dono do vídeo: ${payload.ownerUsername ? `@${payload.ownerUsername}` : '-'}`,
+          `Partida: ${payload.gameId ?? '-'} (Turno #${payload.turnNumber ?? '-'})`,
+          `Manobra: ${payload.trickName} (${payload.trickStance ?? '-'})`,
+          `Motivo: ${payload.reasonLabel ?? '-'}`,
+          payload.details ? `Detalhes: ${payload.details}` : '',
+          `Link do vídeo: ${payload.videoUrl}`,
+          ``,
+          `Acesse a fila admin ("Denúncias de partida") no app para anular a partida ou descartar a denúncia.`,
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : isSuspendedAlert
       ? [
           `Um vídeo atingiu ${payload.reportCount ?? 3}+ denúncias e foi suspenso automaticamente no Skuffle`,
           ``,

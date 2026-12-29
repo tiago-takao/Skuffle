@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import type { DeckMatchReportStatus } from '../data/deckMatchReports';
 import type { UserProofVideo } from '../data/trickVideos';
 import { useLanguage } from '../i18n';
 import { VideoEmbedCard } from './VideoEmbedCard';
@@ -7,6 +8,9 @@ interface HitTrickVideoOverlayProps {
   skaterName: string;
   trickName: string;
   video: UserProofVideo | null;
+  canReport?: boolean;
+  reportedStatus?: DeckMatchReportStatus | null;
+  onReportClick?: () => void;
   onClose: () => void;
 }
 
@@ -18,6 +22,9 @@ export const HitTrickVideoOverlay: React.FC<HitTrickVideoOverlayProps> = ({
   skaterName,
   trickName,
   video,
+  canReport = false,
+  reportedStatus = null,
+  onReportClick,
   onClose,
 }) => {
   const { t } = useLanguage();
@@ -128,8 +135,32 @@ export const HitTrickVideoOverlay: React.FC<HitTrickVideoOverlayProps> = ({
           />
         </div>
 
-        <div className="text-[0.68rem] text-center text-muted-foreground">
-          {t.gamePolish.skipAnimation}
+        <div className="flex items-center justify-between gap-2 text-[0.68rem] text-muted-foreground">
+          <span>{t.gamePolish.skipAnimation}</span>
+          {canReport && video && (
+            reportedStatus ? (
+              <span className="text-[0.65rem] font-semibold px-2 py-0.5 rounded-full border border-border bg-surface2 text-muted-foreground">
+                🚩{' '}
+                {reportedStatus === 'pending'
+                  ? t.deckMatchReports.statusPending
+                  : reportedStatus === 'voided'
+                  ? t.deckMatchReports.statusVoided
+                  : t.deckMatchReports.statusDismissed}
+              </span>
+            ) : onReportClick ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onReportClick();
+                  finish();
+                }}
+                className="text-[0.68rem] font-semibold text-muted-foreground hover:text-miss underline"
+              >
+                🚩 {t.deckMatchReports.reportButton}
+              </button>
+            ) : null
+          )}
         </div>
       </div>
     </div>

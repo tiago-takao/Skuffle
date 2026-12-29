@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { LEVEL_STYLES, TRICKS_DATA, type TrickItem } from '../data/tricks';
 import { useCommunityLevels } from '../data/communityLevels';
 import {
+  fetchAdminDeckMatchReports,
+  resolveDeckMatchReport,
+  type AdminDeckMatchReportItem,
+} from '../data/deckMatchReports';
+import {
   fetchAdminModerationQueue,
   resolveReportedVideo,
   reviewTrickVideo,
@@ -32,6 +37,7 @@ export const AdminValidationQueue: React.FC<AdminValidationQueueProps> = ({
     pendingConsistency: [],
     otherPending: [],
   });
+  const [matchReports, setMatchReports] = useState<AdminDeckMatchReportItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -43,16 +49,20 @@ export const AdminValidationQueue: React.FC<AdminValidationQueueProps> = ({
   const [removeReason, setRemoveReason] = useState('');
   const [removeIsFraud, setRemoveIsFraud] = useState(true);
 
-  const totalCount = (q: AdminModerationQueueData) =>
-    q.reported.length + q.pendingConsistency.length + q.otherPending.length;
+  const totalCount = (q: AdminModerationQueueData, mrCount: number) =>
+    q.reported.length + q.pendingConsistency.length + q.otherPending.length + mrCount;
 
   const loadQueue = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const data = await fetchAdminModerationQueue();
+      const [data, mr] = await Promise.all([
+        fetchAdminModerationQueue(),
+        fetchAdminDeckMatchReports().catch(() => [] as AdminDeckMatchReportItem[]),
+      ]);
       setQueue(data);
-      onPendingCountChange(totalCount(data));
+      setMatchReports(mr);
+      onPendingCountChange(totalCount(data, mr.length));
     } catch {
       setErrorMsg(t.deckGame.adminReviewError);
     } finally {
@@ -71,9 +81,29 @@ export const AdminValidationQueue: React.FC<AdminValidationQueueProps> = ({
         pendingConsistency: prev.pendingConsistency.filter((x) => x.id !== videoId),
         otherPending: prev.otherPending.filter((x) => x.id !== videoId),
       };
-      onPendingCountChange(totalCount(next));
+      onPendingCountChange(totalCount(next, matchReports.length));
       return next;
     });
+  };
+
+  const handleResolveMatchReport = async (
+    report: AdminDeckMatchReportItem,
+    action: 'void' | 'dismiss'
+  ) => {
+    setBusyId(report.id);
+    setErrorMsg(null);
+    try {
+      await resolveDeckMatchReport(report.id, action);
+      setMatchReports((prev) => {
+        const next = prev.filter((x) => x.id !== report.id);
+        onPendingCountChange(totalCount(queue, next.length));
+        return next;
+      });
+    } catch {
+      setErrorMsg(t.deckGame.adminReviewError);
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const handleKeepReported = async (video: TrickVideoWithReports) => {
@@ -468,7 +498,128 @@ export const AdminValidationQueue: React.FC<AdminValidationQueueProps> = ({
     );
   };
 
-  const hasAny = totalCount(queue) > 0;
+  const renderMatchReportCard = (report: AdminDeckMatchReportItem) => {
+    const trick = trickById.get(report.trick_id);
+    const isBusy = busyId === report.id;
+    const reasonLabel =
+      report.reason_code === 'wrong_trick'
+        ? t.deckMatchReports.reasonWrongTrick
+        : report.reason_code === 'wrong_person'
+        ? t.deckMatchReports.reasonWrongPerson
+        : t.deckMatchReports.reasonOther;
+    const reporterName =
+      report.reporter_profile?.display_name ||
+      (report.reporter_profile?.username
+        ? `@${report.reporter_profile.username}`
+        : report.reporter_id.slice(0, 6));
+
+    return (
+      <div
+        key={report.id}
+        className="bg-card border border-amber-400/50 rounded-2xl p-4 flex flex-col gap-3"
+      >
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-xs font-extrabold text-amber-300">
+            {t.deckMatchReports.adminTurnTrick(
+              report.turn_number ?? 0,
+              trick?.name || `#${report.trick_id}`
+            )}
+          </span>
+          <span className="text-[0.7rem] text-muted-foreground">
+            {formatDateTime(report.created_at)}
+          </span>
+        </div>
+
+        {report.game && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-surface2 border border-border rounded-xl p-2.5">
+            <div className="flex flex-col gap-1">
+              <SkaterIdentityBadge
+                username={report.host_profile?.username}
+                displayName={report.host_profile?.display_name}
+                avatarUrl={report.host_profile?.avatar_url}
+                instagramHandle={report.host_profile?.instagram_handle}
+                isProfileComplete={report.host_profile?.is_profile_complete}
+                size="sm"
+              />
+              {report.game.host_points_before != null &&
+                report.game.host_points_after != null && (
+                  <span className="text-[0.68rem] text-muted-foreground">
+                    {report.game.host_points_before} → {report.game.host_points_after} pts
+                  </span>
+                )}
+            </div>
+            <div className="flex flex-col gap-1">
+              <SkaterIdentityBadge
+                username={report.guest_profile?.username}
+                displayName={report.guest_profile?.display_name}
+                avatarUrl={report.guest_profile?.avatar_url}
+                instagramHandle={report.guest_profile?.instagram_handle}
+                isProfileComplete={report.guest_profile?.is_profile_complete}
+                size="sm"
+              />
+              {report.game.guest_points_before != null &&
+                report.game.guest_points_after != null && (
+                  <span className="text-[0.68rem] text-muted-foreground">
+                    {report.game.guest_points_before} → {report.game.guest_points_after} pts
+                  </span>
+                )}
+            </div>
+            <div className="sm:col-span-2 text-xs font-bold text-foreground">
+              {t.deckMatchReports.adminMatchScore(
+                report.game.host_letters,
+                report.game.guest_letters
+              )}
+            </div>
+          </div>
+        )}
+
+        <VideoEmbedCard
+          videoUrl={report.video_url}
+          platform={report.video_platform}
+          startSeconds={report.video_start_seconds}
+          endSeconds={report.video_end_seconds}
+          compact
+        />
+
+        <div className="bg-surface2 border border-border rounded-xl p-3 flex flex-col gap-1 text-xs">
+          <span className="font-semibold text-foreground">
+            🚩 {t.deckMatchReports.adminReportedBy(reporterName)}
+          </span>
+          <span className="text-muted-foreground">
+            <strong className="text-foreground">
+              {t.deckMatchReports.adminReasonLabel}
+            </strong>{' '}
+            {reasonLabel}
+            {report.details ? ` — "${report.details}"` : ''}
+          </span>
+          <span className="text-[0.68rem] text-muted-foreground">
+            {t.deckMatchReports.adminConfirmVoidHint}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 flex-wrap">
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => handleResolveMatchReport(report, 'dismiss')}
+            className="px-4 py-2 rounded-lg border border-border bg-surface2 text-foreground text-xs font-bold hover:border-primary disabled:opacity-50"
+          >
+            {t.deckMatchReports.adminDismissButton}
+          </button>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => handleResolveMatchReport(report, 'void')}
+            className="px-4 py-2 rounded-lg bg-miss text-white text-xs font-bold hover:opacity-90 disabled:opacity-50"
+          >
+            {t.deckMatchReports.adminVoidMatchButton}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const hasAny = totalCount(queue, matchReports.length) > 0;
 
   return (
     <div className="w-full flex flex-col items-center p-6">
@@ -502,6 +653,15 @@ export const AdminValidationQueue: React.FC<AdminValidationQueueProps> = ({
           </div>
         ) : (
           <>
+            {matchReports.length > 0 && (
+              <div className="flex flex-col gap-3">
+                <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-amber-300">
+                  {t.deckMatchReports.adminSectionTitle(matchReports.length)}
+                </h3>
+                {matchReports.map(renderMatchReportCard)}
+              </div>
+            )}
+
             {queue.reported.length > 0 && (
               <div className="flex flex-col gap-3">
                 <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-miss">
