@@ -45,6 +45,11 @@ import {
 import { FilterPanel } from "./components/FilterPanel";
 import { LocalGameOfSkate } from "./components/LocalGameOfSkate";
 import { OnlineGameOfSkate } from "./components/OnlineGameOfSkate";
+import { InviteLandingScreen } from "./components/InviteLandingScreen";
+import {
+  clearPendingInviteToken,
+  getPendingInviteToken,
+} from "./data/gameInvites";
 import { SavedGamesScreen } from "./components/SavedGamesScreen";
 import { SettingsScreen } from "./components/SettingsScreen";
 import {
@@ -1353,10 +1358,13 @@ export default function App() {
     () =>
       typeof window !== "undefined"
         ? parseRoute(window.location.pathname)
-        : { screen: "home" as Screen, showTrickList: false, trickId: null },
+        : { screen: "home" as Screen, showTrickList: false, trickId: null, inviteToken: null },
     []
   );
   const [screen, setScreenState] = useState<Screen>(initialRoute.screen);
+  const [inviteToken, setInviteToken] = useState<string | null>(initialRoute.inviteToken);
+  const [initialOnlineGameId, setInitialOnlineGameId] = useState<string | null>(null);
+  const [initialDeckGameId, setInitialDeckGameId] = useState<string | null>(null);
   const [showTrickList, setShowTrickList] = useState(initialRoute.showTrickList);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showExitAppConfirm, setShowExitAppConfirm] = useState(false);
@@ -1413,6 +1421,7 @@ export default function App() {
       }
       setDetailTrick(null);
       setShowTrickList(parsed.showTrickList);
+      setInviteToken(parsed.inviteToken);
       setScreenState(parsed.screen);
     };
     window.addEventListener("popstate", onPopState);
@@ -1515,6 +1524,18 @@ export default function App() {
     markTricksLanded,
     refreshDeck,
   } = useUserDeck();
+
+  useEffect(() => {
+    if (!user) return;
+    if (screen === "invite" && inviteToken) return;
+    const pending = getPendingInviteToken();
+    if (pending) {
+      clearPendingInviteToken();
+      setInviteToken(pending);
+      setScreenState("invite");
+      navigateToPath(`/convite/${pending}`);
+    }
+  }, [user, screen, inviteToken]);
 
   const [feedRevision, setFeedRevision] = useState(0);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
@@ -1775,13 +1796,47 @@ export default function App() {
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
         <OnlineGameOfSkate
-          onBack={() => setScreen("gos-menu")}
+          onBack={() => {
+            setInitialOnlineGameId(null);
+            setScreen("gos-menu");
+          }}
           userId={user?.id ?? null}
           landedIds={landedIds}
           markTricksLanded={markTricksLanded}
+          initialGameId={initialOnlineGameId}
           onOpenAuth={() => setShowAuthModal(true)}
           onOpenTrickDetail={openTrickDetail}
           onRegisterBackHandler={registerBackHandler}
+        />
+      </>
+    );
+  }
+  if (screen === "invite" && inviteToken) {
+    return (
+      <>
+        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+        <InviteLandingScreen
+          token={inviteToken}
+          userId={user?.id ?? null}
+          landedCount={landedIds.size}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onGoHome={() => {
+            clearPendingInviteToken();
+            setInviteToken(null);
+            setScreen("home");
+          }}
+          onGoToDeck={() => setScreen("deck")}
+          onAccepted={(mode, gameId) => {
+            clearPendingInviteToken();
+            setInviteToken(null);
+            if (mode === "online_gos") {
+              setInitialOnlineGameId(gameId);
+              setScreen("gos-online");
+            } else {
+              setInitialDeckGameId(gameId);
+              setScreen("deck-battle");
+            }
+          }}
         />
       </>
     );
@@ -1907,10 +1962,14 @@ export default function App() {
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
         <DeckGameScreen
-          onBack={() => setScreen("home")}
+          onBack={() => {
+            setInitialDeckGameId(null);
+            setScreen("home");
+          }}
           userId={user?.id ?? null}
           landedIds={landedIds}
           trickPercentages={trickPercentages}
+          initialGameId={initialDeckGameId}
           onOpenAuth={() => setShowAuthModal(true)}
           onGoToDeck={() => setScreen("deck")}
           onRegisterBackHandler={registerBackHandler}

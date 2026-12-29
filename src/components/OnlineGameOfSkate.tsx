@@ -39,6 +39,11 @@ import {
 } from '../data/savedGames';
 import { FilterPanel } from './FilterPanel';
 import { TrickVideoButtons } from './TrickVideoButtons';
+import { InviteShareBox } from './InviteShareBox';
+import {
+  getOrCreateGameInvite,
+  type GameInviteRow,
+} from '../data/gameInvites';
 import {
   CommunityLevelBadge,
   TrickLevelVoteControl,
@@ -82,6 +87,7 @@ interface OnlineGameOfSkateProps {
   onOpenAuth: () => void;
   onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
   onOpenTrickDetail?: (trick: TrickItem) => void;
+  initialGameId?: string | null;
 }
 
 export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
@@ -92,6 +98,7 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
   onOpenAuth,
   onRegisterBackHandler,
   onOpenTrickDetail,
+  initialGameId = null,
 }) => {
   const { t, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
   const { effectiveLevelMap, getEffectiveLevel } = useCommunityLevels();
@@ -104,8 +111,13 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
   const [invitingFriend, setInvitingFriend] = useState<ProfileItem | null>(null);
   const [inviteFilters, setInviteFilters] = useState<TrickFilters>(createDefaultFilters);
   const [sendingInvite, setSendingInvite] = useState(false);
+  const [inviteLinksByGame, setInviteLinksByGame] = useState<
+    Record<string, GameInviteRow>
+  >({});
 
-  const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
+  const [selectedGameId, setSelectedGameId] = useState<string | null>(
+    initialGameId || null
+  );
   const [activeGame, setActiveGame] = useState<OnlineGameRecord | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [showAbandonConfirm, setShowAbandonConfirm] = useState(false);
@@ -414,6 +426,12 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
       setInvitingFriend(null);
       setSelectedGameId(created.id);
       setActiveGame(created);
+      try {
+        const inv = await getOrCreateGameInvite('online_gos', created.id);
+        setInviteLinksByGame((prev) => ({ ...prev, [created.id]: inv }));
+      } catch {
+        // Fallback: in-app invite still works
+      }
     } catch (err) {
       setErrorMsg(formatError(err, t.gosOnline.sendingInvite));
     } finally {
@@ -715,14 +733,42 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                 {countdown.expired ? t.gosOnline.expiredLabel : countdown.label}
               </div>
               {isHost ? (
-                <button
-                  type="button"
-                  disabled={actionBusy}
-                  onClick={() => handleDeclineOrCancel(activeGame, 'cancelled')}
-                  className="px-5 py-2.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-xs font-bold disabled:opacity-50"
-                >
-                  {t.gosOnline.cancelInvite}
-                </button>
+                <div className="w-full flex flex-col items-center gap-3">
+                  {inviteLinksByGame[activeGame.id] ? (
+                    <InviteShareBox
+                      token={inviteLinksByGame[activeGame.id].token}
+                      mode="online_gos"
+                      expiresAt={inviteLinksByGame[activeGame.id].expires_at}
+                      onCancel={() => handleDeclineOrCancel(activeGame, 'cancelled')}
+                      cancelBusy={actionBusy}
+                    />
+                  ) : (
+                    <div className="flex items-center gap-2 flex-wrap justify-center">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const inv = await getOrCreateGameInvite('online_gos', activeGame.id);
+                            setInviteLinksByGame((prev) => ({ ...prev, [activeGame.id]: inv }));
+                          } catch {
+                            // ignore
+                          }
+                        }}
+                        className="px-4 py-2 rounded-xl bg-primary text-black text-xs font-extrabold"
+                      >
+                        📤 {t.invites.inviteByLinkButton}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => handleDeclineOrCancel(activeGame, 'cancelled')}
+                        className="px-5 py-2 rounded-xl border border-miss/40 bg-miss/10 text-miss text-xs font-bold disabled:opacity-50"
+                      >
+                        {t.gosOnline.cancelInvite}
+                      </button>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <div className="flex gap-2.5">
                   <button
@@ -1459,13 +1505,21 @@ export const OnlineGameOfSkate: React.FC<OnlineGameOfSkateProps> = ({
                       <div className="flex gap-2">
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
                             setSelectedGameId(g.id);
                             setActiveGame(g);
+                            if (!inviteLinksByGame[g.id]) {
+                              try {
+                                const inv = await getOrCreateGameInvite('online_gos', g.id);
+                                setInviteLinksByGame((prev) => ({ ...prev, [g.id]: inv }));
+                              } catch {
+                                // ignore
+                              }
+                            }
                           }}
-                          className="px-3 py-1.5 rounded-lg border border-border text-xs text-foreground hover:border-primary"
+                          className="px-3 py-1.5 rounded-lg bg-primary text-black text-xs font-bold"
                         >
-                          {t.gosOnline.open}
+                          {t.invites.resendLink}
                         </button>
                         <button
                           type="button"

@@ -22,7 +22,9 @@ import {
   type RpsChoice,
 } from '../data/deckGame';
 import { getFriendshipsData, type ProfileItem } from '../social';
+import { getOrCreateGameInvite, type GameInviteRow } from '../data/gameInvites';
 import { useLanguage } from '../i18n';
+import { InviteShareBox } from './InviteShareBox';
 
 const SKATE = ['S', 'K', 'A', 'T', 'E'] as const;
 const trickById = new Map<number, TrickItem>(TRICKS_DATA.map((t) => [t.id, t]));
@@ -56,6 +58,7 @@ interface DeckGameScreenProps {
   userId: string | null;
   landedIds: Set<number>;
   trickPercentages: Map<number, number>;
+  initialGameId?: string | null;
   onOpenAuth: () => void;
   onGoToDeck: () => void;
   onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
@@ -66,6 +69,7 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
   userId,
   landedIds,
   trickPercentages,
+  initialGameId = null,
   onOpenAuth,
   onGoToDeck,
   onRegisterBackHandler,
@@ -82,7 +86,7 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
+  const [selectedGameId, setSelectedGameId] = useState<string | null>(initialGameId || null);
   const [activeGame, setActiveGame] = useState<DeckGameRecord | null>(null);
   const [turns, setTurns] = useState<DeckGameTurnRecord[]>([]);
   const [actionBusy, setActionBusy] = useState(false);
@@ -92,6 +96,30 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
   const [expandedHistoryTurns, setExpandedHistoryTurns] = useState<
     Record<string, DeckGameTurnRecord[]>
   >({});
+  const [inviteLinksByGame, setInviteLinksByGame] = useState<Record<string, GameInviteRow>>({});
+  const [openShareGameId, setOpenShareGameId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialGameId) {
+      setSelectedGameId(initialGameId);
+    }
+  }, [initialGameId]);
+
+  useEffect(() => {
+    if (!activeGame || activeGame.status !== 'waiting' || activeGame.host_id !== userId) return;
+    if (inviteLinksByGame[activeGame.id]) return;
+    let cancelled = false;
+    getOrCreateGameInvite('deck_battle', activeGame.id)
+      .then((inv) => {
+        if (!cancelled) {
+          setInviteLinksByGame((prev) => ({ ...prev, [activeGame.id]: inv }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeGame, userId, inviteLinksByGame]);
 
   useEffect(() => {
     const iv = setInterval(() => setNowMs(Date.now()), 1000);
@@ -270,6 +298,12 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
       setGames((prev) => [created, ...prev]);
       setSelectedGameId(created.id);
       setActiveGame(created);
+      try {
+        const inv = await getOrCreateGameInvite('deck_battle', created.id);
+        setInviteLinksByGame((prev) => ({ ...prev, [created.id]: inv }));
+      } catch {
+        // Non-blocking: invite link can be generated on demand
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       setErrorMsg(formatBattleError(msg));
@@ -543,8 +577,19 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
 
           {/* Waiting invite */}
           {activeGame.status === 'waiting' && (
-            <div className="bg-card border border-border rounded-2xl p-6 text-center text-sm text-muted-foreground">
-              ⏳ {t.deckBattle.statusWaiting}
+            <div className="flex flex-col gap-3">
+              <div className="bg-card border border-border rounded-2xl p-6 text-center text-sm text-muted-foreground">
+                ⏳ {t.deckBattle.statusWaiting}
+              </div>
+              {isHost && inviteLinksByGame[activeGame.id] && (
+                <InviteShareBox
+                  token={inviteLinksByGame[activeGame.id].token}
+                  mode="deck_battle"
+                  expiresAt={inviteLinksByGame[activeGame.id].expires_at}
+                  onCancel={() => handleCancelInvite(activeGame.id)}
+                  cancelBusy={actionBusy}
+                />
+              )}
             </div>
           )}
 
@@ -1053,27 +1098,66 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                 <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
                   {t.deckBattle.outgoingInvitesTitle(outgoingInvites.length)}
                 </h3>
-                {outgoingInvites.map((g) => (
-                  <div
-                    key={g.id}
-                    className="flex items-center justify-between gap-2 p-3 bg-surface2 border border-border rounded-xl"
-                  >
-                    <span className="text-sm font-semibold text-foreground">
-                      {playerLabel(g.guest_profile, g.guest_id)} ·{' '}
-                      <span className="text-xs text-muted-foreground">
-                        {t.deckBattle.statusWaiting}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={() => handleCancelInvite(g.id)}
-                      className="px-3 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:text-miss"
+                {outgoingInvites.map((g) => {
+                  const inv = inviteLinksByGame[g.id];
+                  const isShareOpen = openShareGameId === g.id && Boolean(inv);
+                  return (
+                    <div
+                      key={g.id}
+                      className="flex flex-col gap-2 p-3 bg-surface2 border border-border rounded-xl"
                     >
-                      {t.deckBattle.cancelInvite}
-                    </button>
-                  </div>
-                ))}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-foreground">
+                          {playerLabel(g.guest_profile, g.guest_id)} ·{' '}
+                          <span className="text-xs text-muted-foreground">
+                            {t.deckBattle.statusWaiting}
+                          </span>
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={async () => {
+                              if (isShareOpen) {
+                                setOpenShareGameId(null);
+                                return;
+                              }
+                              if (!inv) {
+                                try {
+                                  const createdInv = await getOrCreateGameInvite('deck_battle', g.id);
+                                  setInviteLinksByGame((prev) => ({ ...prev, [g.id]: createdInv }));
+                                } catch (err) {
+                                  setErrorMsg(err instanceof Error ? err.message : '');
+                                  return;
+                                }
+                              }
+                              setOpenShareGameId(g.id);
+                            }}
+                            className="px-3 py-1.5 rounded-lg border border-primary/40 bg-primary/10 text-xs font-semibold text-primary hover:bg-primary/20"
+                          >
+                            {t.invites.resendLink}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={() => handleCancelInvite(g.id)}
+                            className="px-3 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:text-miss"
+                          >
+                            {t.deckBattle.cancelInvite}
+                          </button>
+                        </div>
+                      </div>
+                      {isShareOpen && inv && (
+                        <InviteShareBox
+                          token={inv.token}
+                          mode="deck_battle"
+                          expiresAt={inv.expires_at}
+                          compact
+                        />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
 
