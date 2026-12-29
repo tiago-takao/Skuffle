@@ -353,12 +353,8 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
                     : matchingTricks;
 
                 const badgeLabel =
-                  row.confidence === 'day_n'
-                    ? t.bulkImport.badgeDayN
-                    : row.confidence === 'name'
+                  row.confidence === 'name'
                     ? t.bulkImport.badgeName
-                    : row.confidence === 'conflict'
-                    ? t.bulkImport.badgeConflict
                     : row.confidence === 'duplicate'
                     ? t.bulkImport.badgeDuplicate
                     : row.confidence === 'rejected'
@@ -366,9 +362,9 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
                     : t.bulkImport.badgeChoose;
 
                 const badgeClass =
-                  row.confidence === 'day_n' || row.confidence === 'name'
+                  row.confidence === 'name'
                     ? 'border-hit/40 bg-hit/10 text-hit'
-                    : row.confidence === 'conflict' || needsSelection
+                    : needsSelection
                     ? 'border-amber-400/50 bg-amber-400/10 text-amber-300'
                     : 'border-miss/40 bg-miss/10 text-miss';
 
@@ -393,11 +389,18 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
                       )}
                       <div className="flex flex-col gap-1 min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`text-[0.65rem] font-bold px-2 py-0.5 rounded-full border ${badgeClass}`}
-                          >
-                            {badgeLabel}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`text-[0.65rem] font-bold px-2 py-0.5 rounded-full border ${badgeClass}`}
+                            >
+                              {badgeLabel}
+                            </span>
+                            {row.dayLabel && (
+                              <span className="text-[0.65rem] font-semibold px-2 py-0.5 rounded-full border border-border bg-surface2 text-muted-foreground">
+                                📅 {row.dayLabel}
+                              </span>
+                            )}
+                          </div>
                           <button
                             type="button"
                             onClick={() => removeRow(row.rowId)}
@@ -425,39 +428,6 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
                           : t.proofVideos.invalidUrlError}
                       </div>
                     )}
-
-                    {row.confidence === 'conflict' &&
-                      row.dayNSuggestedTrick &&
-                      row.nameSuggestedTrick && (
-                        <div className="text-xs text-amber-300 bg-amber-400/10 border border-amber-400/30 rounded-lg p-2.5 flex flex-col gap-2">
-                          <span>
-                            {t.bulkImport.conflictHint(
-                              row.dayNSuggestedTrick.name,
-                              row.nameSuggestedTrick.name
-                            )}
-                          </span>
-                          <div className="flex gap-2 flex-wrap">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                updateRowTrick(row.rowId, row.dayNSuggestedTrick!.id)
-                              }
-                              className="px-2.5 py-1 rounded bg-card border border-border text-foreground font-semibold hover:border-primary"
-                            >
-                              Day N: {row.dayNSuggestedTrick.name}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                updateRowTrick(row.rowId, row.nameSuggestedTrick!.id)
-                              }
-                              className="px-2.5 py-1 rounded bg-card border border-border text-foreground font-semibold hover:border-primary"
-                            >
-                              Nome: {row.nameSuggestedTrick.name}
-                            </button>
-                          </div>
-                        </div>
-                      )}
 
                     {row.confidence !== 'rejected' && (
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">

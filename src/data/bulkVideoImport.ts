@@ -9,9 +9,7 @@ import {
 } from './trickVideos';
 
 export type BulkMatchConfidence =
-  | 'day_n'
   | 'name'
-  | 'conflict'
   | 'choose'
   | 'duplicate'
   | 'rejected';
@@ -23,16 +21,13 @@ export interface BulkImportRow {
   platform: VideoPlatform;
   thumbnailUrl: string | null;
   title: string | null;
+  dayLabel: string | null;
   confidence: BulkMatchConfidence;
   selectedTrickId: number | null;
-  dayNSuggestedTrick: TrickItem | null;
-  nameSuggestedTrick: TrickItem | null;
   rejectReason: string | null;
   startInput: string;
   endInput: string;
 }
-
-const trickById = new Map<number, TrickItem>(TRICKS_DATA.map((t) => [t.id, t]));
 
 export function normalizeTrickMatchText(raw: string): string {
   return raw
@@ -44,7 +39,6 @@ export function normalizeTrickMatchText(raw: string): string {
     .trim();
 }
 
-// Precompute normalized trick names sorted longest-first to avoid partial matches
 const TRICK_NAME_INDEX: Array<{ trick: TrickItem; normalized: string }> = TRICKS_DATA.map(
   (trick) => ({
     trick,
@@ -55,19 +49,12 @@ const TRICK_NAME_INDEX: Array<{ trick: TrickItem; normalized: string }> = TRICKS
   .sort((a, b) => b.normalized.length - a.normalized.length);
 
 export function matchTrickFromTitle(title: string): {
-  confidence: 'day_n' | 'name' | 'conflict' | 'choose';
+  confidence: 'name' | 'choose';
   suggestedTrickId: number | null;
-  dayNSuggestedTrick: TrickItem | null;
-  nameSuggestedTrick: TrickItem | null;
+  dayLabel: string | null;
 } {
-  const dayMatch = title.match(/\b(?:day|trick|dia|manobra)\s*#?\s*(\d{1,4})\b/i);
-  let dayTrick: TrickItem | null = null;
-  if (dayMatch && dayMatch[1]) {
-    const num = Number(dayMatch[1]);
-    if (num >= 1 && num <= TRICKS_DATA.length) {
-      dayTrick = trickById.get(num) ?? null;
-    }
-  }
+  const dayMatch = title.match(/\b((?:day|trick|dia|manobra)\s*#?\s*\d{1,4})\b/i);
+  const dayLabel = dayMatch && dayMatch[1] ? dayMatch[1].trim() : null;
 
   // If title has "Day N / Trick Name 🛹 ...", extract the trick segment before hashtags/emojis
   const slashSegmentMatch = title.match(
@@ -93,46 +80,18 @@ export function matchTrickFromTitle(title: string): {
     }
   }
 
-  if (dayTrick && nameTrick) {
-    if (dayTrick.id === nameTrick.id) {
-      return {
-        confidence: 'day_n',
-        suggestedTrickId: dayTrick.id,
-        dayNSuggestedTrick: dayTrick,
-        nameSuggestedTrick: nameTrick,
-      };
-    }
-    return {
-      confidence: 'conflict',
-      suggestedTrickId: null,
-      dayNSuggestedTrick: dayTrick,
-      nameSuggestedTrick: nameTrick,
-    };
-  }
-
-  if (dayTrick) {
-    return {
-      confidence: 'day_n',
-      suggestedTrickId: dayTrick.id,
-      dayNSuggestedTrick: dayTrick,
-      nameSuggestedTrick: null,
-    };
-  }
-
   if (nameTrick) {
     return {
       confidence: 'name',
       suggestedTrickId: nameTrick.id,
-      dayNSuggestedTrick: null,
-      nameSuggestedTrick: nameTrick,
+      dayLabel,
     };
   }
 
   return {
     confidence: 'choose',
     suggestedTrickId: null,
-    dayNSuggestedTrick: null,
-    nameSuggestedTrick: null,
+    dayLabel,
   };
 }
 
@@ -206,10 +165,9 @@ export async function analyzeBulkLinks(
         platform: 'other',
         thumbnailUrl: null,
         title: null,
+        dayLabel: null,
         confidence: 'rejected',
         selectedTrickId: null,
-        dayNSuggestedTrick: null,
-        nameSuggestedTrick: null,
         rejectReason:
           msg === 'INSTAGRAM_STORY_NOT_ALLOWED' ? 'STORY_NOT_ALLOWED' : 'INVALID_URL',
         startInput: '',
@@ -231,10 +189,9 @@ export async function analyzeBulkLinks(
     const embedInfo = getVideoEmbedInfo(url, platform);
     let thumbnailUrl = embedInfo.thumbnailUrl;
     let title: string | null = null;
+    let dayLabel: string | null = null;
     let confidence: BulkMatchConfidence = 'choose';
     let selectedTrickId: number | null = null;
-    let dayNSuggestedTrick: TrickItem | null = null;
-    let nameSuggestedTrick: TrickItem | null = null;
 
     if (platform === 'youtube') {
       const oembed = await fetchYoutubeOEmbed(url);
@@ -246,8 +203,7 @@ export async function analyzeBulkLinks(
         const matched = matchTrickFromTitle(title);
         confidence = matched.confidence;
         selectedTrickId = matched.suggestedTrickId;
-        dayNSuggestedTrick = matched.dayNSuggestedTrick;
-        nameSuggestedTrick = matched.nameSuggestedTrick;
+        dayLabel = matched.dayLabel;
       }
     }
 
@@ -265,10 +221,9 @@ export async function analyzeBulkLinks(
       platform,
       thumbnailUrl,
       title,
+      dayLabel,
       confidence,
       selectedTrickId,
-      dayNSuggestedTrick,
-      nameSuggestedTrick,
       rejectReason: null,
       startInput: '',
       endInput: '',
