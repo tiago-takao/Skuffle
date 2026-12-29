@@ -876,5 +876,6 @@ export const pt: TranslationDict = {
     commentsTitle: (count) => `Comentários (${count})`,
     bestPlatformTip:
       'Dica: links do YouTube Shorts ou TikTok tocam automaticamente no feed.',
+    newBadge: 'Novo',
   },
 };

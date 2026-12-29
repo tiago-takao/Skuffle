@@ -38,7 +38,10 @@ interface ImmersiveFeedCardProps {
   onOpenUserDeck: (profile: VideoAuthorProfile) => void;
   onOpenComments: (video: TrickVideoItem) => void;
   onOpenReport: (video: TrickVideoItem) => void;
+  onViewed?: (videoId: string) => void;
 }
+
+const VIEW_THRESHOLD_MS = 2000;
 
 export const ImmersiveFeedCard: React.FC<ImmersiveFeedCardProps> = ({
   video,
@@ -55,6 +58,7 @@ export const ImmersiveFeedCard: React.FC<ImmersiveFeedCardProps> = ({
   onOpenUserDeck,
   onOpenComments,
   onOpenReport,
+  onViewed,
 }) => {
   const { t, getLevelName } = useLanguage();
   const { getEffectiveLevel } = useCommunityLevels();
@@ -136,6 +140,18 @@ export const ImmersiveFeedCard: React.FC<ImmersiveFeedCardProps> = ({
     }
     sendYtCommand(soundEnabled ? 'unMute' : 'mute');
   }, [soundEnabled, isActive, iframeLoaded, resolvedPlatform]);
+
+  // 2-second minimum active view threshold (excludes own videos; Instagram requires manualPlay)
+  useEffect(() => {
+    if (!isActive || !userId || !onViewed || video.user_id === userId) return;
+    if (resolvedPlatform === 'instagram' && !manualPlay) return;
+
+    const timer = setTimeout(() => {
+      onViewed(video.id);
+    }, VIEW_THRESHOLD_MS);
+
+    return () => clearTimeout(timer);
+  }, [isActive, userId, onViewed, video.id, video.user_id, resolvedPlatform, manualPlay]);
 
   const handleToggleLike = async (forceLikeOnly = false) => {
     if (!userId) {
@@ -376,6 +392,11 @@ export const ImmersiveFeedCard: React.FC<ImmersiveFeedCardProps> = ({
 
         {/* Bottom-left: Identity + Trick Info */}
         <div className="absolute left-3 right-16 bottom-4 z-30 flex flex-col gap-2">
+          {video.is_unseen && (
+            <span className="self-start text-[0.62rem] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/90 text-black">
+              {t.immersiveFeed.newBadge}
+            </span>
+          )}
           <SkaterIdentityBadge
             username={authorProfile.username}
             displayName={authorProfile.display_name}

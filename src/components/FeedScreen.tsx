@@ -4,6 +4,8 @@ import {
   addVideoComment,
   deleteVideoComment,
   fetchFeedVideos,
+  markTrickVideosViewed,
+  type FeedCursor,
   type FeedMode,
   type TrickVideoItem,
   type UserProofVideo,
@@ -70,6 +72,38 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const slideRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const snapshotAtRef = useRef<string>(new Date().toISOString());
+  const nextCursorRef = useRef<FeedCursor | null>(null);
+  const pendingViewsRef = useRef<Set<string>>(new Set());
+
+  const flushViewedVideos = useCallback(() => {
+    if (!userId || pendingViewsRef.current.size === 0) return;
+    const batch = Array.from(pendingViewsRef.current);
+    pendingViewsRef.current.clear();
+    markTrickVideosViewed(batch);
+  }, [userId]);
+
+  const queueViewedVideo = useCallback(
+    (videoId: string) => {
+      if (!userId) return;
+      pendingViewsRef.current.add(videoId);
+    },
+    [userId]
+  );
+
+  useEffect(() => {
+    if (!userId) return;
+    const iv = setInterval(flushViewedVideos, 4000);
+    const onVisChange = () => {
+      if (document.visibilityState === 'hidden') flushViewedVideos();
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener('visibilitychange', onVisChange);
+      flushViewedVideos();
+    };
+  }, [userId, flushViewedVideos]);
 
   // Bottom-half Comments Drawer
   const [commentsVideoId, setCommentsVideoId] = useState<string | null>(null);
@@ -172,6 +206,8 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
     setErrorMsg(null);
     setActiveIndex(0);
     setWindowCenter(0);
+    snapshotAtRef.current = new Date().toISOString();
+    nextCursorRef.current = null;
     try {
       const res = await fetchFeedVideos({
         mode,
@@ -179,9 +215,12 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
         friendIds,
         limit: PAGE_SIZE,
         offset: 0,
+        snapshotAt: snapshotAtRef.current,
+        cursor: null,
       });
       setItems(res.items);
       setHasMore(res.hasMore);
+      nextCursorRef.current = res.nextCursor;
       if (containerRef.current) {
         containerRef.current.scrollTop = 0;
       }
@@ -206,6 +245,8 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
         friendIds,
         limit: PAGE_SIZE,
         offset: items.length,
+        snapshotAt: snapshotAtRef.current,
+        cursor: nextCursorRef.current,
       });
       setItems((prev) => {
         const seen = new Set(prev.map((x) => x.id));
@@ -216,6 +257,7 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
         return merged;
       });
       setHasMore(res.hasMore);
+      nextCursorRef.current = res.nextCursor;
     } catch {
       setErrorMsg(t.feed.loadError);
     } finally {
@@ -505,6 +547,7 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({
                   setCommentError(null);
                 }}
                 onOpenReport={(vid) => setReportingVideo(vid)}
+                onViewed={queueViewedVideo}
               />
             </div>
           ))}

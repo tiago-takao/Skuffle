@@ -875,5 +875,6 @@ export const en: TranslationDict = {
     commentsTitle: (count) => `Comments (${count})`,
     bestPlatformTip:
       'Tip: YouTube Shorts or TikTok links autoplay smoothly in the feed.',
+    newBadge: 'New',
   },
 };

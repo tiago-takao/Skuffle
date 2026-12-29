@@ -775,5 +775,6 @@ export interface TranslationDict {
     viewOnPlatform: (platform: string) => string;
     commentsTitle: (count: number) => string;
     bestPlatformTip: string;
+    newBadge: string;
   };
 }

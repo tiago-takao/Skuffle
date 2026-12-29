@@ -89,6 +89,7 @@ export interface TrickVideoItem {
   likes_count: number;
   liked_by_me: boolean;
   comments: TrickVideoComment[];
+  is_unseen?: boolean;
 }
 
 export interface UserProofVideo {
@@ -489,15 +490,73 @@ export async function fetchTrickVideos(
 
 export type FeedMode = 'all' | 'friends';
 
+export interface FeedCursor {
+  bucket: number;
+  sortTs: string;
+  id: string;
+}
+
+export async function markTrickVideosViewed(videoIds: string[]): Promise<void> {
+  if (!videoIds || videoIds.length === 0) return;
+  try {
+    await supabase.rpc('mark_trick_videos_viewed', {
+      p_video_ids: Array.from(new Set(videoIds)),
+    });
+  } catch {
+    // Non-blocking: falha de marcação nunca trava o feed
+  }
+}
+
 export async function fetchFeedVideos(params: {
   mode: FeedMode;
   userId?: string | null;
   friendIds?: string[];
   limit?: number;
   offset?: number;
-}): Promise<{ items: TrickVideoItem[]; hasMore: boolean }> {
+  snapshotAt?: string;
+  cursor?: FeedCursor | null;
+}): Promise<{ items: TrickVideoItem[]; hasMore: boolean; nextCursor: FeedCursor | null }> {
   const limit = params.limit ?? 20;
   const offset = params.offset ?? 0;
+
+  if (params.userId) {
+    const { data, error } = await supabase.rpc('get_feed_videos_for_user', {
+      p_mode: params.mode,
+      p_friend_ids: params.friendIds || [],
+      p_snapshot_at: params.snapshotAt || new Date().toISOString(),
+      p_limit: limit + 1,
+      p_cursor_bucket: params.cursor ? params.cursor.bucket : null,
+      p_cursor_sort_ts: params.cursor ? params.cursor.sortTs : null,
+      p_cursor_id: params.cursor ? params.cursor.id : null,
+    });
+
+    if (error) throw error;
+
+    const rows =
+      (data as Array<
+        RawTrickVideoRow & {
+          is_unseen: boolean;
+          sort_bucket: number;
+          sort_ts: string;
+        }
+      >) || [];
+
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const enriched = await enrichTrickVideos(pageRows, params.userId);
+    const unseenMap = new Map<string, boolean>(pageRows.map((r) => [r.id, r.is_unseen]));
+    const items = enriched.map((item) => ({
+      ...item,
+      is_unseen: unseenMap.get(item.id) ?? false,
+    }));
+
+    const last = pageRows.length > 0 ? pageRows[pageRows.length - 1] : null;
+    const nextCursor: FeedCursor | null = last
+      ? { bucket: last.sort_bucket, sortTs: last.sort_ts, id: last.id }
+      : null;
+
+    return { items, hasMore, nextCursor };
+  }
 
   let query = supabase
     .from('trick_videos')
@@ -507,11 +566,7 @@ export async function fetchFeedVideos(params: {
     .in('status', COUNTING_VIDEO_STATUSES);
 
   if (params.mode === 'friends') {
-    if (!params.userId) {
-      return { items: [], hasMore: false };
-    }
-    const allowedIds = Array.from(new Set([params.userId, ...(params.friendIds || [])]));
-    query = query.in('user_id', allowedIds);
+    return { items: [], hasMore: false, nextCursor: null };
   }
 
   const { data: videosRaw, error } = await query
@@ -525,7 +580,7 @@ export async function fetchFeedVideos(params: {
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
   const items = await enrichTrickVideos(pageRows, params.userId);
 
-  return { items, hasMore };
+  return { items, hasMore, nextCursor: null };
 }
 
 const VIDEO_SELECT_COLS =
