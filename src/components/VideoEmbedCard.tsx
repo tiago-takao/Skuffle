@@ -1,12 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
-import { getVideoEmbedInfo, type VideoPlatform } from '../data/trickVideos';
+import {
+  formatSecondsToTimestamp,
+  getVideoEmbedInfo,
+  isOpaqueShareUrl,
+  resolveShareVideoUrl,
+  type VideoPlatform,
+} from '../data/trickVideos';
 import { useLanguage } from '../i18n';
 
 interface VideoEmbedCardProps {
   videoUrl: string;
   platform: VideoPlatform;
   compact?: boolean;
+  startSeconds?: number | null;
+  endSeconds?: number | null;
 }
 
 const PLATFORM_BADGE_STYLES: Record<VideoPlatform, string> = {
@@ -27,23 +35,82 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
   videoUrl,
   platform,
   compact = false,
+  startSeconds = null,
+  endSeconds = null,
 }) => {
   const { lang, t } = useLanguage();
   const [isPlaying, setIsPlaying] = useState(false);
   const [embedFailed, setEmbedFailed] = useState(false);
-  const { embedUrl, thumbnailUrl, hostname } = getVideoEmbedInfo(videoUrl, platform);
-  const platformLabel = t.proofVideos.platformLabels[platform];
+  const [resolvedUrl, setResolvedUrl] = useState<string>(videoUrl);
+  const [resolvedPlatform, setResolvedPlatform] = useState<VideoPlatform>(platform);
 
-  const canEmbed = Boolean(embedUrl) && !embedFailed;
+  useEffect(() => {
+    setResolvedUrl(videoUrl);
+    setResolvedPlatform(platform);
+    setIsPlaying(false);
+    setEmbedFailed(false);
+
+    const initialInfo = getVideoEmbedInfo(videoUrl, platform);
+    if (!initialInfo.embedUrl && isOpaqueShareUrl(videoUrl, platform)) {
+      let active = true;
+      resolveShareVideoUrl(videoUrl).then((res) => {
+        if (!active || !res) return;
+        setResolvedUrl(res.resolvedUrl);
+        setResolvedPlatform(res.platform);
+      });
+      return () => {
+        active = false;
+      };
+    }
+  }, [videoUrl, platform]);
+
+  const { embedUrl: baseEmbedUrl, thumbnailUrl, hostname } = getVideoEmbedInfo(
+    resolvedUrl,
+    resolvedPlatform
+  );
+  const platformLabel = t.proofVideos.platformLabels[resolvedPlatform];
+
+  let finalEmbedUrl = baseEmbedUrl;
+  if (finalEmbedUrl && resolvedPlatform === 'youtube') {
+    const params = new URLSearchParams();
+    params.set('autoplay', '1');
+    if (typeof startSeconds === 'number' && startSeconds >= 0) {
+      params.set('start', String(startSeconds));
+    }
+    if (typeof endSeconds === 'number' && endSeconds > 0) {
+      params.set('end', String(endSeconds));
+    }
+    finalEmbedUrl = `${finalEmbedUrl}?${params.toString()}`;
+  }
+
+  const canEmbed = Boolean(finalEmbedUrl) && !embedFailed;
   const playLabel = lang === 'pt' ? 'Assistir vídeo' : 'Play video';
+
+  const hasTimestamp =
+    (typeof startSeconds === 'number' && startSeconds >= 0) ||
+    (typeof endSeconds === 'number' && endSeconds > 0);
+  const startLabel =
+    typeof startSeconds === 'number' && startSeconds >= 0
+      ? formatSecondsToTimestamp(startSeconds)
+      : '00:00';
+  const endLabel =
+    typeof endSeconds === 'number' && endSeconds > 0
+      ? formatSecondsToTimestamp(endSeconds)
+      : null;
 
   return (
     <div className="w-full flex flex-col gap-2">
-      {canEmbed && embedUrl ? (
+      {hasTimestamp && (
+        <div className="inline-flex items-center gap-1.5 self-start text-[0.7rem] font-semibold px-2.5 py-0.5 rounded-full border border-amber-400/40 bg-amber-400/10 text-amber-300">
+          ⏱️ {t.proofVideos.trickAtTimestamp(startLabel, endLabel)}
+        </div>
+      )}
+
+      {canEmbed && finalEmbedUrl ? (
         isPlaying ? (
           <div
             className={`w-full overflow-hidden rounded-xl border border-border bg-black ${
-              platform === 'youtube'
+              resolvedPlatform === 'youtube'
                 ? compact
                   ? 'aspect-video max-h-[240px]'
                   : 'aspect-video'
@@ -53,7 +120,7 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
             }`}
           >
             <iframe
-              src={embedUrl}
+              src={finalEmbedUrl}
               title={`${platformLabel} video`}
               className="w-full h-full border-0"
               loading="lazy"
@@ -68,7 +135,7 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
             type="button"
             onClick={() => setIsPlaying(true)}
             className={`relative w-full overflow-hidden rounded-xl border border-border bg-black group text-left ${
-              platform === 'youtube'
+              resolvedPlatform === 'youtube'
                 ? compact
                   ? 'aspect-video max-h-[220px]'
                   : 'aspect-video'
@@ -86,7 +153,7 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
               />
             )}
             <div
-              className={`absolute inset-0 bg-gradient-to-br ${PLATFORM_COVER_BG[platform]} flex flex-col items-center justify-center gap-2 p-4`}
+              className={`absolute inset-0 bg-gradient-to-br ${PLATFORM_COVER_BG[resolvedPlatform]} flex flex-col items-center justify-center gap-2 p-4`}
             >
               <span className="w-12 h-12 rounded-full bg-primary text-black flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
                 <Play className="w-5 h-5 fill-current ml-0.5" />
@@ -101,14 +168,14 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
         <div className="w-full rounded-xl border border-border bg-card px-3 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span
-              className={`text-[0.68rem] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${PLATFORM_BADGE_STYLES[platform]}`}
+              className={`text-[0.68rem] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${PLATFORM_BADGE_STYLES[resolvedPlatform]}`}
             >
               {platformLabel}
             </span>
             <span className="text-xs text-muted-foreground truncate">{hostname}</span>
           </div>
           <a
-            href={videoUrl}
+            href={resolvedUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="text-xs font-semibold text-primary hover:underline shrink-0"
@@ -121,12 +188,12 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
       {canEmbed && (
         <div className="flex items-center justify-between gap-2 text-[0.72rem]">
           <span
-            className={`font-semibold px-2 py-0.5 rounded-full border ${PLATFORM_BADGE_STYLES[platform]}`}
+            className={`font-semibold px-2 py-0.5 rounded-full border ${PLATFORM_BADGE_STYLES[resolvedPlatform]}`}
           >
             {platformLabel}
           </span>
           <a
-            href={videoUrl}
+            href={resolvedUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="text-muted-foreground hover:text-primary hover:underline truncate"

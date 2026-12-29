@@ -267,7 +267,13 @@ export const TrickVideoCard: React.FC<TrickVideoCardProps> = ({
         </form>
       )}
 
-      <VideoEmbedCard videoUrl={video.video_url} platform={video.platform} compact />
+      <VideoEmbedCard
+        videoUrl={video.video_url}
+        platform={video.platform}
+        startSeconds={video.start_seconds}
+        endSeconds={video.end_seconds}
+        compact
+      />
 
       {/* Like & Comments Bar */}
       <div className="flex items-center gap-3 flex-wrap pt-1 border-t border-border/60">

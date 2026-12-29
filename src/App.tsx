@@ -1526,8 +1526,20 @@ export default function App() {
   }, [isAdmin, feedRevision]);
 
   const handleSaveProofVideo = useCallback(
-    async (trick: TrickItem, effectiveLevel: TrickLevel, url: string) => {
-      const saved = await saveProofVideo(trick, effectiveLevel, url);
+    async (
+      trick: TrickItem,
+      effectiveLevel: TrickLevel,
+      url: string,
+      startSeconds?: number | null,
+      endSeconds?: number | null
+    ) => {
+      const saved = await saveProofVideo(
+        trick,
+        effectiveLevel,
+        url,
+        startSeconds,
+        endSeconds
+      );
       setFeedRevision((r) => r + 1);
       return saved;
     },
@@ -1535,8 +1547,20 @@ export default function App() {
   );
 
   const handleSaveConsistencyVideo = useCallback(
-    async (trick: TrickItem, effectiveLevel: TrickLevel, url: string) => {
-      const saved = await saveConsistencyVideo(trick, effectiveLevel, url);
+    async (
+      trick: TrickItem,
+      effectiveLevel: TrickLevel,
+      url: string,
+      startSeconds?: number | null,
+      endSeconds?: number | null
+    ) => {
+      const saved = await saveConsistencyVideo(
+        trick,
+        effectiveLevel,
+        url,
+        startSeconds,
+        endSeconds
+      );
       setFeedRevision((r) => r + 1);
       return saved;
     },

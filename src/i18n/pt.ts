@@ -482,6 +482,14 @@ export const pt: TranslationDict = {
     linkSaved: 'Vídeo salvo e manobra marcada como mandada!',
     linkRemoved: 'Vídeo removido e manobra desmarcada.',
     invalidUrlError: 'Cole um link válido começando com http:// ou https://.',
+    storyNotAllowedError:
+      'Story não funciona como comprovação — posta como reel/post e cola o link dele.',
+    startTimeLabel: 'Começa em (mm:ss)',
+    endTimeLabel: 'Termina em (mm:ss)',
+    invalidTimestampError: 'Use o formato mm:ss (ex.: 01:25).',
+    invalidTimeRangeError: 'O tempo de fim deve ser maior que o de início.',
+    trickAtTimestamp: (start, end) =>
+      end ? `A manobra está em ${start} – ${end}` : `A manobra está em ${start}`,
     saveError: 'Não foi possível salvar o link. Tente novamente.',
     loginToPost: 'Entre na sua conta para enviar seu vídeo de comprovação.',
     searchByUserPlaceholder: 'Buscar por @usuário...',

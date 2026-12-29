@@ -188,6 +188,8 @@ export const AdminValidationQueue: React.FC<AdminValidationQueueProps> = ({
                 <VideoEmbedCard
                   videoUrl={video.video_url}
                   platform={video.platform}
+                  startSeconds={video.start_seconds}
+                  endSeconds={video.end_seconds}
                   compact
                 />
 

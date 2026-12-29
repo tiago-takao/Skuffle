@@ -214,7 +214,9 @@ export function useUserDeck() {
     async (
       trick: TrickItem,
       effectiveLevel: TrickLevel,
-      rawUrl: string
+      rawUrl: string,
+      startSeconds?: number | null,
+      endSeconds?: number | null
     ): Promise<UserProofVideo> => {
       if (!user) throw new Error('AUTH_REQUIRED');
       setBusyTrickId(trick.id);
@@ -225,6 +227,8 @@ export function useUserDeck() {
           effectiveLevel,
           rawUrl,
           videoType: 'proof',
+          startSeconds,
+          endSeconds,
         });
         await loadDeck(user.id);
         return saved;
@@ -239,7 +243,9 @@ export function useUserDeck() {
     async (
       trick: TrickItem,
       effectiveLevel: TrickLevel,
-      rawUrl: string
+      rawUrl: string,
+      startSeconds?: number | null,
+      endSeconds?: number | null
     ): Promise<UserProofVideo> => {
       if (!user) throw new Error('AUTH_REQUIRED');
       setBusyTrickId(trick.id);
@@ -250,6 +256,8 @@ export function useUserDeck() {
           effectiveLevel,
           rawUrl,
           videoType: 'consistency',
+          startSeconds,
+          endSeconds,
         });
         await loadDeck(user.id);
         return saved;

@@ -418,6 +418,12 @@ export interface TranslationDict {
     linkSaved: string;
     linkRemoved: string;
     invalidUrlError: string;
+    storyNotAllowedError: string;
+    startTimeLabel: string;
+    endTimeLabel: string;
+    invalidTimestampError: string;
+    invalidTimeRangeError: string;
+    trickAtTimestamp: (start: string, end?: string | null) => string;
     saveError: string;
     loginToPost: string;
     searchByUserPlaceholder: string;

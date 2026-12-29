@@ -384,6 +384,8 @@ export const DeckView: React.FC<DeckViewProps> = ({
                       <VideoEmbedCard
                         videoUrl={proof.video_url}
                         platform={proof.platform}
+                        startSeconds={proof.start_seconds}
+                        endSeconds={proof.end_seconds}
                         compact
                       />
                     )}

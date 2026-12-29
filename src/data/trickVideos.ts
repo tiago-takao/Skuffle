@@ -31,6 +31,8 @@ export interface TrickVideoItem {
   status: VideoStatus;
   consistency_hits: number | null;
   rejection_reason: string | null;
+  start_seconds: number | null;
+  end_seconds: number | null;
   created_at: string;
   updated_at: string;
   author?: VideoAuthorProfile;
@@ -48,6 +50,8 @@ export interface UserProofVideo {
   status: VideoStatus;
   consistency_hits: number | null;
   rejection_reason: string | null;
+  start_seconds: number | null;
+  end_seconds: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -102,10 +106,104 @@ export function validateAndParseVideoUrl(rawUrl: string): {
     throw new Error('INVALID_URL');
   }
 
+  const platform = detectVideoPlatform(parsed.hostname);
+  if (platform === 'instagram' && parsed.pathname.toLowerCase().includes('/stories/')) {
+    throw new Error('INSTAGRAM_STORY_NOT_ALLOWED');
+  }
+
   return {
     url: parsed.toString(),
-    platform: detectVideoPlatform(parsed.hostname),
+    platform,
   };
+}
+
+export function isOpaqueShareUrl(rawUrl: string, platform: VideoPlatform): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (platform === 'instagram') {
+      return !/^\/(?:share\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/.test(parsed.pathname);
+    }
+    if (platform === 'tiktok') {
+      return !/\/video\/(\d+)/.test(parsed.pathname);
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export interface ResolvedShareVideo {
+  resolvedUrl: string;
+  platform: VideoPlatform;
+  embedId: string;
+}
+
+const resolvedShareCache = new Map<string, ResolvedShareVideo | null>();
+
+export async function resolveShareVideoUrl(
+  rawUrl: string
+): Promise<ResolvedShareVideo | null> {
+  if (resolvedShareCache.has(rawUrl)) {
+    return resolvedShareCache.get(rawUrl) ?? null;
+  }
+  try {
+    const { data, error } = await supabase.functions.invoke('resolve-video-url', {
+      body: { url: rawUrl },
+    });
+    if (
+      !error &&
+      data &&
+      (data as { ok?: boolean }).ok &&
+      (data as { embedId?: string }).embedId &&
+      (data as { resolvedUrl?: string }).resolvedUrl
+    ) {
+      const result: ResolvedShareVideo = {
+        resolvedUrl: (data as { resolvedUrl: string }).resolvedUrl,
+        platform: (data as { platform: VideoPlatform }).platform,
+        embedId: (data as { embedId: string }).embedId,
+      };
+      resolvedShareCache.set(rawUrl, result);
+      return result;
+    }
+  } catch {
+    // Fallback to original URL
+  }
+  resolvedShareCache.set(rawUrl, null);
+  return null;
+}
+
+export function parseTimestampToSeconds(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  if (/^\d+$/.test(trimmed)) {
+    const secs = Number(trimmed);
+    return Number.isFinite(secs) && secs >= 0 ? secs : null;
+  }
+
+  const parts = trimmed.split(':');
+  if (parts.length < 2 || parts.length > 3) {
+    throw new Error('INVALID_TIMESTAMP');
+  }
+  if (!parts.every((p) => /^\d{1,3}$/.test(p))) {
+    throw new Error('INVALID_TIMESTAMP');
+  }
+  const nums = parts.map(Number);
+  if (parts.length === 2) {
+    const [m, s] = nums;
+    if (s >= 60) throw new Error('INVALID_TIMESTAMP');
+    return m * 60 + s;
+  }
+  const [h, m, s] = nums;
+  if (m >= 60 || s >= 60) throw new Error('INVALID_TIMESTAMP');
+  return h * 3600 + m * 60 + s;
+}
+
+export function formatSecondsToTimestamp(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 export function getVideoEmbedInfo(
@@ -177,7 +275,7 @@ export async function fetchUserAllVideos(
   const { data, error } = await supabase
     .from('trick_videos')
     .select(
-      'id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, created_at, updated_at'
+      'id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, start_seconds, end_seconds, created_at, updated_at'
     )
     .eq('user_id', userId)
     .order('created_at', { ascending: false });
@@ -209,6 +307,8 @@ type RawTrickVideoRow = {
   status: VideoStatus;
   consistency_hits: number | null;
   rejection_reason: string | null;
+  start_seconds: number | null;
+  end_seconds: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -297,7 +397,7 @@ export async function fetchTrickVideos(
   const { data: videosRaw, error: videosError } = await supabase
     .from('trick_videos')
     .select(
-      'id, user_id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, created_at, updated_at'
+      'id, user_id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, start_seconds, end_seconds, created_at, updated_at'
     )
     .eq('trick_id', trickId)
     .eq('status', 'approved')
@@ -322,7 +422,7 @@ export async function fetchFeedVideos(params: {
   let query = supabase
     .from('trick_videos')
     .select(
-      'id, user_id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, created_at, updated_at'
+      'id, user_id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, start_seconds, end_seconds, created_at, updated_at'
     )
     .eq('status', 'approved');
 
@@ -349,15 +449,33 @@ export async function fetchFeedVideos(params: {
 }
 
 const VIDEO_SELECT_COLS =
-  'id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, created_at, updated_at';
+  'id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, start_seconds, end_seconds, created_at, updated_at';
 
 export async function submitTrickVideo(params: {
   trick: TrickItem;
   effectiveLevel: TrickLevel;
   rawUrl: string;
   videoType: VideoType;
+  startSeconds?: number | null;
+  endSeconds?: number | null;
 }): Promise<UserProofVideo> {
-  const { url, platform } = validateAndParseVideoUrl(params.rawUrl);
+  const parsed = validateAndParseVideoUrl(params.rawUrl);
+  let url = parsed.url;
+  let platform = parsed.platform;
+
+  const startSec = params.startSeconds ?? null;
+  const endSec = params.endSeconds ?? null;
+  if (startSec !== null && endSec !== null && endSec <= startSec) {
+    throw new Error('INVALID_TIME_RANGE');
+  }
+
+  if (isOpaqueShareUrl(url, platform)) {
+    const resolved = await resolveShareVideoUrl(url);
+    if (resolved) {
+      url = resolved.resolvedUrl;
+      platform = resolved.platform;
+    }
+  }
 
   const {
     data: { user },
@@ -394,6 +512,8 @@ export async function submitTrickVideo(params: {
         video_url: url,
         platform,
         video_type: params.videoType,
+        start_seconds: startSec,
+        end_seconds: endSec,
       })
       .eq('id', existingId)
       .select(VIDEO_SELECT_COLS)
@@ -409,6 +529,8 @@ export async function submitTrickVideo(params: {
         video_url: url,
         platform,
         video_type: params.videoType,
+        start_seconds: startSec,
+        end_seconds: endSec,
       })
       .select(VIDEO_SELECT_COLS)
       .single();
@@ -478,7 +600,7 @@ export async function fetchPendingValidationVideos(): Promise<TrickVideoItem[]> 
   const { data, error } = await supabase
     .from('trick_videos')
     .select(
-      'id, user_id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, created_at, updated_at'
+      'id, user_id, trick_id, video_url, platform, video_type, status, consistency_hits, rejection_reason, start_seconds, end_seconds, created_at, updated_at'
     )
     .eq('status', 'pending')
     .order('created_at', { ascending: true });

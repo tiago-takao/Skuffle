@@ -3,6 +3,8 @@ import { LEVEL_STYLES, type TrickItem, type TrickLevel } from '../data/tricks';
 import { useCommunityLevels } from '../data/communityLevels';
 import {
   fetchTrickVideos,
+  formatSecondsToTimestamp,
+  parseTimestampToSeconds,
   type TrickVideoItem,
   type UserProofVideo,
 } from '../data/trickVideos';
@@ -27,12 +29,16 @@ interface TrickDetailModalProps {
   onSaveProofVideo: (
     trick: TrickItem,
     effectiveLevel: TrickLevel,
-    url: string
+    url: string,
+    startSeconds?: number | null,
+    endSeconds?: number | null
   ) => Promise<UserProofVideo>;
   onSaveConsistencyVideo: (
     trick: TrickItem,
     effectiveLevel: TrickLevel,
-    url: string
+    url: string,
+    startSeconds?: number | null,
+    endSeconds?: number | null
   ) => Promise<UserProofVideo>;
   onRemoveProofVideo: (trickId: number) => Promise<void>;
   onOpenAuth: () => void;
@@ -57,6 +63,8 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
   const isLoggedIn = Boolean(userId);
 
   const [urlInput, setUrlInput] = useState('');
+  const [startInput, setStartInput] = useState('');
+  const [endInput, setEndInput] = useState('');
   const [savingUrl, setSavingUrl] = useState(false);
   const [removingUrl, setRemovingUrl] = useState(false);
   const [urlFeedback, setUrlFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(
@@ -64,6 +72,8 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
   );
 
   const [consistencyInput, setConsistencyInput] = useState('');
+  const [consistencyStartInput, setConsistencyStartInput] = useState('');
+  const [consistencyEndInput, setConsistencyEndInput] = useState('');
   const [savingConsistency, setSavingConsistency] = useState(false);
   const [consistencyFeedback, setConsistencyFeedback] = useState<{
     type: 'ok' | 'err';
@@ -90,15 +100,48 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
   useEffect(() => {
     if (isOpen && trick) {
       setUrlInput(myProofVideo?.video_url || '');
+      setStartInput(
+        typeof myProofVideo?.start_seconds === 'number'
+          ? formatSecondsToTimestamp(myProofVideo.start_seconds)
+          : ''
+      );
+      setEndInput(
+        typeof myProofVideo?.end_seconds === 'number'
+          ? formatSecondsToTimestamp(myProofVideo.end_seconds)
+          : ''
+      );
       setUrlFeedback(null);
       setConsistencyInput(
         myConsistencyVideo?.status === 'pending' ? myConsistencyVideo.video_url : ''
+      );
+      setConsistencyStartInput(
+        myConsistencyVideo?.status === 'pending' &&
+          typeof myConsistencyVideo?.start_seconds === 'number'
+          ? formatSecondsToTimestamp(myConsistencyVideo.start_seconds)
+          : ''
+      );
+      setConsistencyEndInput(
+        myConsistencyVideo?.status === 'pending' &&
+          typeof myConsistencyVideo?.end_seconds === 'number'
+          ? formatSecondsToTimestamp(myConsistencyVideo.end_seconds)
+          : ''
       );
       setConsistencyFeedback(null);
       setSearchUser('');
       loadVideos();
     }
-  }, [isOpen, trick, myProofVideo?.video_url, myConsistencyVideo?.video_url, myConsistencyVideo?.status, loadVideos]);
+  }, [
+    isOpen,
+    trick,
+    myProofVideo?.video_url,
+    myProofVideo?.start_seconds,
+    myProofVideo?.end_seconds,
+    myConsistencyVideo?.video_url,
+    myConsistencyVideo?.status,
+    myConsistencyVideo?.start_seconds,
+    myConsistencyVideo?.end_seconds,
+    loadVideos,
+  ]);
 
   const filteredVideos = useMemo(() => {
     const q = searchUser.trim().toLowerCase().replace(/^@/, '');
@@ -151,13 +194,24 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
     setSavingUrl(true);
     setUrlFeedback(null);
     try {
-      await onSaveProofVideo(trick, effectiveLevel, urlInput);
+      const startSec = parseTimestampToSeconds(startInput);
+      const endSec = parseTimestampToSeconds(endInput);
+      if (startSec !== null && endSec !== null && endSec <= startSec) {
+        throw new Error('INVALID_TIME_RANGE');
+      }
+      await onSaveProofVideo(trick, effectiveLevel, urlInput, startSec, endSec);
       setUrlFeedback({ type: 'ok', text: t.deckGame.proofSubmittedPending });
       await loadVideos();
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg === 'AUTH_REQUIRED') {
         onOpenAuth();
+      } else if (msg === 'INSTAGRAM_STORY_NOT_ALLOWED') {
+        setUrlFeedback({ type: 'err', text: t.proofVideos.storyNotAllowedError });
+      } else if (msg === 'INVALID_TIMESTAMP') {
+        setUrlFeedback({ type: 'err', text: t.proofVideos.invalidTimestampError });
+      } else if (msg === 'INVALID_TIME_RANGE') {
+        setUrlFeedback({ type: 'err', text: t.proofVideos.invalidTimeRangeError });
       } else if (msg === 'INVALID_URL') {
         setUrlFeedback({ type: 'err', text: t.proofVideos.invalidUrlError });
       } else {
@@ -177,13 +231,30 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
     setSavingConsistency(true);
     setConsistencyFeedback(null);
     try {
-      await onSaveConsistencyVideo(trick, effectiveLevel, consistencyInput);
+      const startSec = parseTimestampToSeconds(consistencyStartInput);
+      const endSec = parseTimestampToSeconds(consistencyEndInput);
+      if (startSec !== null && endSec !== null && endSec <= startSec) {
+        throw new Error('INVALID_TIME_RANGE');
+      }
+      await onSaveConsistencyVideo(
+        trick,
+        effectiveLevel,
+        consistencyInput,
+        startSec,
+        endSec
+      );
       setConsistencyFeedback({ type: 'ok', text: t.deckGame.consistencySubmitted });
       await loadVideos();
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg === 'AUTH_REQUIRED') {
         onOpenAuth();
+      } else if (msg === 'INSTAGRAM_STORY_NOT_ALLOWED') {
+        setConsistencyFeedback({ type: 'err', text: t.proofVideos.storyNotAllowedError });
+      } else if (msg === 'INVALID_TIMESTAMP') {
+        setConsistencyFeedback({ type: 'err', text: t.proofVideos.invalidTimestampError });
+      } else if (msg === 'INVALID_TIME_RANGE') {
+        setConsistencyFeedback({ type: 'err', text: t.proofVideos.invalidTimeRangeError });
       } else if (msg === 'INVALID_URL') {
         setConsistencyFeedback({ type: 'err', text: t.proofVideos.invalidUrlError });
       } else {
@@ -328,6 +399,22 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
                   placeholder={t.proofVideos.pasteUrlPlaceholder}
                   className="w-full px-3 py-2 rounded-lg border border-border bg-card text-foreground text-xs focus:border-primary outline-none"
                 />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={startInput}
+                    onChange={(e) => setStartInput(e.target.value)}
+                    placeholder={t.proofVideos.startTimeLabel}
+                    className="w-full px-3 py-1.5 rounded-lg border border-border bg-card text-foreground text-xs focus:border-primary outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={endInput}
+                    onChange={(e) => setEndInput(e.target.value)}
+                    placeholder={t.proofVideos.endTimeLabel}
+                    className="w-full px-3 py-1.5 rounded-lg border border-border bg-card text-foreground text-xs focus:border-primary outline-none"
+                  />
+                </div>
                 {urlFeedback && (
                   <div
                     className={`text-xs font-medium px-3 py-2 rounded-lg border ${
@@ -402,6 +489,22 @@ export const TrickDetailModal: React.FC<TrickDetailModalProps> = ({
                   placeholder={t.proofVideos.pasteUrlPlaceholder}
                   className="w-full px-3 py-2 rounded-lg border border-border bg-card text-foreground text-xs focus:border-[#A3FF12] outline-none"
                 />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={consistencyStartInput}
+                    onChange={(e) => setConsistencyStartInput(e.target.value)}
+                    placeholder={t.proofVideos.startTimeLabel}
+                    className="w-full px-3 py-1.5 rounded-lg border border-border bg-card text-foreground text-xs focus:border-[#A3FF12] outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={consistencyEndInput}
+                    onChange={(e) => setConsistencyEndInput(e.target.value)}
+                    placeholder={t.proofVideos.endTimeLabel}
+                    className="w-full px-3 py-1.5 rounded-lg border border-border bg-card text-foreground text-xs focus:border-[#A3FF12] outline-none"
+                  />
+                </div>
                 {consistencyFeedback && (
                   <div
                     className={`text-xs font-medium px-3 py-2 rounded-lg border ${

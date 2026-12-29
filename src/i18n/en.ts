@@ -482,6 +482,14 @@ export const en: TranslationDict = {
     linkSaved: 'Video saved and trick marked as landed!',
     linkRemoved: 'Video removed and trick unmarked.',
     invalidUrlError: 'Please paste a valid link starting with http:// or https://.',
+    storyNotAllowedError:
+      'Stories do not work as proof — post it as a reel/post and paste that link.',
+    startTimeLabel: 'Starts at (mm:ss)',
+    endTimeLabel: 'Ends at (mm:ss)',
+    invalidTimestampError: 'Use mm:ss format (e.g. 01:25).',
+    invalidTimeRangeError: 'End time must be greater than start time.',
+    trickAtTimestamp: (start, end) =>
+      end ? `Trick is at ${start} – ${end}` : `Trick is at ${start}`,
     saveError: 'Could not save the video link. Please try again.',
     loginToPost: 'Sign in to submit your proof video.',
     searchByUserPlaceholder: 'Search by @username...',
