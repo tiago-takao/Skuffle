@@ -4087,7 +4087,7 @@
   },
   {
     "id": 228,
-    "name": "Nollie Ollie Late Flip",
+    "name": "Nollie Late Flip",
     "stance": "nollie",
     "status": "landed",
     "difficulty": "alta",
@@ -4735,7 +4735,7 @@
   },
   {
     "id": 264,
-    "name": "Nollie Ollie Bs Body Varial",
+    "name": "Nollie Bs Body Varial",
     "stance": "nollie",
     "status": "landed",
     "difficulty": "media",
@@ -4753,7 +4753,7 @@
   },
   {
     "id": 265,
-    "name": "Nollie Ollie Fs Body Varial",
+    "name": "Nollie Fs Body Varial",
     "stance": "nollie",
     "status": "landed",
     "difficulty": "media",
@@ -6931,7 +6931,7 @@
   },
   {
     "id": 386,
-    "name": "Dragon Flip (R)",
+    "name": "Dragon Flip",
     "stance": "regular",
     "status": "landed",
     "difficulty": "media",
@@ -7201,7 +7201,7 @@
   },
   {
     "id": 401,
-    "name": "Triple flip (S)",
+    "name": "Switch Triple Flip",
     "stance": "switch",
     "status": "new",
     "difficulty": "extrema",
@@ -7219,7 +7219,7 @@
   },
   {
     "id": 402,
-    "name": "Hospital heelflip (S)",
+    "name": "Switch Hospital Heelflip",
     "stance": "switch",
     "status": "landed",
     "difficulty": "alta",
@@ -7237,7 +7237,7 @@
   },
   {
     "id": 403,
-    "name": "Bigspin hospital heelflip (S)",
+    "name": "Switch Bigspin Hospital Heelflip",
     "stance": "switch",
     "status": "new",
     "difficulty": "alta",
@@ -7255,7 +7255,7 @@
   },
   {
     "id": 404,
-    "name": "Dolphin flip (N)",
+    "name": "Nollie Dolphin Flip",
     "stance": "nollie",
     "status": "landed",
     "difficulty": "alta",
@@ -7273,7 +7273,7 @@
   },
   {
     "id": 405,
-    "name": "Dolphin flip (S)",
+    "name": "Switch Dolphin Flip",
     "stance": "switch",
     "status": "landed",
     "difficulty": "alta",
@@ -7291,7 +7291,7 @@
   },
   {
     "id": 406,
-    "name": "Pressure 360 hardflip (S)",
+    "name": "Switch Pressure 360 Hardflip",
     "stance": "switch",
     "status": "new",
     "difficulty": "alta",
@@ -7309,7 +7309,7 @@
   },
   {
     "id": 407,
-    "name": "Fs anti bigspin flip (R)",
+    "name": "Fs Anti Bigspin Flip",
     "stance": "regular",
     "status": "landed",
     "difficulty": "alta",
@@ -7327,7 +7327,7 @@
   },
   {
     "id": 408,
-    "name": "Fs anti bigspin flip (F)",
+    "name": "Fakie Fs Anti Bigspin Flip",
     "stance": "fakie",
     "status": "landed",
     "difficulty": "alta",
@@ -7345,7 +7345,7 @@
   },
   {
     "id": 409,
-    "name": "Varial half flip cancel flip (F)",
+    "name": "Fakie Varial Half Flip Cancel Flip",
     "stance": "fakie",
     "status": "new",
     "difficulty": "alta",
@@ -7363,7 +7363,7 @@
   },
   {
     "id": 410,
-    "name": "Bs gazelle spin (N)",
+    "name": "Nollie Bs Gazelle Spin",
     "stance": "nollie",
     "status": "planned",
     "difficulty": "alta",
@@ -7381,7 +7381,7 @@
   },
   {
     "id": 411,
-    "name": "Biggerflip (N)",
+    "name": "Nollie Biggerflip",
     "stance": "nollie",
     "status": "planned",
     "difficulty": "alta",
@@ -7399,7 +7399,7 @@
   },
   {
     "id": 412,
-    "name": "540 flip (N)",
+    "name": "Nollie 540 Flip",
     "stance": "nollie",
     "status": "landed",
     "difficulty": "extrema",
@@ -7417,7 +7417,7 @@
   },
   {
     "id": 413,
-    "name": "Fs 360 flip (S)",
+    "name": "Switch Fs 360 Flip",
     "stance": "switch",
     "status": "planned",
     "difficulty": "alta",
@@ -7435,7 +7435,7 @@
   },
   {
     "id": 414,
-    "name": "Pressure hardflip body varial (R)",
+    "name": "Pressure Hardflip Body Varial",
     "stance": "regular",
     "status": "planned",
     "difficulty": "alta",
@@ -7453,7 +7453,7 @@
   },
   {
     "id": 415,
-    "name": "Half fs impossible (R)",
+    "name": "Half Fs Impossible",
     "stance": "regular",
     "status": "landed",
     "difficulty": "media",
@@ -7489,7 +7489,7 @@
   },
   {
     "id": 417,
-    "name": "Bs flip underflip (S)",
+    "name": "Switch Bs Flip Underflip",
     "stance": "switch",
     "status": "new",
     "difficulty": "alta",
@@ -7507,7 +7507,7 @@
   },
   {
     "id": 418,
-    "name": "Pressure flip underflip (R)",
+    "name": "Pressure Flip Underflip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -7525,7 +7525,7 @@
   },
   {
     "id": 419,
-    "name": "Biggerflip (S)",
+    "name": "Switch Biggerflip",
     "stance": "switch",
     "status": "planned",
     "difficulty": "alta",
@@ -7543,7 +7543,7 @@
   },
   {
     "id": 420,
-    "name": "Semi flip (R)",
+    "name": "Semi Flip",
     "stance": "regular",
     "status": "planned",
     "difficulty": "media",
@@ -7561,7 +7561,7 @@
   },
   {
     "id": 421,
-    "name": "Pressure flip revert (S)",
+    "name": "Switch Pressure Flip Revert",
     "stance": "switch",
     "status": "landed",
     "difficulty": "alta",
@@ -7579,7 +7579,7 @@
   },
   {
     "id": 422,
-    "name": "Pressure flip body varial (S)",
+    "name": "Switch Pressure Flip Body Varial",
     "stance": "switch",
     "status": "landed",
     "difficulty": "alta",
@@ -7597,7 +7597,7 @@
   },
   {
     "id": 423,
-    "name": "Pressure flip late flip (S)",
+    "name": "Switch Pressure Flip Late Flip",
     "stance": "switch",
     "status": "new",
     "difficulty": "alta",
@@ -7615,7 +7615,7 @@
   },
   {
     "id": 424,
-    "name": "Bs shove it late varial flip (R)",
+    "name": "Bs Shove It Late Varial Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -7633,7 +7633,7 @@
   },
   {
     "id": 425,
-    "name": "Impossible late varial flip (R)",
+    "name": "Impossible Late Varial Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -7651,7 +7651,7 @@
   },
   {
     "id": 426,
-    "name": "Bs anti bigspin (R)",
+    "name": "Bs Anti Bigspin",
     "stance": "regular",
     "status": "landed",
     "difficulty": "alta",
@@ -7669,7 +7669,7 @@
   },
   {
     "id": 427,
-    "name": "Bs anti bigspin flip (R)",
+    "name": "Bs Anti Bigspin Flip",
     "stance": "regular",
     "status": "planned",
     "difficulty": "alta",
@@ -7687,7 +7687,7 @@
   },
   {
     "id": 428,
-    "name": "Ollie late flip bs body varial (R)",
+    "name": "Ollie Late Flip Bs Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -7705,7 +7705,7 @@
   },
   {
     "id": 429,
-    "name": "Ollie late flip fs body varial (N)",
+    "name": "Nollie Late Flip Fs Body Varial",
     "stance": "nollie",
     "status": "new",
     "difficulty": "extrema",
@@ -7723,7 +7723,7 @@
   },
   {
     "id": 430,
-    "name": "Pressure flip crossfoot (R)",
+    "name": "Pressure Flip Crossfoot",
     "stance": "regular",
     "status": "planned",
     "difficulty": "alta",
@@ -7741,7 +7741,7 @@
   },
   {
     "id": 431,
-    "name": "Bs 180 impossible late flip (R)",
+    "name": "Bs 180 Impossible Late Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -7759,7 +7759,7 @@
   },
   {
     "id": 432,
-    "name": "Kickflip late heelflip (R)",
+    "name": "Kickflip Late Heelflip",
     "stance": "regular",
     "status": "new",
     "difficulty": "media",
@@ -7795,7 +7795,7 @@
   },
   {
     "id": 434,
-    "name": "Bs 180 impossible (F)",
+    "name": "Fakie Bs 180 Impossible",
     "stance": "fakie",
     "status": "landed",
     "difficulty": "media",
@@ -7813,7 +7813,7 @@
   },
   {
     "id": 435,
-    "name": "Varial double flip (S)",
+    "name": "Switch Varial Double Flip",
     "stance": "switch",
     "status": "new",
     "difficulty": "extrema",
@@ -7849,7 +7849,7 @@
   },
   {
     "id": 437,
-    "name": "Bs shove it under double flip (R)",
+    "name": "Bs Shove It Under Double Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -7867,7 +7867,7 @@
   },
   {
     "id": 438,
-    "name": "Bs shove it underflip body varial (R)",
+    "name": "Bs Shove It Underflip Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -7885,7 +7885,7 @@
   },
   {
     "id": 439,
-    "name": "Bs shove it under double flip body varial (R)",
+    "name": "Bs Shove It Under Double Flip Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -7903,7 +7903,7 @@
   },
   {
     "id": 440,
-    "name": "Bs 360 shove it underflip body varial (R)",
+    "name": "Bs 360 Shove It Underflip Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -7921,7 +7921,7 @@
   },
   {
     "id": 441,
-    "name": "Casper flip body varial (R)",
+    "name": "Casper Flip Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -7939,7 +7939,7 @@
   },
   {
     "id": 442,
-    "name": "Bs 360 shove it under triple flip (R)",
+    "name": "Bs 360 Shove It Under Triple Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -7957,7 +7957,7 @@
   },
   {
     "id": 443,
-    "name": "Hospital heelflip (N)",
+    "name": "Nollie Hospital Heelflip",
     "stance": "nollie",
     "status": "landed",
     "difficulty": "alta",
@@ -7975,7 +7975,7 @@
   },
   {
     "id": 444,
-    "name": "Triple flip (N)",
+    "name": "Nollie Triple Flip",
     "stance": "nollie",
     "status": "new",
     "difficulty": "extrema",
@@ -7993,7 +7993,7 @@
   },
   {
     "id": 445,
-    "name": "Pressure bs heel (S)",
+    "name": "Switch Pressure Bs Heel",
     "stance": "switch",
     "status": "planned",
     "difficulty": "alta",
@@ -8011,7 +8011,7 @@
   },
   {
     "id": 446,
-    "name": "Pressure heelflip body varial (S)",
+    "name": "Switch Pressure Heelflip Body Varial",
     "stance": "switch",
     "status": "new",
     "difficulty": "alta",
@@ -8029,7 +8029,7 @@
   },
   {
     "id": 447,
-    "name": "Pressure heelflip (S)",
+    "name": "Switch Pressure Heelflip",
     "stance": "switch",
     "status": "landed",
     "difficulty": "alta",
@@ -8047,7 +8047,7 @@
   },
   {
     "id": 448,
-    "name": "Double cancel flip (R)",
+    "name": "Double Cancel Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -8065,7 +8065,7 @@
   },
   {
     "id": 449,
-    "name": "Triple flip (F)",
+    "name": "Fakie Triple Flip",
     "stance": "fakie",
     "status": "new",
     "difficulty": "extrema",
@@ -8083,7 +8083,7 @@
   },
   {
     "id": 450,
-    "name": "Fs shove it body varial (S)",
+    "name": "Switch Fs Shove It Body Varial",
     "stance": "switch",
     "status": "landed",
     "difficulty": "media",
@@ -8101,7 +8101,7 @@
   },
   {
     "id": 451,
-    "name": "Fs shove it body varial (N)",
+    "name": "Nollie Fs Shove It Body Varial",
     "stance": "nollie",
     "status": "landed",
     "difficulty": "media",
@@ -8119,7 +8119,7 @@
   },
   {
     "id": 452,
-    "name": "Pressure half flip cancel flip (R)",
+    "name": "Pressure Half Flip Cancel Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -8137,7 +8137,7 @@
   },
   {
     "id": 453,
-    "name": "Late hard double flip (R)",
+    "name": "Late Hard Double Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -8155,7 +8155,7 @@
   },
   {
     "id": 454,
-    "name": "Fs 360 double flip (R)",
+    "name": "Fs 360 Double Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -8173,7 +8173,7 @@
   },
   {
     "id": 455,
-    "name": "Quadruple flip (R)",
+    "name": "Quadruple Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -8191,7 +8191,7 @@
   },
   {
     "id": 456,
-    "name": "Fs triple flip (R)",
+    "name": "Fs Triple Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -8209,7 +8209,7 @@
   },
   {
     "id": 457,
-    "name": "Monster flip (R)",
+    "name": "Monster Flip",
     "stance": "regular",
     "status": "landed",
     "difficulty": "media",
@@ -8227,7 +8227,7 @@
   },
   {
     "id": 458,
-    "name": "Monster flip (F)",
+    "name": "Fakie Monster Flip",
     "stance": "fakie",
     "status": "planned",
     "difficulty": "media",
@@ -8245,7 +8245,7 @@
   },
   {
     "id": 459,
-    "name": "Fs bigflip (F)",
+    "name": "Fakie Fs Bigflip",
     "stance": "fakie",
     "status": "planned",
     "difficulty": "media",
@@ -8263,7 +8263,7 @@
   },
   {
     "id": 460,
-    "name": "Hardflip late flip (F)",
+    "name": "Fakie Hardflip Late Flip",
     "stance": "fakie",
     "status": "landed",
     "difficulty": "alta",
@@ -8281,7 +8281,7 @@
   },
   {
     "id": 461,
-    "name": "Late hardflip (S)",
+    "name": "Switch Late Hardflip",
     "stance": "switch",
     "status": "new",
     "difficulty": "alta",
@@ -8317,7 +8317,7 @@
   },
   {
     "id": 463,
-    "name": "Late hardflip (N)",
+    "name": "Nollie Late Hardflip",
     "stance": "nollie",
     "status": "new",
     "difficulty": "alta",
@@ -8335,7 +8335,7 @@
   },
   {
     "id": 464,
-    "name": "Fs flip late flip (R)",
+    "name": "Fs Flip Late Flip",
     "stance": "regular",
     "status": "planned",
     "difficulty": "alta",
@@ -8353,7 +8353,7 @@
   },
   {
     "id": 465,
-    "name": "Bigspin dolphin flip (R)",
+    "name": "Bigspin Dolphin Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "media",
@@ -8371,7 +8371,7 @@
   },
   {
     "id": 466,
-    "name": "Dragon flip (F)",
+    "name": "Fakie Dragon Flip",
     "stance": "fakie",
     "status": "planned",
     "difficulty": "media",
@@ -8389,7 +8389,7 @@
   },
   {
     "id": 467,
-    "name": "Pressure hardflip body varial (N)",
+    "name": "Nollie Pressure Hardflip Body Varial",
     "stance": "nollie",
     "status": "landed",
     "difficulty": "alta",
@@ -8407,7 +8407,7 @@
   },
   {
     "id": 468,
-    "name": "Front foot impossible late hardflip (S)",
+    "name": "Switch Front Foot Impossible Late Hardflip",
     "stance": "switch",
     "status": "new",
     "difficulty": "extrema",
@@ -8425,7 +8425,7 @@
   },
   {
     "id": 469,
-    "name": "360 flip body varial (F)",
+    "name": "Fakie 360 Flip Body Varial",
     "stance": "fakie",
     "status": "landed",
     "difficulty": "alta",
@@ -8443,7 +8443,7 @@
   },
   {
     "id": 470,
-    "name": "Varial half heel cancel flip (R)",
+    "name": "Varial Half Heel Cancel Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -8461,7 +8461,7 @@
   },
   {
     "id": 471,
-    "name": "Fs 360 pressure kickflip (R)",
+    "name": "Fs 360 Pressure Kickflip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -8479,7 +8479,7 @@
   },
   {
     "id": 472,
-    "name": "Pressure hard double flip (R)",
+    "name": "Pressure Hard Double Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -8497,7 +8497,7 @@
   },
   {
     "id": 473,
-    "name": "Fs shove it revert (N)",
+    "name": "Nollie Fs Shove It Revert",
     "stance": "nollie",
     "status": "landed",
     "difficulty": "media",
@@ -8515,7 +8515,7 @@
   },
   {
     "id": 474,
-    "name": "Bs bigspin late flip (N)",
+    "name": "Nollie Bs Bigspin Late Flip",
     "stance": "nollie",
     "status": "new",
     "difficulty": "alta",
@@ -8533,7 +8533,7 @@
   },
   {
     "id": 475,
-    "name": "Fs gazelle spin (N)",
+    "name": "Nollie Fs Gazelle Spin",
     "stance": "nollie",
     "status": "planned",
     "difficulty": "alta",
@@ -8569,7 +8569,7 @@
   },
   {
     "id": 477,
-    "name": "Ollie late heelflip (N)",
+    "name": "Nollie Late Heelflip",
     "stance": "nollie",
     "status": "planned",
     "difficulty": "alta",
@@ -8587,7 +8587,7 @@
   },
   {
     "id": 478,
-    "name": "Bs 540 shove it body varial (R)",
+    "name": "Bs 540 Shove It Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -8605,7 +8605,7 @@
   },
   {
     "id": 479,
-    "name": "Fs flip underflip (N)",
+    "name": "Nollie Fs Flip Underflip",
     "stance": "nollie",
     "status": "new",
     "difficulty": "alta",
@@ -8623,7 +8623,7 @@
   },
   {
     "id": 480,
-    "name": "Fs shove it late hardflip (R)",
+    "name": "Fs Shove It Late Hardflip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -8641,7 +8641,7 @@
   },
   {
     "id": 481,
-    "name": "Bs shove it late double flip (R)",
+    "name": "Bs Shove It Late Double Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -8659,7 +8659,7 @@
   },
   {
     "id": 482,
-    "name": "Ollie late heelflip (F)",
+    "name": "Fakie Ollie Late Heelflip",
     "stance": "fakie",
     "status": "landed",
     "difficulty": "media",
@@ -8677,7 +8677,7 @@
   },
   {
     "id": 483,
-    "name": "Fs late heelflip (F)",
+    "name": "Fakie Fs Late Heelflip",
     "stance": "fakie",
     "status": "new",
     "difficulty": "media",
@@ -8695,7 +8695,7 @@
   },
   {
     "id": 484,
-    "name": "Late double heelflip (F)",
+    "name": "Fakie Late Double Heelflip",
     "stance": "fakie",
     "status": "new",
     "difficulty": "alta",
@@ -8713,7 +8713,7 @@
   },
   {
     "id": 485,
-    "name": "Bs late heelflip (F)",
+    "name": "Fakie Bs Late Heelflip",
     "stance": "fakie",
     "status": "new",
     "difficulty": "media",
@@ -8731,7 +8731,7 @@
   },
   {
     "id": 486,
-    "name": "Double flip fs body varial (R)",
+    "name": "Double Flip Fs Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -8749,7 +8749,7 @@
   },
   {
     "id": 487,
-    "name": "Triple flip fs body varial (R)",
+    "name": "Triple Flip Fs Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -8767,7 +8767,7 @@
   },
   {
     "id": 488,
-    "name": "Double flip fs body varial (F)",
+    "name": "Fakie Double Flip Fs Body Varial",
     "stance": "fakie",
     "status": "new",
     "difficulty": "extrema",
@@ -8785,7 +8785,7 @@
   },
   {
     "id": 489,
-    "name": "Bs triple flip (R)",
+    "name": "Bs Triple Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -8803,7 +8803,7 @@
   },
   {
     "id": 490,
-    "name": "Bs bigspin triple flip (R)",
+    "name": "Bs Bigspin Triple Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -8821,7 +8821,7 @@
   },
   {
     "id": 491,
-    "name": "Bs shove it body varial (S)",
+    "name": "Switch Bs Shove It Body Varial",
     "stance": "switch",
     "status": "landed",
     "difficulty": "media",
@@ -8839,7 +8839,7 @@
   },
   {
     "id": 492,
-    "name": "Bs shove it body varial (N)",
+    "name": "Nollie Bs Shove It Body Varial",
     "stance": "nollie",
     "status": "landed",
     "difficulty": "media",
@@ -8857,7 +8857,7 @@
   },
   {
     "id": 493,
-    "name": "Bs shove it revert (N)",
+    "name": "Nollie Bs Shove It Revert",
     "stance": "nollie",
     "status": "landed",
     "difficulty": "media",
@@ -8875,7 +8875,7 @@
   },
   {
     "id": 494,
-    "name": "Bs shove it revert (F)",
+    "name": "Fakie Bs Shove It Revert",
     "stance": "fakie",
     "status": "landed",
     "difficulty": "media",
@@ -8893,7 +8893,7 @@
   },
   {
     "id": 495,
-    "name": "Pressure heelflip body varial (F)",
+    "name": "Fakie Pressure Heelflip Body Varial",
     "stance": "fakie",
     "status": "new",
     "difficulty": "alta",
@@ -8911,7 +8911,7 @@
   },
   {
     "id": 496,
-    "name": "Pressure heelflip 360 body varial (R)",
+    "name": "Pressure Heelflip 360 Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -8929,7 +8929,7 @@
   },
   {
     "id": 497,
-    "name": "Bs 360 shove it underflip (F)",
+    "name": "Fakie Bs 360 Shove It Underflip",
     "stance": "fakie",
     "status": "new",
     "difficulty": "alta",
@@ -8947,7 +8947,7 @@
   },
   {
     "id": 498,
-    "name": "Bs 360 shove it under double flip (F)",
+    "name": "Fakie Bs 360 Shove It Under Double Flip",
     "stance": "fakie",
     "status": "new",
     "difficulty": "extrema",
@@ -8965,7 +8965,7 @@
   },
   {
     "id": 499,
-    "name": "Bigspin underflip (F)",
+    "name": "Fakie Bigspin Underflip",
     "stance": "fakie",
     "status": "new",
     "difficulty": "alta",
@@ -8983,7 +8983,7 @@
   },
   {
     "id": 500,
-    "name": "540 front foot impossible fs 180 (S)",
+    "name": "Switch 540 Front Foot Impossible Fs 180",
     "stance": "switch",
     "status": "new",
     "difficulty": "extrema",
@@ -10801,7 +10801,7 @@
   },
   {
     "id": 601,
-    "name": "Kickflip Casper Flip (R)",
+    "name": "Kickflip Casper Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -10837,7 +10837,7 @@
   },
   {
     "id": 603,
-    "name": "Pressure Kickflip Bs Body Varial (R)",
+    "name": "Pressure Kickflip Bs Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -10855,7 +10855,7 @@
   },
   {
     "id": 604,
-    "name": "Pressure Bs Flip (R)",
+    "name": "Pressure Bs Flip",
     "stance": "regular",
     "status": "planned",
     "difficulty": "media",
@@ -10927,7 +10927,7 @@
   },
   {
     "id": 608,
-    "name": "Triple Kickflip Bs Body Varial (R)",
+    "name": "Triple Kickflip Bs Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -10981,7 +10981,7 @@
   },
   {
     "id": 611,
-    "name": "Bs Shove It Late Shove It (R)",
+    "name": "Bs Shove It Late Shove It",
     "stance": "regular",
     "status": "new",
     "difficulty": "media",
@@ -11071,7 +11071,7 @@
   },
   {
     "id": 616,
-    "name": "Bs Shove It Under Varial Heelflip (R)",
+    "name": "Bs Shove It Under Varial Heelflip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -11107,7 +11107,7 @@
   },
   {
     "id": 618,
-    "name": "Late Bs Shove It Body Varial (R)",
+    "name": "Late Bs Shove It Body Varial",
     "stance": "regular",
     "status": "planned",
     "difficulty": "alta",
@@ -11125,7 +11125,7 @@
   },
   {
     "id": 619,
-    "name": "Bs Bigspin Under Double Flip (R)",
+    "name": "Bs Bigspin Under Double Flip",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -11179,7 +11179,7 @@
   },
   {
     "id": 622,
-    "name": "360 Shove It Under Double Flip Body Varial (R)",
+    "name": "360 Shove It Under Double Flip Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -11197,7 +11197,7 @@
   },
   {
     "id": 623,
-    "name": "360 Shove It Underflip Revert (R)",
+    "name": "360 Shove It Underflip Revert",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -11251,7 +11251,7 @@
   },
   {
     "id": 626,
-    "name": "Cancel Flip Body Varial (R)",
+    "name": "Cancel Flip Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -11287,7 +11287,7 @@
   },
   {
     "id": 628,
-    "name": "Fs Cancel Flip (R)",
+    "name": "Fs Cancel Flip",
     "stance": "regular",
     "status": "planned",
     "difficulty": "alta",
@@ -11359,7 +11359,7 @@
   },
   {
     "id": 632,
-    "name": "Cancel Heelflip Fs Body Varial (R)",
+    "name": "Cancel Heelflip Fs Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -11395,7 +11395,7 @@
   },
   {
     "id": 634,
-    "name": "360 Shove It Underflip Crossfoot (R)",
+    "name": "360 Shove It Underflip Crossfoot",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -11485,7 +11485,7 @@
   },
   {
     "id": 639,
-    "name": "Pressure Bs 360 Heelflip (R)",
+    "name": "Pressure Bs 360 Heelflip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -11503,7 +11503,7 @@
   },
   {
     "id": 640,
-    "name": "Pressure Bs Cancel Heelflip (R)",
+    "name": "Pressure Bs Cancel Heelflip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -11521,7 +11521,7 @@
   },
   {
     "id": 641,
-    "name": "Fs Anti Bigspin Heelflip (R)",
+    "name": "Fs Anti Bigspin Heelflip",
     "stance": "regular",
     "status": "planned",
     "difficulty": "alta",
@@ -11575,7 +11575,7 @@
   },
   {
     "id": 644,
-    "name": "Hardflip Late Heelflip (R)",
+    "name": "Hardflip Late Heelflip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -11719,7 +11719,7 @@
   },
   {
     "id": 652,
-    "name": "Late Fs Bigspin (R)",
+    "name": "Late Fs Bigspin",
     "stance": "regular",
     "status": "planned",
     "difficulty": "alta",
@@ -11737,7 +11737,7 @@
   },
   {
     "id": 653,
-    "name": "Kickflip Late Fs Shove It (R)",
+    "name": "Kickflip Late Fs Shove It",
     "stance": "regular",
     "status": "new",
     "difficulty": "media",
@@ -11845,7 +11845,7 @@
   },
   {
     "id": 659,
-    "name": "Late Flip Fs Body Varial (R)",
+    "name": "Late Flip Fs Body Varial",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -11917,7 +11917,7 @@
   },
   {
     "id": 663,
-    "name": "Varial Heelflip Crossfoot (R)",
+    "name": "Varial Heelflip Crossfoot",
     "stance": "regular",
     "status": "landed",
     "difficulty": "alta",
@@ -12025,7 +12025,7 @@
   },
   {
     "id": 669,
-    "name": "Fs Shove It Late Shove It (R)",
+    "name": "Fs Shove It Late Shove It",
     "stance": "regular",
     "status": "new",
     "difficulty": "media",
@@ -12079,7 +12079,7 @@
   },
   {
     "id": 672,
-    "name": "Fs Biggerspin (R)",
+    "name": "Fs Biggerspin",
     "stance": "regular",
     "status": "planned",
     "difficulty": "alta",
@@ -12097,7 +12097,7 @@
   },
   {
     "id": 673,
-    "name": "Bs 360 Double Kickflip (R)",
+    "name": "Bs 360 Double Kickflip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -12115,7 +12115,7 @@
   },
   {
     "id": 674,
-    "name": "360 Double Flip Revert (R)",
+    "name": "360 Double Flip Revert",
     "stance": "regular",
     "status": "new",
     "difficulty": "extrema",
@@ -12133,7 +12133,7 @@
   },
   {
     "id": 675,
-    "name": "Double Cancel Heelflip (R)",
+    "name": "Double Cancel Heelflip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -12277,7 +12277,7 @@
   },
   {
     "id": 683,
-    "name": "Fs Shove It Late Varial Heelflip (R)",
+    "name": "Fs Shove It Late Varial Heelflip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -12421,7 +12421,7 @@
   },
   {
     "id": 691,
-    "name": "Late Bs Inward Heelflip (R)",
+    "name": "Late Bs Inward Heelflip",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -12439,7 +12439,7 @@
   },
   {
     "id": 692,
-    "name": "Bs 540 Shove It Revert (R)",
+    "name": "Bs 540 Shove It Revert",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -12565,7 +12565,7 @@
   },
   {
     "id": 699,
-    "name": "Pressure Flip Late Shove It (R)",
+    "name": "Pressure Flip Late Shove It",
     "stance": "regular",
     "status": "new",
     "difficulty": "alta",
@@ -12817,7 +12817,7 @@
   },
   {
     "id": 713,
-    "name": "Nollie Ollie Late Inward Heel",
+    "name": "Nollie Late Inward Heel",
     "stance": "nollie",
     "status": "new",
     "difficulty": "alta",
@@ -15505,7 +15505,7 @@
   },
   {
     "id": 870,
-    "name": "Nollie Ollie Norths",
+    "name": "Nollie North",
     "stance": "nollie",
     "status": "landed",
     "difficulty": "media",
@@ -16593,7 +16593,7 @@
   },
   {
     "id": 938,
-    "name": "Nollie Ollie South",
+    "name": "Nollie South",
     "stance": "nollie",
     "status": "landed",
     "difficulty": "media",
@@ -17489,7 +17489,7 @@
   },
   {
     "id": 994,
-    "name": "Nollie Ollie Late Backside 360 Shove It",
+    "name": "Nollie Late Backside 360 Shove It",
     "stance": "nollie",
     "status": "planned",
     "difficulty": "alta",
@@ -17537,7 +17537,7 @@
   },
   {
     "id": 997,
-    "name": "Nollie Ollie Late Frontside 360 Shove It",
+    "name": "Nollie Late Frontside 360 Shove It",
     "stance": "nollie",
     "status": "planned",
     "difficulty": "alta",
@@ -18257,7 +18257,7 @@
   },
   {
     "id": 1042,
-    "name": "Nollie Ollie Bs Body Varial Revert",
+    "name": "Nollie Bs Body Varial Revert",
     "stance": "nollie",
     "status": "planned",
     "difficulty": "media",
@@ -18321,7 +18321,7 @@
   },
   {
     "id": 1046,
-    "name": "Nollie Ollie Fs Body Varial Revert",
+    "name": "Nollie Fs Body Varial Revert",
     "stance": "nollie",
     "status": "planned",
     "difficulty": "media",
@@ -18369,7 +18369,7 @@
   },
   {
     "id": 1049,
-    "name": "Nollie Ollie Late Backside Shove It Body Varial",
+    "name": "Nollie Late Backside Shove It Body Varial",
     "stance": "nollie",
     "status": "planned",
     "difficulty": "media",
@@ -18417,7 +18417,7 @@
   },
   {
     "id": 1052,
-    "name": "Nollie Ollie Late Frontside Shove It Body Varial",
+    "name": "Nollie Late Frontside Shove It Body Varial",
     "stance": "nollie",
     "status": "planned",
     "difficulty": "media",

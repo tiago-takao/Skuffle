@@ -1,5 +1,6 @@
 import { supabase } from '../supabase';
-import { TRICKS_DATA, type TrickItem } from './tricks';
+import { TRICKS_DATA } from './tricks';
+import { SAGA_EQUIVALENCES } from './sagaEquivalences';
 import {
   getVideoEmbedInfo,
   isOpaqueShareUrl,
@@ -39,14 +40,38 @@ export function normalizeTrickMatchText(raw: string): string {
     .trim();
 }
 
-const TRICK_NAME_INDEX: Array<{ trick: TrickItem; normalized: string }> = TRICKS_DATA.map(
-  (trick) => ({
-    trick,
+const TRICK_NAME_INDEX: Array<{ trickId: number; normalized: string }> = [
+  ...TRICKS_DATA.map((trick) => ({
+    trickId: trick.id,
     normalized: normalizeTrickMatchText(trick.name),
-  })
-)
+  })),
+  ...SAGA_EQUIVALENCES.map((eq) => ({
+    trickId: eq.trickId,
+    normalized: normalizeTrickMatchText(eq.alias),
+  })),
+]
   .filter((entry) => entry.normalized.length > 0)
   .sort((a, b) => b.normalized.length - a.normalized.length);
+
+function expandSkateAliases(norm: string): string[] {
+  const variants = new Set<string>([norm]);
+  const withStance = norm
+    .replace(/\bhalfcab\b/g, 'fakie bs')
+    .replace(/\bbubble flip\b/g, 'kickback shuv')
+    .replace(/\balpha flip\b/g, 'bigspin hospital flip')
+    .replace(/\bnightmare flip\b/g, 'varial double flip');
+  variants.add(withStance);
+  variants.add(
+    withStance.replace(/\bfs\b/g, 'frontside').replace(/\bbs\b/g, 'backside')
+  );
+  variants.add(
+    withStance.replace(/\bfrontside\b/g, 'fs').replace(/\bbackside\b/g, 'bs')
+  );
+  for (const v of Array.from(variants)) {
+    variants.add(v.replace(/\bflip\b/g, 'kickflip').replace(/\bheel\b/g, 'heelflip'));
+  }
+  return Array.from(variants);
+}
 
 export function matchTrickFromTitle(title: string): {
   confidence: 'name' | 'choose';
@@ -60,30 +85,34 @@ export function matchTrickFromTitle(title: string): {
   const slashSegmentMatch = title.match(
     /\b(?:day|trick|dia|manobra)\s*#?\s*\d{1,4}\s*[/\-|:]\s*([^#\n\r🛹🔥💯✅🎬]+)/i
   );
-  let nameTrick: TrickItem | null = null;
+  let matchedTrickId: number | null = null;
 
   if (slashSegmentMatch && slashSegmentMatch[1]) {
     const normSegment = normalizeTrickMatchText(slashSegmentMatch[1]);
     if (normSegment) {
-      const exact = TRICK_NAME_INDEX.find((entry) => entry.normalized === normSegment);
-      if (exact) {
-        nameTrick = exact.trick;
+      const candidates = expandSkateAliases(normSegment);
+      for (const candidate of candidates) {
+        const exact = TRICK_NAME_INDEX.find((entry) => entry.normalized === candidate);
+        if (exact) {
+          matchedTrickId = exact.trickId;
+          break;
+        }
       }
     }
   } else {
     const normTitle = ` ${normalizeTrickMatchText(title)} `;
     for (const entry of TRICK_NAME_INDEX) {
       if (normTitle.includes(` ${entry.normalized} `)) {
-        nameTrick = entry.trick;
+        matchedTrickId = entry.trickId;
         break;
       }
     }
   }
 
-  if (nameTrick) {
+  if (matchedTrickId !== null) {
     return {
       confidence: 'name',
-      suggestedTrickId: nameTrick.id,
+      suggestedTrickId: matchedTrickId,
       dayLabel,
     };
   }
