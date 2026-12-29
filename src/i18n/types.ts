@@ -516,7 +516,13 @@ export interface TranslationDict {
     tabHistory: string;
     signInDesc: string;
     needApprovedDeckTitle: string;
-    needApprovedDeckDesc: string;
+    needMinTenTricksDesc: (count: number) => string;
+    friendDeckCountBadge: (count: number) => string;
+    opponentMinTenTricksError: string;
+    trickAlreadyUsedBadge: string;
+    trickAlreadyUsedError: string;
+    autoPassTurnLine: (name: string) => string;
+    drawBannerLabel: string;
     goToDeckButton: string;
     activeBattlesTitle: (n: number) => string;
     incomingInvitesTitle: (n: number) => string;
@@ -564,6 +570,8 @@ export interface TranslationDict {
       letters: string;
       timeout: string;
       forfeit: string;
+      no_tricks: string;
+      draw: string;
     };
     pointsChange: (before: number, after: number) => string;
     rankingTitle: string;

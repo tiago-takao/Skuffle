@@ -29,7 +29,7 @@ export interface DeckGameRecord {
   host_letters: number;
   guest_letters: number;
   winner_id: string | null;
-  end_reason: 'letters' | 'timeout' | 'forfeit' | null;
+  end_reason: 'letters' | 'timeout' | 'forfeit' | 'no_tricks' | 'draw' | null;
   host_points_before: number | null;
   host_points_after: number | null;
   guest_points_before: number | null;
@@ -57,6 +57,7 @@ export interface DeckGameTurnRecord {
   copier_roll: number | null;
   copier_hit: boolean | null;
   letter_to_user_id: string | null;
+  is_auto_pass?: boolean;
   created_at: string;
 }
 
@@ -150,6 +151,21 @@ export async function fetchDeckGameLeaderboard(): Promise<DeckGameRatingRecord[]
     map.set(p.id, p);
   }
   return rows.map((r) => ({ ...r, profile: map.get(r.user_id) }));
+}
+
+export async function fetchFriendsApprovedTrickCounts(
+  friendIds: string[]
+): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  if (friendIds.length === 0) return map;
+  const { data, error } = await supabase.rpc('get_friends_approved_trick_counts', {
+    p_friend_ids: friendIds,
+  });
+  if (error || !data) return map;
+  for (const row of data as Array<{ user_id: string; approved_count: number }>) {
+    map.set(row.user_id, row.approved_count);
+  }
+  return map;
 }
 
 export async function createDeckGameInvite(guestId: string): Promise<DeckGameRecord> {

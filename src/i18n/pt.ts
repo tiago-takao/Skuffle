@@ -590,9 +590,16 @@ export const pt: TranslationDict = {
     tabRanking: 'Ranking',
     tabHistory: 'Histórico',
     signInDesc: 'Entre na sua conta para desafiar amigos no Game com Deck e subir no ranking.',
-    needApprovedDeckTitle: 'Comprove sua primeira manobra',
-    needApprovedDeckDesc:
-      'Para batalhar com seu deck, você precisa ter pelo menos 1 manobra com vídeo aprovado (10% ou mais).',
+    needApprovedDeckTitle: 'Mínimo de 10 manobras comprovadas',
+    needMinTenTricksDesc: (count) =>
+      `Você precisa de pelo menos 10 manobras comprovadas no deck para batalhar (você tem ${count}/10).`,
+    friendDeckCountBadge: (count) => `deck ${count}/10`,
+    opponentMinTenTricksError:
+      'Este amigo ainda não tem 10 manobras comprovadas no deck para batalhar.',
+    trickAlreadyUsedBadge: 'já usada neste game',
+    trickAlreadyUsedError: 'Esta manobra já foi usada neste game.',
+    autoPassTurnLine: (name) => `${name}: sem manobras disponíveis, passou a vez`,
+    drawBannerLabel: '🤝 Empate! Os dois ficaram sem manobras vivas.',
     goToDeckButton: 'Ir para Meu Deck',
     activeBattlesTitle: (n) => `Batalhas em andamento (${n})`,
     incomingInvitesTitle: (n) => `Desafios recebidos (${n})`,
@@ -644,6 +651,8 @@ export const pt: TranslationDict = {
       letters: '5 letras (S-K-A-T-E)',
       timeout: 'Abandono (tempo esgotado)',
       forfeit: 'Desistência',
+      no_tricks: 'Sem manobras vivas (vence quem tem menos letras)',
+      draw: 'Empate (sem manobras vivas e mesmas letras)',
     },
     pointsChange: (before, after) => {
       const diff = after - before;

@@ -10,6 +10,7 @@ import {
   fetchDeckGameById,
   fetchDeckGameLeaderboard,
   fetchDeckGameTurns,
+  fetchFriendsApprovedTrickCounts,
   forfeitDeckGame,
   listMyDeckGames,
   playDeckGameRps,
@@ -75,6 +76,7 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
   const [tab, setTab] = useState<'battles' | 'ranking' | 'history'>('battles');
   const [games, setGames] = useState<DeckGameRecord[]>([]);
   const [friends, setFriends] = useState<ProfileItem[]>([]);
+  const [friendDeckCounts, setFriendDeckCounts] = useState<Map<string, number>>(new Map());
   const [leaderboard, setLeaderboard] = useState<DeckGameRatingRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -136,6 +138,12 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
         }
       }
       setFriends(accepted);
+      if (accepted.length > 0) {
+        const countsMap = await fetchFriendsApprovedTrickCounts(accepted.map((x) => x.id));
+        setFriendDeckCounts(countsMap);
+      } else {
+        setFriendDeckCounts(new Map());
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t.deckBattle.loading);
     } finally {
@@ -212,16 +220,49 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
     };
   }, [selectedGameId, refreshSelectedGame]);
 
+  const hasMinDeck = landedIds.size >= 10;
+
+  const burnedTrickIds = useMemo(() => {
+    const set = new Set<number>();
+    for (const turn of turns) {
+      if (turn.setter_hit && !turn.is_auto_pass && turn.trick_id > 0) {
+        set.add(turn.trick_id);
+      }
+    }
+    return set;
+  }, [turns]);
+
   const approvedDeckTricks = useMemo(() => {
     const q = deckSearch.trim().toLowerCase();
     return TRICKS_DATA.filter((tr) => {
       if (!landedIds.has(tr.id)) return false;
       if (q && !tr.name.toLowerCase().includes(q)) return false;
       return true;
+    }).sort((a, b) => {
+      const aBurned = burnedTrickIds.has(a.id) ? 1 : 0;
+      const bBurned = burnedTrickIds.has(b.id) ? 1 : 0;
+      return aBurned - bBurned;
     });
-  }, [landedIds, deckSearch]);
+  }, [landedIds, deckSearch, burnedTrickIds]);
+
+  const formatBattleError = (msg: string) => {
+    if (msg.includes('MIN_10_TRICKS_REQUIRED') && !msg.includes('OPPONENT_')) {
+      return t.deckBattle.needMinTenTricksDesc(landedIds.size);
+    }
+    if (msg.includes('OPPONENT_MIN_10_TRICKS_REQUIRED')) {
+      return t.deckBattle.opponentMinTenTricksError;
+    }
+    if (msg.includes('TRICK_ALREADY_USED')) {
+      return t.deckBattle.trickAlreadyUsedError;
+    }
+    return msg;
+  };
 
   const handleChallenge = async (friendId: string) => {
+    if (!hasMinDeck) {
+      setErrorMsg(t.deckBattle.needMinTenTricksDesc(landedIds.size));
+      return;
+    }
     setActionBusy(true);
     setErrorMsg(null);
     try {
@@ -231,15 +272,17 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
       setActiveGame(created);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
-      setErrorMsg(
-        msg.includes('NO_APPROVED_TRICKS') ? t.deckBattle.needApprovedDeckDesc : msg
-      );
+      setErrorMsg(formatBattleError(msg));
     } finally {
       setActionBusy(false);
     }
   };
 
   const handleRespond = async (gameId: string, accept: boolean) => {
+    if (accept && !hasMinDeck) {
+      setErrorMsg(t.deckBattle.needMinTenTricksDesc(landedIds.size));
+      return;
+    }
     setActionBusy(true);
     setErrorMsg(null);
     try {
@@ -251,9 +294,7 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
-      setErrorMsg(
-        msg.includes('NO_APPROVED_TRICKS') ? t.deckBattle.needApprovedDeckDesc : msg
-      );
+      setErrorMsg(formatBattleError(msg));
     } finally {
       setActionBusy(false);
     }
@@ -565,35 +606,46 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
 
               {lastTurn && (
                 <div className="bg-surface2 border border-border rounded-xl p-3 text-xs flex flex-col gap-1">
-                  <span className="font-bold text-foreground">
-                    #{lastTurn.turn_number} ·{' '}
-                    {trickById.get(lastTurn.trick_id)?.name || `#${lastTurn.trick_id}`}
-                  </span>
-                  <span className={lastTurn.setter_hit ? 'text-hit' : 'text-miss'}>
-                    {t.deckBattle.turnPullLine(
-                      lastTurn.setter_id === activeGame.host_id ? hostName : guestName,
-                      lastTurn.setter_pct,
-                      lastTurn.setter_roll,
-                      lastTurn.setter_hit
-                    )}
-                  </span>
-                  {lastTurn.copier_hit !== null && (
-                    <span className={lastTurn.copier_hit ? 'text-hit' : 'text-miss'}>
-                      {(lastTurn.copier_pct ?? 0) === 0
-                        ? t.deckBattle.turnNoDeckLine(
-                            lastTurn.copier_id === activeGame.host_id
-                              ? hostName
-                              : guestName
-                          )
-                        : t.deckBattle.turnCopyLine(
-                            lastTurn.copier_id === activeGame.host_id
-                              ? hostName
-                              : guestName,
-                            lastTurn.copier_pct ?? 0,
-                            lastTurn.copier_roll ?? 0,
-                            lastTurn.copier_hit
-                          )}
+                  {lastTurn.is_auto_pass || lastTurn.trick_id === 0 ? (
+                    <span className="font-semibold text-amber-300">
+                      #{lastTurn.turn_number} ·{' '}
+                      {t.deckBattle.autoPassTurnLine(
+                        lastTurn.setter_id === activeGame.host_id ? hostName : guestName
+                      )}
                     </span>
+                  ) : (
+                    <>
+                      <span className="font-bold text-foreground">
+                        #{lastTurn.turn_number} ·{' '}
+                        {trickById.get(lastTurn.trick_id)?.name || `#${lastTurn.trick_id}`}
+                      </span>
+                      <span className={lastTurn.setter_hit ? 'text-hit' : 'text-miss'}>
+                        {t.deckBattle.turnPullLine(
+                          lastTurn.setter_id === activeGame.host_id ? hostName : guestName,
+                          lastTurn.setter_pct,
+                          lastTurn.setter_roll,
+                          lastTurn.setter_hit
+                        )}
+                      </span>
+                      {lastTurn.copier_hit !== null && (
+                        <span className={lastTurn.copier_hit ? 'text-hit' : 'text-miss'}>
+                          {(lastTurn.copier_pct ?? 0) === 0
+                            ? t.deckBattle.turnNoDeckLine(
+                                lastTurn.copier_id === activeGame.host_id
+                                  ? hostName
+                                  : guestName
+                              )
+                            : t.deckBattle.turnCopyLine(
+                                lastTurn.copier_id === activeGame.host_id
+                                  ? hostName
+                                  : guestName,
+                                lastTurn.copier_pct ?? 0,
+                                lastTurn.copier_roll ?? 0,
+                                lastTurn.copier_hit
+                              )}
+                        </span>
+                      )}
+                    </>
                   )}
                 </div>
               )}
@@ -616,13 +668,20 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                         const eff = getEffectiveLevel(tr);
                         const st = LEVEL_STYLES[eff];
                         const pct = trickPercentages.get(tr.id) ?? 10;
+                        const isBurned = burnedTrickIds.has(tr.id);
                         return (
                           <div
                             key={tr.id}
-                            className="flex items-center justify-between gap-2 p-2.5 bg-surface2 border border-border rounded-xl"
+                            className={`flex items-center justify-between gap-2 p-2.5 bg-surface2 border border-border rounded-xl ${
+                              isBurned ? 'opacity-55' : ''
+                            }`}
                           >
                             <div className="flex flex-col min-w-0">
-                              <span className="text-sm font-semibold text-foreground truncate">
+                              <span
+                                className={`text-sm font-semibold text-foreground truncate ${
+                                  isBurned ? 'line-through text-muted-foreground' : ''
+                                }`}
+                              >
                                 {tr.name}
                               </span>
                               <span className={`text-[0.68rem] ${st.text}`}>
@@ -630,14 +689,20 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                                 <strong className="text-[#A3FF12]">{pct}%</strong>
                               </span>
                             </div>
-                            <button
-                              type="button"
-                              disabled={actionBusy}
-                              onClick={() => handlePullTrick(tr.id)}
-                              className="px-3.5 py-1.5 rounded-lg bg-primary text-black text-xs font-bold hover:opacity-90 disabled:opacity-50 shrink-0"
-                            >
-                              {t.deckBattle.pullThisTrick}
-                            </button>
+                            {isBurned ? (
+                              <span className="text-[0.65rem] font-semibold px-2.5 py-1 rounded-full border border-border bg-card text-muted-foreground shrink-0">
+                                {t.deckBattle.trickAlreadyUsedBadge}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={actionBusy}
+                                onClick={() => handlePullTrick(tr.id)}
+                                className="px-3.5 py-1.5 rounded-lg bg-primary text-black text-xs font-bold hover:opacity-90 disabled:opacity-50 shrink-0"
+                              >
+                                {t.deckBattle.pullThisTrick}
+                              </button>
+                            )}
                           </div>
                         );
                       })}
@@ -690,9 +755,11 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
           {activeGame.status === 'finished' && (
             <div className="bg-card border border-hit/50 rounded-2xl p-5 text-center flex flex-col gap-2">
               <div className="text-lg font-extrabold text-hit">
-                {t.deckBattle.winnerLabel(
-                  activeGame.winner_id === activeGame.host_id ? hostName : guestName
-                )}
+                {activeGame.winner_id === null || activeGame.end_reason === 'draw'
+                  ? t.deckBattle.drawBannerLabel
+                  : t.deckBattle.winnerLabel(
+                      activeGame.winner_id === activeGame.host_id ? hostName : guestName
+                    )}
               </div>
               {activeGame.end_reason && (
                 <div className="text-xs text-muted-foreground">
@@ -743,28 +810,37 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                       key={turn.id}
                       className="bg-surface2 border border-border/70 rounded-xl p-2.5 text-xs flex flex-col gap-1"
                     >
-                      <span className="font-bold text-foreground">
-                        #{turn.turn_number} · {trName}
-                      </span>
-                      <span className={turn.setter_hit ? 'text-hit' : 'text-miss'}>
-                        {t.deckBattle.turnPullLine(
-                          setterName,
-                          turn.setter_pct,
-                          turn.setter_roll,
-                          turn.setter_hit
-                        )}
-                      </span>
-                      {turn.copier_hit !== null && (
-                        <span className={turn.copier_hit ? 'text-hit' : 'text-miss'}>
-                          {(turn.copier_pct ?? 0) === 0
-                            ? t.deckBattle.turnNoDeckLine(copierName)
-                            : t.deckBattle.turnCopyLine(
-                                copierName,
-                                turn.copier_pct ?? 0,
-                                turn.copier_roll ?? 0,
-                                turn.copier_hit
-                              )}
+                      {turn.is_auto_pass || turn.trick_id === 0 ? (
+                        <span className="font-semibold text-amber-300">
+                          #{turn.turn_number} ·{' '}
+                          {t.deckBattle.autoPassTurnLine(setterName)}
                         </span>
+                      ) : (
+                        <>
+                          <span className="font-bold text-foreground">
+                            #{turn.turn_number} · {trName}
+                          </span>
+                          <span className={turn.setter_hit ? 'text-hit' : 'text-miss'}>
+                            {t.deckBattle.turnPullLine(
+                              setterName,
+                              turn.setter_pct,
+                              turn.setter_roll,
+                              turn.setter_hit
+                            )}
+                          </span>
+                          {turn.copier_hit !== null && (
+                            <span className={turn.copier_hit ? 'text-hit' : 'text-miss'}>
+                              {(turn.copier_pct ?? 0) === 0
+                                ? t.deckBattle.turnNoDeckLine(copierName)
+                                : t.deckBattle.turnCopyLine(
+                                    copierName,
+                                    turn.copier_pct ?? 0,
+                                    turn.copier_roll ?? 0,
+                                    turn.copier_hit
+                                  )}
+                            </span>
+                          )}
+                        </>
                       )}
                     </div>
                   );
@@ -873,13 +949,13 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
           </p>
         ) : tab === 'battles' ? (
           <>
-            {landedIds.size === 0 && (
+            {!hasMinDeck && (
               <div className="bg-card border border-amber-400/40 rounded-2xl p-5 flex flex-col gap-2">
                 <span className="text-sm font-bold text-amber-300">
                   ⚠ {t.deckBattle.needApprovedDeckTitle}
                 </span>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  {t.deckBattle.needApprovedDeckDesc}
+                  {t.deckBattle.needMinTenTricksDesc(landedIds.size)}
                 </p>
                 <button
                   type="button"
@@ -956,9 +1032,13 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                       </button>
                       <button
                         type="button"
-                        disabled={actionBusy || landedIds.size === 0}
+                        disabled={actionBusy}
                         onClick={() => handleRespond(g.id, true)}
-                        className="px-3 py-1.5 rounded-lg bg-hit text-black text-xs font-bold disabled:opacity-50"
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                          hasMinDeck
+                            ? 'bg-hit text-black'
+                            : 'bg-surface2 border border-border text-muted-foreground opacity-65'
+                        }`}
                       >
                         {t.deckBattle.accept}
                       </button>
@@ -1006,24 +1086,36 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                   {t.deckBattle.noFriendsToChallenge}
                 </p>
               ) : (
-                friends.map((f) => (
-                  <div
-                    key={f.id}
-                    className="flex items-center justify-between gap-2 p-3 bg-surface2 border border-border rounded-xl"
-                  >
-                    <span className="text-sm font-semibold text-foreground">
-                      {playerLabel(f, f.id)}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={actionBusy || landedIds.size === 0}
-                      onClick={() => handleChallenge(f.id)}
-                      className="px-3.5 py-1.5 rounded-lg bg-primary text-black text-xs font-bold disabled:opacity-50"
+                friends.map((f) => {
+                  const friendCount = friendDeckCounts.get(f.id) ?? 0;
+                  const friendReady = friendCount >= 10;
+                  const canChallenge = hasMinDeck && friendReady;
+                  return (
+                    <div
+                      key={f.id}
+                      className="flex items-center justify-between gap-2 p-3 bg-surface2 border border-border rounded-xl"
                     >
-                      {t.deckBattle.challengeButton}
-                    </button>
-                  </div>
-                ))
+                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                        <span className="text-sm font-semibold text-foreground">
+                          {playerLabel(f, f.id)}
+                        </span>
+                        {!friendReady && (
+                          <span className="text-[0.68rem] font-semibold px-2 py-0.5 rounded-full border border-border bg-card text-muted-foreground">
+                            {t.deckBattle.friendDeckCountBadge(friendCount)}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={actionBusy || !canChallenge}
+                        onClick={() => handleChallenge(f.id)}
+                        className="px-3.5 py-1.5 rounded-lg bg-primary text-black text-xs font-bold disabled:opacity-40"
+                      >
+                        {t.deckBattle.challengeButton}
+                      </button>
+                    </div>
+                  );
+                })
               )}
             </div>
           </>

@@ -590,9 +590,16 @@ export const en: TranslationDict = {
     tabRanking: 'Ranking',
     tabHistory: 'History',
     signInDesc: 'Sign in to challenge friends in Deck Game and climb the ranking.',
-    needApprovedDeckTitle: 'Prove your first trick',
-    needApprovedDeckDesc:
-      'To battle with your deck, you need at least 1 trick with an approved video (10% or higher).',
+    needApprovedDeckTitle: 'Minimum 10 proven tricks required',
+    needMinTenTricksDesc: (count) =>
+      `You need at least 10 proven tricks in your deck to battle (you have ${count}/10).`,
+    friendDeckCountBadge: (count) => `deck ${count}/10`,
+    opponentMinTenTricksError:
+      'This friend does not have 10 proven tricks in their deck yet.',
+    trickAlreadyUsedBadge: 'already used in this game',
+    trickAlreadyUsedError: 'This trick was already used in this game.',
+    autoPassTurnLine: (name) => `${name}: no tricks available, turn passed`,
+    drawBannerLabel: '🤝 Draw! Both players ran out of live tricks.',
     goToDeckButton: 'Go to My Deck',
     activeBattlesTitle: (n) => `Active battles (${n})`,
     incomingInvitesTitle: (n) => `Incoming challenges (${n})`,
@@ -644,6 +651,8 @@ export const en: TranslationDict = {
       letters: '5 letters (S-K-A-T-E)',
       timeout: 'Timeout (abandoned)',
       forfeit: 'Forfeit',
+      no_tricks: 'Out of live tricks (fewer letters wins)',
+      draw: 'Draw (out of live tricks and tied on letters)',
     },
     pointsChange: (before, after) => {
       const diff = after - before;
