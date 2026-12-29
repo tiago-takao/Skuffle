@@ -734,17 +734,21 @@ export const en: TranslationDict = {
     badgeChoose: 'Choose',
     badgeDuplicate: 'Already exists',
     badgeRejected: 'Rejected',
+    badgeAdded: 'Added',
     conflictHint: (dayName, titleName) =>
       `Day N suggests "${dayName}", while title mentions "${titleName}". Pick the right one:`,
     searchTrickPlaceholder: 'Search trick for this row...',
     selectTrickPlaceholder: 'Select trick...',
     removeRow: 'Remove',
     confirmButton: (n) => `Add ${n} ${n === 1 ? 'video' : 'videos'}`,
+    doneButton: 'Done',
     importingProgress: (done, total) => `Saving videos (${done}/${total})...`,
-    resultSuccess: (added, failed) =>
-      failed > 0
-        ? `Import finished: ${added} added and ${failed} failed.`
-        : `Import finished! ${added} ${added === 1 ? 'video added' : 'videos added'} to your deck.`,
+    resultSuccess: (added) =>
+      `Import finished! ${added} ${added === 1 ? 'video added' : 'videos added'} to your deck. Single videos are approved at 10% right away.`,
+    resultPartial: (added, failed) =>
+      `${added} ${added === 1 ? 'video added' : 'videos added'} to your deck, but ${failed} failed. Failed items remain in the list to retry:`,
+    resultAllFailed: (failed) =>
+      `Could not add ${failed === 1 ? 'the video' : `${failed} videos`}. Check the items below and try again:`,
     backToPaste: 'Paste more links',
     signInDesc: 'Sign in to bulk import proof videos.',
   },

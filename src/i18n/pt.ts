@@ -735,18 +735,22 @@ export const pt: TranslationDict = {
     badgeChoose: 'Escolher',
     badgeDuplicate: 'Já existe',
     badgeRejected: 'Recusada',
+    badgeAdded: 'Adicionado',
     conflictHint: (dayName, titleName) =>
       `Day N sugere "${dayName}", mas o título cita "${titleName}". Escolha a correta:`,
     searchTrickPlaceholder: 'Buscar manobra para esta linha...',
     selectTrickPlaceholder: 'Selecione a manobra...',
     removeRow: 'Remover',
     confirmButton: (n) => `Adicionar ${n} ${n === 1 ? 'vídeo' : 'vídeos'}`,
+    doneButton: 'Pronto',
     importingProgress: (done, total) => `Salvando vídeos (${done}/${total})...`,
-    resultSuccess: (added, failed) =>
-      failed > 0
-        ? `Importação concluída: ${added} adicionados e ${failed} falharam.`
-        : `Importação concluída! ${added} ${added === 1 ? 'vídeo adicionado' : 'vídeos adicionados'} ao seu deck.`,
-    backToPaste: 'Colar outros links',
+    resultSuccess: (added) =>
+      `Importação concluída! ${added} ${added === 1 ? 'vídeo adicionado' : 'vídeos adicionados'} ao seu deck. Vídeos únicos entram aprovados com 10% na hora.`,
+    resultPartial: (added, failed) =>
+      `${added} ${added === 1 ? 'vídeo adicionado' : 'vídeos adicionados'} ao seu deck, mas ${failed} ${failed === 1 ? 'falhou' : 'falharam'}. Os que falharam continuam na lista para tentar de novo:`,
+    resultAllFailed: (failed) =>
+      `Não foi possível adicionar ${failed === 1 ? 'o vídeo' : `os ${failed} vídeos`}. Confira os itens abaixo e tente novamente:`,
+    backToPaste: 'Colar mais links',
     signInDesc: 'Entre na sua conta para importar vídeos de comprovação em massa.',
   },
   identity: {

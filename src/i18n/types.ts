@@ -646,13 +646,17 @@ export interface TranslationDict {
     badgeChoose: string;
     badgeDuplicate: string;
     badgeRejected: string;
+    badgeAdded: string;
     conflictHint: (dayName: string, titleName: string) => string;
     searchTrickPlaceholder: string;
     selectTrickPlaceholder: string;
     removeRow: string;
     confirmButton: (n: number) => string;
+    doneButton: string;
     importingProgress: (done: number, total: number) => string;
-    resultSuccess: (added: number, failed: number) => string;
+    resultSuccess: (added: number) => string;
+    resultPartial: (added: number, failed: number) => string;
+    resultAllFailed: (failed: number) => string;
     backToPaste: string;
     signInDesc: string;
   };

@@ -49,9 +49,12 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(
     null
   );
-  const [importResult, setImportResult] = useState<{ added: number; failed: number } | null>(
-    null
-  );
+  const [addedRowIds, setAddedRowIds] = useState<Set<string>>(() => new Set());
+  const [importResult, setImportResult] = useState<{
+    added: number;
+    failed: number;
+    failedItems: string[];
+  } | null>(null);
 
   const existingProofUrlMap = useMemo(() => {
     const map = new Map<number, string>();
@@ -67,6 +70,7 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
     let choose = 0;
     let skipped = 0;
     for (const r of rows) {
+      if (addedRowIds.has(r.rowId)) continue;
       if (r.confidence === 'rejected' || r.confidence === 'duplicate') {
         skipped++;
       } else if (r.selectedTrickId !== null) {
@@ -76,12 +80,13 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
       }
     }
     return { ready, choose, skipped };
-  }, [rows]);
+  }, [rows, addedRowIds]);
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setImportResult(null);
+    setAddedRowIds(new Set());
 
     const links = parseBulkLinksInput(rawText);
     if (links.length === 0) {
@@ -138,9 +143,10 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
   };
 
   const handleConfirmImport = async () => {
-    if (!rows) return;
+    if (!rows || importing) return;
     const readyRows = rows.filter(
       (r) =>
+        !addedRowIds.has(r.rowId) &&
         r.confidence !== 'rejected' &&
         r.confidence !== 'duplicate' &&
         r.selectedTrickId !== null
@@ -153,6 +159,8 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
 
     let added = 0;
     let failed = 0;
+    const succeededRowIds: string[] = [];
+    const failedItems: string[] = [];
     const succeededBatchItems: Array<{
       trickName: string;
       trickStance: string;
@@ -167,6 +175,7 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
       const trick = row.selectedTrickId ? trickById.get(row.selectedTrickId) : undefined;
       if (!trick) {
         failed++;
+        failedItems.push(row.title || row.resolvedUrl);
         setImportProgress({ done: i + 1, total: readyRows.length });
         continue;
       }
@@ -186,6 +195,7 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
           skipNotification: true,
         });
         added++;
+        succeededRowIds.push(row.rowId);
         succeededBatchItems.push({
           trickName: trick.name,
           trickStance: trick.stance,
@@ -196,9 +206,18 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
         });
       } catch {
         failed++;
+        failedItems.push(`${trick.name} (${row.resolvedUrl})`);
       }
 
       setImportProgress({ done: i + 1, total: readyRows.length });
+    }
+
+    if (succeededRowIds.length > 0) {
+      setAddedRowIds((prev) => {
+        const next = new Set(prev);
+        for (const id of succeededRowIds) next.add(id);
+        return next;
+      });
     }
 
     if (succeededBatchItems.length > 0) {
@@ -208,7 +227,7 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
 
     setImporting(false);
     setImportProgress(null);
-    setImportResult({ added, failed });
+    setImportResult({ added, failed, failedItems });
   };
 
   if (!userId) {
@@ -264,9 +283,32 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
           </div>
         )}
 
-        {importResult && (
-          <div className="p-4 rounded-xl border border-hit/40 bg-hit/10 text-hit text-sm font-semibold">
-            {t.bulkImport.resultSuccess(importResult.added, importResult.failed)}
+        {importResult && (importResult.added > 0 || importResult.failed > 0) && (
+          <div
+            className={`p-4 rounded-xl border text-sm font-semibold flex flex-col gap-2 ${
+              importResult.failed === 0
+                ? 'border-hit/40 bg-hit/10 text-hit'
+                : importResult.added > 0
+                ? 'border-amber-400/50 bg-amber-400/10 text-amber-200'
+                : 'border-miss/40 bg-miss/10 text-miss'
+            }`}
+          >
+            <span>
+              {importResult.failed === 0
+                ? t.bulkImport.resultSuccess(importResult.added)
+                : importResult.added > 0
+                ? t.bulkImport.resultPartial(importResult.added, importResult.failed)
+                : t.bulkImport.resultAllFailed(importResult.failed)}
+            </span>
+            {importResult.failedItems.length > 0 && (
+              <ul className="list-disc pl-5 text-xs font-normal space-y-0.5">
+                {importResult.failedItems.map((item, idx) => (
+                  <li key={idx} className="break-all">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
@@ -307,32 +349,48 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
                   disabled={importing}
                   onClick={() => {
                     setRows(null);
+                    setRawText('');
+                    setAddedRowIds(new Set());
                     setImportResult(null);
                     setErrorMsg(null);
                   }}
-                  className="px-3.5 py-2 rounded-xl border border-border bg-surface2 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                  className="px-3.5 py-2 rounded-xl border border-border bg-surface2 text-xs font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50"
                 >
                   {t.bulkImport.backToPaste}
                 </button>
-                <button
-                  type="button"
-                  disabled={importing || counts.ready === 0}
-                  onClick={handleConfirmImport}
-                  className="px-4 py-2 rounded-xl bg-[#A3FF12] text-black text-xs font-extrabold hover:opacity-90 disabled:opacity-50"
-                >
-                  {importing && importProgress
-                    ? t.bulkImport.importingProgress(importProgress.done, importProgress.total)
-                    : t.bulkImport.confirmButton(counts.ready)}
-                </button>
+                {importResult &&
+                importResult.added > 0 &&
+                counts.ready === 0 &&
+                !importing ? (
+                  <button
+                    type="button"
+                    onClick={onBack}
+                    className="px-5 py-2 rounded-xl bg-[#A3FF12] text-black text-xs font-extrabold hover:opacity-90"
+                  >
+                    {t.bulkImport.doneButton}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={importing || counts.ready === 0}
+                    onClick={handleConfirmImport}
+                    className="px-4 py-2 rounded-xl bg-[#A3FF12] text-black text-xs font-extrabold hover:opacity-90 disabled:opacity-50"
+                  >
+                    {importing && importProgress
+                      ? t.bulkImport.importingProgress(importProgress.done, importProgress.total)
+                      : t.bulkImport.confirmButton(counts.ready)}
+                  </button>
+                )}
               </div>
             </div>
 
             {/* Review Rows */}
             <div className="flex flex-col gap-3">
               {rows.map((row) => {
+                const isAdded = addedRowIds.has(row.rowId);
                 const isSkipped =
                   row.confidence === 'rejected' || row.confidence === 'duplicate';
-                const needsSelection = !isSkipped && row.selectedTrickId === null;
+                const needsSelection = !isAdded && !isSkipped && row.selectedTrickId === null;
                 const q = (rowSearch[row.rowId] || '').trim().toLowerCase();
                 const matchingTricks = q
                   ? TRICKS_DATA.filter(
@@ -352,17 +410,18 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
                     ? [selectedTrick, ...matchingTricks]
                     : matchingTricks;
 
-                const badgeLabel =
-                  row.confidence === 'name'
-                    ? t.bulkImport.badgeName
-                    : row.confidence === 'duplicate'
-                    ? t.bulkImport.badgeDuplicate
-                    : row.confidence === 'rejected'
-                    ? t.bulkImport.badgeRejected
-                    : t.bulkImport.badgeChoose;
+                const badgeLabel = isAdded
+                  ? `✅ ${t.bulkImport.badgeAdded}`
+                  : row.confidence === 'name'
+                  ? t.bulkImport.badgeName
+                  : row.confidence === 'duplicate'
+                  ? t.bulkImport.badgeDuplicate
+                  : row.confidence === 'rejected'
+                  ? t.bulkImport.badgeRejected
+                  : t.bulkImport.badgeChoose;
 
                 const badgeClass =
-                  row.confidence === 'name'
+                  isAdded || row.confidence === 'name'
                     ? 'border-hit/40 bg-hit/10 text-hit'
                     : needsSelection
                     ? 'border-amber-400/50 bg-amber-400/10 text-amber-300'
@@ -372,7 +431,9 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
                   <div
                     key={row.rowId}
                     className={`bg-card border rounded-2xl p-3.5 flex flex-col gap-2.5 ${
-                      needsSelection
+                      isAdded
+                        ? 'border-hit/35 opacity-80'
+                        : needsSelection
                         ? 'border-amber-400/60'
                         : isSkipped
                         ? 'border-miss/40 opacity-75'
@@ -395,20 +456,27 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
                             >
                               {badgeLabel}
                             </span>
+                            {isAdded && selectedTrick && (
+                              <span className="text-xs font-bold text-foreground">
+                                {selectedTrick.name} ({selectedTrick.stance})
+                              </span>
+                            )}
                             {row.dayLabel && (
                               <span className="text-[0.65rem] font-semibold px-2 py-0.5 rounded-full border border-border bg-surface2 text-muted-foreground">
                                 📅 {row.dayLabel}
                               </span>
                             )}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => removeRow(row.rowId)}
-                            className="text-xs text-muted-foreground hover:text-miss px-1.5"
-                            title={t.bulkImport.removeRow}
-                          >
-                            ✕
-                          </button>
+                          {!isAdded && (
+                            <button
+                              type="button"
+                              onClick={() => removeRow(row.rowId)}
+                              className="text-xs text-muted-foreground hover:text-miss px-1.5"
+                              title={t.bulkImport.removeRow}
+                            >
+                              ✕
+                            </button>
+                          )}
                         </div>
                         {row.title && (
                           <span className="text-xs font-bold text-foreground line-clamp-1">
@@ -421,7 +489,7 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
                       </div>
                     </div>
 
-                    {row.confidence === 'rejected' && (
+                    {!isAdded && row.confidence === 'rejected' && (
                       <div className="text-xs text-miss bg-miss/10 border border-miss/30 rounded-lg px-3 py-1.5">
                         {row.rejectReason === 'STORY_NOT_ALLOWED'
                           ? t.proofVideos.storyNotAllowedError
@@ -429,7 +497,7 @@ export const BulkImportScreen: React.FC<BulkImportScreenProps> = ({
                       </div>
                     )}
 
-                    {row.confidence !== 'rejected' && (
+                    {!isAdded && row.confidence !== 'rejected' && (
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                         <input
                           type="text"
