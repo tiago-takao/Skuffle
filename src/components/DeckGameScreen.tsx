@@ -82,6 +82,9 @@ interface DeckGameScreenProps {
   onOpenAuth: () => void;
   onGoToDeck: () => void;
   onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
+  embedded?: boolean;
+  controlledTab?: 'battles' | 'ranking' | 'history';
+  onInMatchChange?: (inMatch: boolean) => void;
 }
 
 export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
@@ -95,11 +98,20 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
   onOpenAuth,
   onGoToDeck,
   onRegisterBackHandler,
+  embedded = false,
+  controlledTab,
+  onInMatchChange,
 }) => {
   const { t, formatDateTime, getLevelName } = useLanguage();
   const { getEffectiveLevel } = useCommunityLevels();
 
-  const [tab, setTab] = useState<'battles' | 'ranking' | 'history'>('battles');
+  const [tab, setTab] = useState<'battles' | 'ranking' | 'history'>(
+    controlledTab || 'battles'
+  );
+  useEffect(() => {
+    if (controlledTab) setTab(controlledTab);
+  }, [controlledTab]);
+
   const [games, setGames] = useState<DeckGameRecord[]>([]);
   const [friends, setFriends] = useState<ProfileItem[]>([]);
   const [friendDeckCounts, setFriendDeckCounts] = useState<Map<string, number>>(new Map());
@@ -110,6 +122,10 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
 
   const [selectedGameId, setSelectedGameId] = useState<string | null>(initialGameId || null);
   const [activeGame, setActiveGame] = useState<DeckGameRecord | null>(null);
+  const inMatch = Boolean(selectedGameId && activeGame);
+  useEffect(() => {
+    onInMatchChange?.(inMatch);
+  }, [inMatch, onInMatchChange]);
   const [turns, setTurns] = useState<DeckGameTurnRecord[]>([]);
   const [actionBusy, setActionBusy] = useState(false);
   const [rollingBanner, setRollingBanner] = useState<string | null>(null);
@@ -1275,43 +1291,47 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
   const finishedGames = games.filter((g) => g.status === 'finished');
 
   return (
-    <div className="w-full flex flex-col items-center p-6">
-      <div className="w-full max-w-[740px] flex items-center justify-between mb-5">
-        <button
-          onClick={onBack}
-          className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary"
-        >
-          ← {t.common.back}
-        </button>
-        <h2 className="text-xl font-extrabold text-foreground">
-          {t.deckBattle.title}
-        </h2>
-        <div className="w-[72px]" />
-      </div>
+    <div className={embedded ? 'w-full flex flex-col items-center' : 'w-full flex flex-col items-center p-6'}>
+      {!embedded && (
+        <>
+          <div className="w-full max-w-[740px] flex items-center justify-between mb-5">
+            <button
+              onClick={onBack}
+              className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary"
+            >
+              ← {t.common.back}
+            </button>
+            <h2 className="text-xl font-extrabold text-foreground">
+              {t.deckBattle.title}
+            </h2>
+            <div className="w-[72px]" />
+          </div>
 
-      {/* Tabs */}
-      <div className="w-full max-w-[740px] grid grid-cols-3 gap-2 p-1 bg-card border border-border rounded-xl mb-5">
-        {(
-          [
-            ['battles', t.deckBattle.tabBattles],
-            ['ranking', t.deckBattle.tabRanking],
-            ['history', t.deckBattle.tabHistory],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={`py-2 rounded-lg text-xs sm:text-sm font-bold transition-all ${
-              tab === key
-                ? 'bg-primary text-black'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+          {/* Tabs */}
+          <div className="w-full max-w-[740px] grid grid-cols-3 gap-2 p-1 bg-card border border-border rounded-xl mb-5">
+            {(
+              [
+                ['battles', t.deckBattle.tabBattles],
+                ['ranking', t.deckBattle.tabRanking],
+                ['history', t.deckBattle.tabHistory],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={`py-2 rounded-lg text-xs sm:text-sm font-bold transition-all ${
+                  tab === key
+                    ? 'bg-primary text-black'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       <div className="w-full max-w-[740px] flex flex-col gap-4">
         {errorMsg && (

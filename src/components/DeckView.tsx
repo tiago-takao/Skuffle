@@ -39,6 +39,7 @@ interface DeckViewProps {
   onBack: () => void;
   isLoggedIn?: boolean;
   onOpenAuth?: () => void;
+  embedded?: boolean;
 }
 
 export const DeckView: React.FC<DeckViewProps> = ({
@@ -59,6 +60,7 @@ export const DeckView: React.FC<DeckViewProps> = ({
   onBack,
   isLoggedIn = true,
   onOpenAuth = () => {},
+  embedded = false,
 }) => {
   const { t, formatNumber, getLevelName, getFamilyLabel, getTrickDescription } = useLanguage();
   const { getEffectiveLevel, tricksByEffectiveLevel } = useCommunityLevels();
@@ -129,20 +131,22 @@ export const DeckView: React.FC<DeckViewProps> = ({
       : 0;
 
   return (
-    <div className="w-full flex flex-col items-center p-6">
-      <div className="w-full max-w-[760px] flex items-center justify-between mb-6">
-        <button
-          onClick={onBack}
-          className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary transition-all"
-        >
-          ← {t.common.back}
-        </button>
-        <div className="text-center">
-          <h2 className="text-xl font-extrabold text-foreground">{title}</h2>
-          {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
+    <div className={embedded ? 'w-full flex flex-col items-center' : 'w-full flex flex-col items-center p-6'}>
+      {!embedded && (
+        <div className="w-full max-w-[760px] flex items-center justify-between mb-6">
+          <button
+            onClick={onBack}
+            className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary transition-all"
+          >
+            ← {t.common.back}
+          </button>
+          <div className="text-center">
+            <h2 className="text-xl font-extrabold text-foreground">{title}</h2>
+            {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
+          </div>
+          <div className="w-[72px]" />
         </div>
-        <div className="w-[72px]" />
-      </div>
+      )}
 
       <div className="w-full max-w-[760px] flex flex-col gap-5">
         {errorMsg && (

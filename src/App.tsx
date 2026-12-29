@@ -22,20 +22,24 @@ import InstallPrompt from "./components/InstallPrompt";
 import Donate from "./pages/Donate";
 import { AuthModal } from "./components/AuthModal";
 import { Friends } from "./components/Friends";
-import { DeckView } from "./components/DeckView";
+import { DeckHubScreen } from "./components/DeckHubScreen";
 import { TrickVideoButtons } from "./components/TrickVideoButtons";
 import { TrickDetailModal } from "./components/TrickDetailModal";
 import { FeedScreen } from "./components/FeedScreen";
 import { AdminValidationQueue } from "./components/AdminValidationQueue";
-import { DeckGameScreen } from "./components/DeckGameScreen";
 import { BulkImportScreen } from "./components/BulkImportScreen";
 import { BottomNav, type BottomNavTab } from "./components/BottomNav";
 import {
+  deckHubTabFromScreen,
+  isDeckHubScreen,
   navigateToPath,
   parseRoute,
+  screenFromDeckHubTab,
   screenToPath,
   type AppScreen,
 } from "./router";
+import { listMyDeckGames } from "./data/deckGame";
+import { supabase } from "./supabase";
 import { fetchPendingValidationCount } from "./data/trickVideos";
 import {
   CommunityLevelBadge,
@@ -1421,7 +1425,6 @@ const HIDE_BOTTOM_NAV_SCREENS = new Set<Screen>([
   "gos-solo",
   "gos-local",
   "gos-online",
-  "deck-battle",
 ]);
 
 export default function App() {
@@ -1434,6 +1437,13 @@ export default function App() {
     []
   );
   const [screen, setScreenState] = useState<Screen>(initialRoute.screen);
+  const [inDeckMatch, setInDeckMatch] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.pathname === "/batalha") {
+      navigateToPath("/deck/batalha", true);
+    }
+  }, []);
   const [inviteToken, setInviteToken] = useState<string | null>(initialRoute.inviteToken);
   const [initialOnlineGameId, setInitialOnlineGameId] = useState<string | null>(null);
   const [initialDeckGameId, setInitialDeckGameId] = useState<string | null>(null);
@@ -1613,6 +1623,47 @@ export default function App() {
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
   const [myProfile, setMyProfile] = useState<ProfileItem | null>(null);
   const [showCompleteProfileModal, setShowCompleteProfileModal] = useState(false);
+  const [deckAttentionCount, setDeckAttentionCount] = useState(0);
+
+  const refreshDeckAttention = useCallback(async (uid: string) => {
+    try {
+      const list = await listMyDeckGames(uid);
+      const count = list.filter((g) => {
+        if (g.status === "waiting" && g.guest_id === uid) return true;
+        if (g.status === "rps") {
+          const myChoice = g.host_id === uid ? g.host_rps : g.guest_rps;
+          if (myChoice === null) return true;
+        }
+        if (g.status === "active" && g.turn_user_id === uid) return true;
+        return false;
+      }).length;
+      setDeckAttentionCount(count);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setDeckAttentionCount(0);
+      return;
+    }
+    const uid = user.id;
+    refreshDeckAttention(uid);
+    const ch = supabase
+      .channel(`deck-attention-${uid}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "deck_games" },
+        () => {
+          refreshDeckAttention(uid);
+        }
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [user?.id, refreshDeckAttention]);
 
   useEffect(() => {
     if (!user?.id) {
@@ -1728,10 +1779,10 @@ export default function App() {
     />
   );
 
-  const showBottomNav = !HIDE_BOTTOM_NAV_SCREENS.has(screen);
+  const showBottomNav = !HIDE_BOTTOM_NAV_SCREENS.has(screen) && !inDeckMatch;
   const activeBottomTab: BottomNavTab = showTrickList
     ? "list"
-    : screen === "deck"
+    : isDeckHubScreen(screen)
     ? "deck"
     : screen === "feed"
     ? "feed"
@@ -1739,8 +1790,13 @@ export default function App() {
 
   const handleBottomNavSelect = (tab: BottomNavTab) => {
     if (tab === "home") setScreen("home");
-    else if (tab === "deck") setScreen("deck");
-    else if (tab === "feed") setScreen("feed");
+    else if (tab === "deck") {
+      if (landedIds.size >= 10 && Boolean(myProfile?.is_profile_complete)) {
+        setScreen("deck-battle");
+      } else {
+        setScreen("deck");
+      }
+    } else if (tab === "feed") setScreen("feed");
     else if (tab === "list") openTrickList();
   };
 
@@ -2010,76 +2066,38 @@ export default function App() {
       </>
     );
   }
-  if (screen === "deck") {
-    if (!user) {
-      return (
-        <div className="w-full flex flex-col items-center p-6">
-          <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
-          <div className="w-full max-w-[700px] flex items-center justify-between mb-6">
-            <button
-              onClick={() => setScreen("home")}
-              className="px-3.5 py-2 rounded-lg border border-border bg-card text-muted-foreground text-sm hover:border-primary hover:text-primary transition-all"
-            >
-              ← {t.common.back}
-            </button>
-            <h2 className="text-xl font-extrabold text-foreground">{t.deck.myDeckTitle}</h2>
-            <div className="w-[72px]" />
-          </div>
-          <div className="w-full max-w-[700px] bg-card border border-border rounded-2xl p-8 text-center flex flex-col items-center gap-4">
-            <span className="text-4xl">🛹</span>
-            <h3 className="text-lg font-bold text-foreground">{t.deck.signInTitle}</h3>
-            <p className="text-sm text-muted-foreground max-w-md">{t.deck.signInDesc}</p>
-            <button
-              onClick={() => setShowAuthModal(true)}
-              className="px-6 py-3 rounded-xl bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition-all"
-            >
-              {t.common.signInOrRegister}
-            </button>
-          </div>
-        </div>
-      );
-    }
-
+  if (isDeckHubScreen(screen)) {
     return (
       <>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
-        <DeckView
-          title={t.deck.myDeckTitle}
-          subtitle={user.email || undefined}
+        <DeckHubScreen
+          activeTab={deckHubTabFromScreen(screen)}
+          onSelectTab={(tab) => setScreen(screenFromDeckHubTab(tab))}
+          onBack={() => {
+            setInitialDeckGameId(null);
+            setInDeckMatch(false);
+            setScreen("home");
+          }}
+          userId={user?.id ?? null}
+          userEmail={user?.email || undefined}
           landedIds={landedIds}
           unverifiedIds={unverifiedIds}
           proofVideos={bestApprovedVideos}
           consistencyVideos={consistencyVideos}
           trickPercentages={trickPercentages}
-          loading={deckLoading}
-          errorMsg={deckError}
+          deckLoading={deckLoading}
+          deckError={deckError}
           busyTrickId={busyTrickId}
+          isProfileComplete={Boolean(myProfile?.is_profile_complete)}
+          initialGameId={initialDeckGameId}
+          attentionCount={deckAttentionCount}
           onToggleTrick={handleToggleTrick}
           onOpenTrickDetail={openTrickDetail}
           onOpenBulkImport={() => setScreen("deck-import")}
-          onBack={() => setScreen("home")}
-        />
-      </>
-    );
-  }
-  if (screen === "deck-battle") {
-    return (
-      <>
-        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
-        <DeckGameScreen
-          onBack={() => {
-            setInitialDeckGameId(null);
-            setScreen("home");
-          }}
-          userId={user?.id ?? null}
-          landedIds={landedIds}
-          trickPercentages={trickPercentages}
-          initialGameId={initialDeckGameId}
-          isProfileComplete={Boolean(myProfile?.is_profile_complete)}
           onOpenCompleteProfile={() => setShowCompleteProfileModal(true)}
           onOpenAuth={() => setShowAuthModal(true)}
-          onGoToDeck={() => setScreen("deck")}
           onRegisterBackHandler={registerBackHandler}
+          onInMatchChange={setInDeckMatch}
         />
       </>
     );
@@ -2212,26 +2230,53 @@ export default function App() {
           </button>
         </div>
 
-        {/* Deck Battle 1v1 Button */}
-        <button
-          onClick={() => setScreen("deck-battle")}
-          className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[16px_22px] flex items-center justify-between gap-3 transition-all duration-200 hover:-translate-y-[2px] hover:border-amber-400 hover:shadow-[0_6px_24px_rgba(251,191,36,0.2)] group"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="text-xl">⚔️</span>
-            <div className="flex flex-col text-left min-w-0">
-              <span className="text-[0.95rem] font-bold text-foreground group-hover:text-amber-300 transition-colors">
+        {/* Deck Battle 1v1 Highlight Card */}
+        {(() => {
+          const canBattle =
+            Boolean(user) &&
+            landedIds.size >= 10 &&
+            Boolean(myProfile?.is_profile_complete);
+          const hasAttention = deckAttentionCount > 0;
+          const descText = hasAttention
+            ? t.deckHub.homeCardInviteWaiting
+            : user && landedIds.size < 10
+              ? t.deckHub.homeCardNeedTricks(landedIds.size)
+              : user && !myProfile?.is_profile_complete
+                ? t.deckHub.homeCardNeedProfile
+                : t.deckBattle.homeDesc;
+          const targetScreen: Screen =
+            !user || canBattle || hasAttention ? "deck-battle" : "deck";
+
+          return (
+            <button
+              onClick={() => setScreen(targetScreen)}
+              className="w-full bg-card border-[1.5px] border-border rounded-[16px] p-[28px_22px] text-left flex flex-col gap-[10px] relative overflow-hidden transition-all duration-200 hover:-translate-y-[3px] hover:border-amber-400 hover:shadow-[0_8px_30px_rgba(251,191,36,0.28)] group"
+            >
+              <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity bg-[radial-gradient(ellipse_at_50%_0%,rgba(251,191,36,0.08)_0%,transparent_70%)] pointer-events-none" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[2.2rem]">⚔️</span>
+                {hasAttention && (
+                  <span className="text-[0.68rem] font-extrabold px-2.5 py-1 rounded-full bg-amber-400 text-black">
+                    {deckAttentionCount}
+                  </span>
+                )}
+              </div>
+              <div className="text-[1.15rem] font-extrabold tracking-[-0.3px] text-amber-300">
                 {t.deckBattle.homeTitle}
+              </div>
+              <div
+                className={`text-[0.82rem] leading-[1.5] ${
+                  hasAttention ? "text-amber-200 font-semibold" : "text-muted-foreground"
+                }`}
+              >
+                {descText}
+              </div>
+              <span className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-amber-300 border border-amber-400/50 rounded-[20px] px-[9px] py-[3px] w-fit mt-1">
+                {t.deckHub.homeCardBadge}
               </span>
-              <span className="text-[0.74rem] text-muted-foreground truncate">
-                {t.deckBattle.homeDesc}
-              </span>
-            </div>
-          </div>
-          <span className="text-[0.68rem] font-semibold uppercase tracking-[0.06em] text-amber-300 border border-amber-400/40 rounded-full px-2.5 py-0.5 shrink-0">
-            {t.deckBattle.homeBadge}
-          </span>
-        </button>
+            </button>
+          );
+        })()}
 
         {/* Discreet Donate Link (full card also inside Settings) */}
         <div className="flex justify-center pt-2">
@@ -2326,6 +2371,7 @@ export default function App() {
           isLoggedIn={isLoggedIn}
           landedCount={landedIds.size}
           totalTricks={TRICKS_DATA.length}
+          attentionCount={deckAttentionCount}
           onSelect={handleBottomNavSelect}
         />
       )}

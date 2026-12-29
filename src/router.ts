@@ -9,12 +9,39 @@ export type AppScreen =
   | 'deck'
   | 'deck-import'
   | 'deck-battle'
+  | 'deck-ranking'
+  | 'deck-history'
   | 'feed'
   | 'donate'
   | 'friends'
   | 'settings'
   | 'admin-validation'
   | 'invite';
+
+export type DeckHubTab = 'my-deck' | 'battle' | 'ranking' | 'history';
+
+export function isDeckHubScreen(screen: AppScreen): boolean {
+  return (
+    screen === 'deck' ||
+    screen === 'deck-battle' ||
+    screen === 'deck-ranking' ||
+    screen === 'deck-history'
+  );
+}
+
+export function deckHubTabFromScreen(screen: AppScreen): DeckHubTab {
+  if (screen === 'deck-battle') return 'battle';
+  if (screen === 'deck-ranking') return 'ranking';
+  if (screen === 'deck-history') return 'history';
+  return 'my-deck';
+}
+
+export function screenFromDeckHubTab(tab: DeckHubTab): AppScreen {
+  if (tab === 'battle') return 'deck-battle';
+  if (tab === 'ranking') return 'deck-ranking';
+  if (tab === 'history') return 'deck-history';
+  return 'deck';
+}
 
 export interface ParsedRoute {
   screen: AppScreen;
@@ -31,7 +58,9 @@ const SCREEN_TO_PATH: Record<AppScreen, string> = {
   'gos-local': '/game/local',
   'gos-online': '/game/online',
   'gos-saved': '/game/salvos',
-  'deck-battle': '/batalha',
+  'deck-battle': '/deck/batalha',
+  'deck-ranking': '/deck/ranking',
+  'deck-history': '/deck/historico',
   feed: '/feed',
   deck: '/deck',
   'deck-import': '/deck/importar',
@@ -51,6 +80,11 @@ const PATH_TO_SCREEN: Record<string, AppScreen> = {
   '/game/online': 'gos-online',
   '/game/salvos': 'gos-saved',
   '/batalha': 'deck-battle',
+  '/deck/batalha': 'deck-battle',
+  '/deck/battle': 'deck-battle',
+  '/deck/ranking': 'deck-ranking',
+  '/deck/historico': 'deck-history',
+  '/deck/history': 'deck-history',
   '/feed': 'feed',
   '/deck': 'deck',
   '/deck/importar': 'deck-import',

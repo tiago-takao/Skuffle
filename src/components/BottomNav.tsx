@@ -9,6 +9,7 @@ interface BottomNavProps {
   isLoggedIn: boolean;
   landedCount: number;
   totalTricks: number;
+  attentionCount?: number;
   onSelect: (tab: BottomNavTab) => void;
 }
 
@@ -17,6 +18,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   isLoggedIn,
   landedCount,
   totalTricks,
+  attentionCount = 0,
   onSelect,
 }) => {
   const { t } = useLanguage();
@@ -66,6 +68,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                   <span className="ml-1 text-[0.6rem] font-bold px-1.5 py-[1px] rounded-full border border-[#A3FF12]/50 bg-[#A3FF12]/15 text-[#A3FF12] leading-tight">
                     {badge}
                   </span>
+                )}
+                {key === 'deck' && attentionCount > 0 && (
+                  <span
+                    aria-label={`${attentionCount}`}
+                    className="absolute -top-1 -right-2 w-2.5 h-2.5 rounded-full bg-amber-400 border border-card"
+                  />
                 )}
               </div>
               <span className="text-[0.68rem] font-bold tracking-tight leading-none">

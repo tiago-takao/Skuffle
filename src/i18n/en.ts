@@ -850,4 +850,18 @@ export const en: TranslationDict = {
     chatPlaceholder: 'Type a message...',
     chatSend: 'Send',
   },
+  deckHub: {
+    title: 'Deck',
+    tabMyDeck: 'My Deck',
+    tabBattle: 'Battle',
+    tabRanking: 'Ranking',
+    tabHistory: 'History',
+    progressToBattle: (count) => `${count}/10 to battle`,
+    homeCardBadge: 'DECK + POINTS',
+    homeCardNeedTricks: (count) =>
+      `Prove 10 tricks in your deck to battle — you have ${count}/10`,
+    homeCardNeedProfile:
+      'Complete your photo and Instagram handle to battle with your deck',
+    homeCardInviteWaiting: 'You have an invite or turn waiting!',
+  },
 };

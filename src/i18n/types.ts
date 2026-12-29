@@ -754,4 +754,16 @@ export interface TranslationDict {
     chatPlaceholder: string;
     chatSend: string;
   };
+  deckHub: {
+    title: string;
+    tabMyDeck: string;
+    tabBattle: string;
+    tabRanking: string;
+    tabHistory: string;
+    progressToBattle: (count: number) => string;
+    homeCardBadge: string;
+    homeCardNeedTricks: (count: number) => string;
+    homeCardNeedProfile: string;
+    homeCardInviteWaiting: string;
+  };
 }
