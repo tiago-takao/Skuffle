@@ -18,6 +18,7 @@ interface VideoEmbedCardProps {
   autoplay?: boolean;
   muted?: boolean;
   loop?: boolean;
+  onIframeLoad?: () => void;
 }
 
 const PLATFORM_BADGE_STYLES: Record<VideoPlatform, string> = {
@@ -43,6 +44,7 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
   autoplay = false,
   muted = false,
   loop = true,
+  onIframeLoad,
 }) => {
   const { lang, t } = useLanguage();
   const [isPlaying, setIsPlaying] = useState(autoplay);
@@ -149,6 +151,7 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
                 referrerPolicy="strict-origin-when-cross-origin"
+                onLoad={() => onIframeLoad?.()}
                 onError={() => setEmbedFailed(true)}
               />
             ) : (
@@ -161,6 +164,7 @@ export const VideoEmbedCard: React.FC<VideoEmbedCardProps> = ({
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
                 referrerPolicy="strict-origin-when-cross-origin"
+                onLoad={() => onIframeLoad?.()}
                 onError={() => setEmbedFailed(true)}
               />
             )}

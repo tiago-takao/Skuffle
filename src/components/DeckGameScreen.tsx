@@ -210,6 +210,36 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
     guestLetters: number;
     turnsSig: string;
   } | null>(null);
+  const prefetchedVideoRef = useRef<{
+    key: string;
+    promise: Promise<UserProofVideo | null>;
+  } | null>(null);
+  const prevPresentationUntilRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!rollAnim || !rollAnim.hit || rollAnim.withoutProof) {
+      prefetchedVideoRef.current = null;
+      return;
+    }
+    const key = `${rollAnim.skaterId}:${rollAnim.trickId}`;
+    if (prefetchedVideoRef.current?.key === key) return;
+    prefetchedVideoRef.current = {
+      key,
+      promise: fetchUserTrickBestVideo(rollAnim.skaterId, rollAnim.trickId).catch(
+        () => null
+      ),
+    };
+  }, [rollAnim]);
+
+  useEffect(() => {
+    const curr = activeGame?.presentation_until ?? null;
+    const prev = prevPresentationUntilRef.current;
+    prevPresentationUntilRef.current = curr;
+    if (prev !== null && curr === null && activeGame?.status === 'active') {
+      setHitVideoOverlay(null);
+      setMiracleOverlay(null);
+    }
+  }, [activeGame?.status, activeGame?.presentation_until]);
 
   useEffect(() => {
     if (initialGameId) {
@@ -833,10 +863,14 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                     chancePct: current.chancePct,
                   });
                 } else {
-                  const vid = await fetchUserTrickBestVideo(
-                    current.skaterId,
-                    current.trickId
-                  );
+                  const key = `${current.skaterId}:${current.trickId}`;
+                  const vid =
+                    prefetchedVideoRef.current?.key === key
+                      ? await prefetchedVideoRef.current.promise
+                      : await fetchUserTrickBestVideo(
+                          current.skaterId,
+                          current.trickId
+                        ).catch(() => null);
                   setHitVideoOverlay({
                     skaterName: current.skaterName,
                     trickName: current.trickName,

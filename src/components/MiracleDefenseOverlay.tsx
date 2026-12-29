@@ -33,6 +33,14 @@ export const MiracleDefenseOverlay: React.FC<MiracleDefenseOverlayProps> = ({
 }) => {
   const { lang, t } = useLanguage();
   const doneRef = useRef(false);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+
+  const finish = () => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    onDoneRef.current();
+  };
 
   const tier: 'low' | 'mid' | 'epic' =
     level >= 7 ? 'epic' : level >= 4 ? 'mid' : 'low';
@@ -54,14 +62,10 @@ export const MiracleDefenseOverlay: React.FC<MiracleDefenseOverlayProps> = ({
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const wait = reduced ? Math.min(durationMs, 2000) : durationMs;
 
-    const timer = setTimeout(() => {
-      if (doneRef.current) return;
-      doneRef.current = true;
-      onDone();
-    }, wait);
+    const timer = setTimeout(finish, wait);
 
     return () => clearTimeout(timer);
-  }, [tier, durationMs, onDone]);
+  }, [tier, durationMs]);
 
   const badgeText =
     tier === 'epic'
@@ -72,7 +76,8 @@ export const MiracleDefenseOverlay: React.FC<MiracleDefenseOverlayProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-[126] flex items-center justify-center p-4 ${
+      onClick={finish}
+      className={`fixed inset-0 z-[126] flex items-center justify-center p-4 cursor-pointer ${
         tier === 'epic'
           ? 'bg-black/90 backdrop-blur-md'
           : 'bg-black/75 backdrop-blur-[4px]'
