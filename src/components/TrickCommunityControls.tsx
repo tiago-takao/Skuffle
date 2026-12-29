@@ -26,6 +26,7 @@ export const CommunityLevelBadge: React.FC<CommunityLevelBadgeProps> = ({
       }`}
     >
       ✦ {t.community.communitySetBadge(info.winningVotes)}
+      {info.hasAdminVote && <span className="text-amber-300">★</span>}
     </span>
   );
 };
@@ -46,13 +47,14 @@ export const TrickLevelVoteControl: React.FC<TrickLevelVoteControlProps> = ({
   align = 'center',
 }) => {
   const { t, getLevelName } = useLanguage();
-  const { getEffectiveLevel, getVoteCounts, getUserVote, castVote } = useCommunityLevels();
+  const { getEffectiveLevel, getVoteCounts, getAdminVoteLevels, getUserVote, castVote } = useCommunityLevels();
   const [isOpen, setIsOpen] = useState(false);
   const [busyLevel, setBusyLevel] = useState<TrickLevel | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const effectiveLevel = getEffectiveLevel(trick);
   const counts = getVoteCounts(trick.id);
+  const adminVotes = getAdminVoteLevels(trick.id);
   const myVote = getUserVote(trick.id);
 
   const handleToggle = (e: React.MouseEvent) => {
@@ -139,6 +141,7 @@ export const TrickLevelVoteControl: React.FC<TrickLevelVoteControlProps> = ({
               const isMine = myVote === lvl;
               const isEffective = effectiveLevel === lvl;
               const count = counts[lvl] ?? 0;
+              const hasAdmin = adminVotes[lvl] ?? false;
               const isBusy = busyLevel === lvl;
               return (
                 <button
@@ -161,6 +164,11 @@ export const TrickLevelVoteControl: React.FC<TrickLevelVoteControlProps> = ({
                     </span>
                   </span>
                   <span className="flex items-center gap-1 shrink-0">
+                    {hasAdmin && (
+                      <span className="text-[0.62rem] text-amber-300" title="Admin">
+                        ★
+                      </span>
+                    )}
                     {isMine && (
                       <span className="text-[0.6rem] font-bold uppercase text-primary">
                         ✓

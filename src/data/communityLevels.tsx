@@ -19,9 +19,24 @@ export interface LevelOverrideInfo {
   originalLevel: TrickLevel;
   effectiveLevel: TrickLevel;
   winningVotes: number;
+  hasAdminVote: boolean;
 }
 
 type VoteCountMap = Record<TrickLevel, number>;
+type AdminVoteMap = Record<TrickLevel, boolean>;
+
+const emptyAdminVotes = (): AdminVoteMap => ({
+  1: false,
+  2: false,
+  3: false,
+  4: false,
+  5: false,
+  6: false,
+  7: false,
+  8: false,
+  9: false,
+  10: false,
+});
 
 const emptyVoteCounts = (): VoteCountMap => ({
   1: 0,
@@ -45,8 +60,10 @@ interface CommunityLevelsContextValue {
     isCommunitySet: boolean;
     effectiveLevel: TrickLevel;
     winningVotes: number;
+    hasAdminVote: boolean;
   };
   getVoteCounts: (trickId: number) => VoteCountMap;
+  getAdminVoteLevels: (trickId: number) => AdminVoteMap;
   getUserVote: (trickId: number) => TrickLevel | null;
   castVote: (trickId: number, votedLevel: TrickLevel) => Promise<void>;
   refreshCommunityLevels: () => Promise<void>;
@@ -61,6 +78,9 @@ export const CommunityLevelsProvider: React.FC<{ children: React.ReactNode }> = 
   const [voteCountsByTrick, setVoteCountsByTrick] = useState<Map<number, VoteCountMap>>(
     () => new Map()
   );
+  const [adminVotesByTrick, setAdminVotesByTrick] = useState<Map<number, AdminVoteMap>>(
+    () => new Map()
+  );
   const [userVotes, setUserVotes] = useState<Map<number, TrickLevel>>(() => new Map());
   const [userId, setUserId] = useState<string | null>(null);
 
@@ -68,10 +88,10 @@ export const CommunityLevelsProvider: React.FC<{ children: React.ReactNode }> = 
     const [overridesRes, countsRes] = await Promise.all([
       supabase
         .from('trick_level_overrides')
-        .select('trick_id, original_level, effective_level, winning_votes'),
+        .select('trick_id, original_level, effective_level, winning_votes, has_admin_vote'),
       supabase
         .from('trick_level_vote_counts')
-        .select('trick_id, voted_level, vote_count'),
+        .select('trick_id, voted_level, vote_count, has_admin_vote'),
     ]);
 
     if (!overridesRes.error && overridesRes.data) {
@@ -81,12 +101,14 @@ export const CommunityLevelsProvider: React.FC<{ children: React.ReactNode }> = 
         original_level: number;
         effective_level: number;
         winning_votes: number;
+        has_admin_vote?: boolean;
       }>) {
         nextOverrides.set(row.trick_id, {
           trickId: row.trick_id,
           originalLevel: row.original_level as TrickLevel,
           effectiveLevel: row.effective_level as TrickLevel,
           winningVotes: row.winning_votes,
+          hasAdminVote: Boolean(row.has_admin_vote),
         });
       }
       setOverrides(nextOverrides);
@@ -94,22 +116,31 @@ export const CommunityLevelsProvider: React.FC<{ children: React.ReactNode }> = 
 
     if (!countsRes.error && countsRes.data) {
       const nextCounts = new Map<number, VoteCountMap>();
+      const nextAdmin = new Map<number, AdminVoteMap>();
       for (const row of countsRes.data as Array<{
         trick_id: number;
         voted_level: number;
         vote_count: number;
+        has_admin_vote?: boolean;
       }>) {
         let map = nextCounts.get(row.trick_id);
         if (!map) {
           map = emptyVoteCounts();
           nextCounts.set(row.trick_id, map);
         }
+        let aMap = nextAdmin.get(row.trick_id);
+        if (!aMap) {
+          aMap = emptyAdminVotes();
+          nextAdmin.set(row.trick_id, aMap);
+        }
         const lvl = row.voted_level as TrickLevel;
         if (lvl >= 1 && lvl <= 10) {
           map[lvl] = row.vote_count;
+          aMap[lvl] = Boolean(row.has_admin_vote);
         }
       }
       setVoteCountsByTrick(nextCounts);
+      setAdminVotesByTrick(nextAdmin);
     }
   }, []);
 
@@ -177,12 +208,14 @@ export const CommunityLevelsProvider: React.FC<{ children: React.ReactNode }> = 
           isCommunitySet: true,
           effectiveLevel: info.effectiveLevel,
           winningVotes: info.winningVotes,
+          hasAdminVote: info.hasAdminVote,
         };
       }
       return {
         isCommunitySet: false,
         effectiveLevel: trick.level,
         winningVotes: 0,
+        hasAdminVote: false,
       };
     },
     [overrides]
@@ -193,6 +226,13 @@ export const CommunityLevelsProvider: React.FC<{ children: React.ReactNode }> = 
       return voteCountsByTrick.get(trickId) ?? emptyVoteCounts();
     },
     [voteCountsByTrick]
+  );
+
+  const getAdminVoteLevels = useCallback(
+    (trickId: number): AdminVoteMap => {
+      return adminVotesByTrick.get(trickId) ?? emptyAdminVotes();
+    },
+    [adminVotesByTrick]
   );
 
   const getUserVote = useCallback(
@@ -259,12 +299,12 @@ export const CommunityLevelsProvider: React.FC<{ children: React.ReactNode }> = 
       const [overrideRes, countsRes] = await Promise.all([
         supabase
           .from('trick_level_overrides')
-          .select('trick_id, original_level, effective_level, winning_votes')
+          .select('trick_id, original_level, effective_level, winning_votes, has_admin_vote')
           .eq('trick_id', trickId)
           .maybeSingle(),
         supabase
           .from('trick_level_vote_counts')
-          .select('voted_level, vote_count')
+          .select('voted_level, vote_count, has_admin_vote')
           .eq('trick_id', trickId),
       ]);
 
@@ -277,12 +317,14 @@ export const CommunityLevelsProvider: React.FC<{ children: React.ReactNode }> = 
               original_level: number;
               effective_level: number;
               winning_votes: number;
+              has_admin_vote?: boolean;
             };
             next.set(trickId, {
               trickId: row.trick_id,
               originalLevel: row.original_level as TrickLevel,
               effectiveLevel: row.effective_level as TrickLevel,
               winningVotes: row.winning_votes,
+              hasAdminVote: Boolean(row.has_admin_vote),
             });
           } else {
             next.delete(trickId);
@@ -293,18 +335,26 @@ export const CommunityLevelsProvider: React.FC<{ children: React.ReactNode }> = 
 
       if (!countsRes.error && countsRes.data) {
         const map = emptyVoteCounts();
+        const aMap = emptyAdminVotes();
         for (const row of countsRes.data as Array<{
           voted_level: number;
           vote_count: number;
+          has_admin_vote?: boolean;
         }>) {
           const lvl = row.voted_level as TrickLevel;
           if (lvl >= 1 && lvl <= 10) {
             map[lvl] = row.vote_count;
+            aMap[lvl] = Boolean(row.has_admin_vote);
           }
         }
         setVoteCountsByTrick((prev) => {
           const next = new Map(prev);
           next.set(trickId, map);
+          return next;
+        });
+        setAdminVotesByTrick((prev) => {
+          const next = new Map(prev);
+          next.set(trickId, aMap);
           return next;
         });
       }
@@ -320,6 +370,7 @@ export const CommunityLevelsProvider: React.FC<{ children: React.ReactNode }> = 
       getEffectiveLevel,
       getOverrideInfo,
       getVoteCounts,
+      getAdminVoteLevels,
       getUserVote,
       castVote,
       refreshCommunityLevels: loadPublicCommunityData,
@@ -331,6 +382,7 @@ export const CommunityLevelsProvider: React.FC<{ children: React.ReactNode }> = 
       getEffectiveLevel,
       getOverrideInfo,
       getVoteCounts,
+      getAdminVoteLevels,
       getUserVote,
       castVote,
       loadPublicCommunityData,
