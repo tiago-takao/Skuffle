@@ -920,4 +920,20 @@ export const pt: TranslationDict = {
       `${count} ${count === 1 ? 'manobra' : 'manobras'} em ${pct}%`,
     shareDeckRankLabel: 'POSIÇÃO NO RANKING',
   },
+  pwa: {
+    installTitle: 'Instale o Skuffle no seu celular',
+    installDesc: 'Ícone na tela inicial, abre como app e atualiza sozinho.',
+    installButton: 'Instalar',
+    howToInstallButton: 'Como instalar',
+    iosModalTitle: 'Adicionar Skuffle à Tela de Início',
+    iosStep1: '1. Toque no botão Compartilhar na barra do Safari.',
+    iosStep2: '2. Role e toque em "Adicionar à Tela de Início".',
+    iosStep3: '3. Confirme em "Adicionar" no topo direito.',
+    genericBrowserHint:
+      'Abra o menu do navegador (⋮) e toque em "Adicionar à tela inicial" ou "Instalar app".',
+    updateAvailableBanner: 'Nova versão do Skuffle disponível',
+    updateNowButton: 'Atualizar',
+    settingsSectionTitle: 'App no celular (PWA)',
+    alreadyInstalledBadge: 'Instalado',
+  },
 };

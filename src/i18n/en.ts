@@ -919,4 +919,20 @@ export const en: TranslationDict = {
       `${count} ${count === 1 ? 'trick' : 'tricks'} at ${pct}%`,
     shareDeckRankLabel: 'RANKING POSITION',
   },
+  pwa: {
+    installTitle: 'Install Skuffle on your phone',
+    installDesc: 'Home screen icon, opens like an app, auto-updates.',
+    installButton: 'Install',
+    howToInstallButton: 'How to install',
+    iosModalTitle: 'Add Skuffle to Home Screen',
+    iosStep1: '1. Tap the Share button in Safari’s toolbar.',
+    iosStep2: '2. Scroll down and tap "Add to Home Screen".',
+    iosStep3: '3. Tap "Add" at the top right.',
+    genericBrowserHint:
+      'Open your browser menu (⋮) and tap "Add to Home screen" or "Install app".',
+    updateAvailableBanner: 'New Skuffle version available',
+    updateNowButton: 'Update',
+    settingsSectionTitle: 'Phone app (PWA)',
+    alreadyInstalledBadge: 'Installed',
+  },
 };

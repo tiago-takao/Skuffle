@@ -812,4 +812,19 @@ export interface TranslationDict {
     shareDeckBestConsistencySub: (count: number, pct: number) => string;
     shareDeckRankLabel: string;
   };
+  pwa: {
+    installTitle: string;
+    installDesc: string;
+    installButton: string;
+    howToInstallButton: string;
+    iosModalTitle: string;
+    iosStep1: string;
+    iosStep2: string;
+    iosStep3: string;
+    genericBrowserHint: string;
+    updateAvailableBanner: string;
+    updateNowButton: string;
+    settingsSectionTitle: string;
+    alreadyInstalledBadge: string;
+  };
 }

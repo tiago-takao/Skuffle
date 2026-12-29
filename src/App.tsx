@@ -42,6 +42,7 @@ import { listMyDeckGames, fetchDeckGameLeaderboard } from "./data/deckGame";
 import { TournamentGoalBanner } from "./components/TournamentGoalBanner";
 import { ChallengeTiagoCard } from "./components/ChallengeTiagoCard";
 import { ShareDeckCardModal } from "./components/ShareDeckCardModal";
+import { applySwUpdate, subscribeSwUpdate } from "./utils/pwa";
 import { supabase } from "./supabase";
 import { fetchPendingValidationCount } from "./data/trickVideos";
 import {
@@ -1639,6 +1640,23 @@ export default function App() {
   const [showShareDeckModal, setShowShareDeckModal] = useState(false);
   const [myRankingPos, setMyRankingPos] = useState<number | null>(null);
   const [deckAttentionCount, setDeckAttentionCount] = useState(0);
+  const [swUpdateWaiting, setSwUpdateWaiting] = useState(false);
+
+  const isInActiveMatch =
+    inDeckMatch ||
+    screen === "gos-solo" ||
+    screen === "gos-local" ||
+    screen === "gos-online";
+
+  useEffect(() => {
+    return subscribeSwUpdate(setSwUpdateWaiting);
+  }, []);
+
+  useEffect(() => {
+    if (swUpdateWaiting && !isInActiveMatch) {
+      applySwUpdate();
+    }
+  }, [swUpdateWaiting, isInActiveMatch]);
 
   useEffect(() => {
     if (!user?.id) {
@@ -2171,7 +2189,6 @@ export default function App() {
 
   return (
     <div className="w-full flex flex-col items-center min-h-screen relative">
-      <InstallPrompt />
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => setScreen("friends")} />
 
       {/* Top Bar: Settings + Admin Queue (if admin) + Auth/Friends */}
@@ -2331,6 +2348,8 @@ export default function App() {
           }}
         />
 
+        <InstallPrompt variant="banner" />
+
         {/* Discreet Donate Link (full card also inside Settings) */}
         <div className="flex justify-center pt-2">
           <button
@@ -2381,6 +2400,17 @@ export default function App() {
 
   return (
     <div className={showBottomNav ? "pb-[calc(76px+env(safe-area-inset-bottom))]" : ""}>
+      {swUpdateWaiting && isInActiveMatch && (
+        <div className="fixed top-3 inset-x-0 z-[140] flex justify-center px-4 pointer-events-none">
+          <button
+            type="button"
+            onClick={() => applySwUpdate()}
+            className="pointer-events-auto px-4 py-2 rounded-full bg-card border border-primary text-xs font-extrabold text-primary shadow-lg hover:bg-primary hover:text-black transition-all"
+          >
+            ↻ {t.pwa.updateAvailableBanner} — {t.pwa.updateNowButton}
+          </button>
+        </div>
+      )}
       {renderActiveScreen()}
       {showTrickList && (
         <TrickListModal

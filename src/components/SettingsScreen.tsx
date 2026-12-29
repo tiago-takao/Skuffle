@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage, type Language } from '../i18n';
+import InstallPrompt from './InstallPrompt';
 import {
   buildInstagramUrl,
   updateMyIdentity,
@@ -247,6 +248,9 @@ export const SettingsScreen: React.FC<{
             </form>
           </div>
         )}
+
+        <InstallPrompt variant="settings" />
+
         <div className="bg-card border border-border rounded-2xl p-6 flex flex-col gap-4">
           <div>
             <h3 className="text-base font-bold text-foreground">{t.settings.languageSection}</h3>
