@@ -38,6 +38,14 @@ import { RollRevealModal } from './RollRevealModal';
 import { HitTrickVideoOverlay } from './HitTrickVideoOverlay';
 import { GameResultCard } from './GameResultCard';
 import { GameChatDrawer } from './GameChatDrawer';
+import { ChallengeTiagoCard } from './ChallengeTiagoCard';
+import {
+  fetchWeeklyConsistencyRanking,
+  fetchWeeklyTricksRanking,
+  type WeeklyConsistencyRankRow,
+  type WeeklyTricksRankRow,
+} from '../data/campaign';
+import { WEEKLY_CONSISTENCY_MIN_TRICKS } from '../config/campaignConfig';
 import {
   playChatMessage,
   playLetterReceived,
@@ -116,6 +124,15 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
   const [friends, setFriends] = useState<ProfileItem[]>([]);
   const [friendDeckCounts, setFriendDeckCounts] = useState<Map<string, number>>(new Map());
   const [leaderboard, setLeaderboard] = useState<DeckGameRatingRecord[]>([]);
+  const [rankingSubTab, setRankingSubTab] = useState<
+    'overall' | 'weekly-tricks' | 'weekly-consistency'
+  >('overall');
+  const [weekOffset, setWeekOffset] = useState<0 | -1>(0);
+  const [weeklyTricksRank, setWeeklyTricksRank] = useState<WeeklyTricksRankRow[]>([]);
+  const [weeklyConsistencyRank, setWeeklyConsistencyRank] = useState<
+    WeeklyConsistencyRankRow[]
+  >([]);
+  const [loadingWeekly, setLoadingWeekly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -265,6 +282,34 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
   useEffect(() => {
     loadLobby();
   }, [loadLobby]);
+
+  useEffect(() => {
+    if (tab !== 'ranking' || rankingSubTab === 'overall') return;
+    let active = true;
+    setLoadingWeekly(true);
+    if (rankingSubTab === 'weekly-tricks') {
+      fetchWeeklyTricksRanking(weekOffset)
+        .then((rows) => {
+          if (active) setWeeklyTricksRank(rows);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setLoadingWeekly(false);
+        });
+    } else {
+      fetchWeeklyConsistencyRanking(weekOffset)
+        .then((rows) => {
+          if (active) setWeeklyConsistencyRank(rows);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setLoadingWeekly(false);
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [tab, rankingSubTab, weekOffset]);
 
   // Realtime for lobby
   useEffect(() => {
@@ -1557,6 +1602,20 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
               )}
             </div>
 
+            <ChallengeTiagoCard
+              userId={userId}
+              landedCount={landedIds.size}
+              isProfileComplete={isProfileComplete}
+              onOpenAuth={onOpenAuth}
+              onGoToDeck={onGoToDeck}
+              onOpenCompleteProfile={onOpenCompleteProfile || (() => {})}
+              onGameCreated={(created) => {
+                setGames((prev) => [created, ...prev]);
+                setSelectedGameId(created.id);
+                setActiveGame(created);
+              }}
+            />
+
             {userId && !isProfileComplete && (
               <div className="p-4 rounded-2xl border border-amber-400/50 bg-amber-400/10 flex items-center justify-between gap-3 flex-wrap">
                 <div className="text-xs text-amber-200">
@@ -1578,16 +1637,156 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
             )}
           </>
         ) : tab === 'ranking' ? (
-          <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-2.5">
-            <h3 className="text-sm font-bold text-foreground mb-1">
-              {t.deckBattle.rankingTitle}
-            </h3>
-            {leaderboard.length === 0 ? (
+          <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-3">
+            <div className="grid grid-cols-3 gap-1.5 p-1 bg-surface2 border border-border rounded-xl">
+              {(
+                [
+                  ['overall', t.campaign.rankingTabOverall],
+                  ['weekly-tricks', t.campaign.rankingTabWeeklyTricks],
+                  ['weekly-consistency', t.campaign.rankingTabWeeklyConsistency],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setRankingSubTab(key)}
+                  className={`py-2 px-1.5 rounded-lg text-[0.7rem] sm:text-xs font-bold transition-all truncate ${
+                    rankingSubTab === key
+                      ? 'bg-primary text-black'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {rankingSubTab !== 'overall' && (
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setWeekOffset(0)}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold border ${
+                      weekOffset === 0
+                        ? 'border-primary bg-primary/15 text-primary'
+                        : 'border-border bg-surface2 text-muted-foreground'
+                    }`}
+                  >
+                    {t.campaign.weekCurrent}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWeekOffset(-1)}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold border ${
+                      weekOffset === -1
+                        ? 'border-primary bg-primary/15 text-primary'
+                        : 'border-border bg-surface2 text-muted-foreground'
+                    }`}
+                  >
+                    {t.campaign.weekLast}
+                  </button>
+                </div>
+                {rankingSubTab === 'weekly-consistency' && (
+                  <span className="text-[0.68rem] text-muted-foreground">
+                    {t.campaign.weeklyConsistencyHint(WEEKLY_CONSISTENCY_MIN_TRICKS)}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {rankingSubTab === 'overall' ? (
+              leaderboard.length === 0 ? (
+                <p className="text-xs text-muted-foreground py-4 text-center">
+                  {t.deckBattle.rankingEmpty}
+                </p>
+              ) : (
+                leaderboard.map((row, idx) => {
+                  const isMe = row.user_id === userId;
+                  return (
+                    <div
+                      key={row.user_id}
+                      className={`flex items-center justify-between gap-2 p-3 rounded-xl border ${
+                        isMe
+                          ? 'border-primary bg-primary/10'
+                          : 'border-border bg-surface2'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="text-sm font-extrabold text-primary w-7 shrink-0">
+                          #{idx + 1}
+                        </span>
+                        <div className="flex flex-col min-w-0 gap-0.5">
+                          <SkaterIdentityBadge
+                            username={row.profile?.username}
+                            displayName={row.profile?.display_name}
+                            avatarUrl={row.profile?.avatar_url}
+                            instagramHandle={row.profile?.instagram_handle}
+                            isProfileComplete={row.profile?.is_profile_complete}
+                            beatTiago={row.profile?.beat_tiago}
+                            size="sm"
+                          />
+                          <span className="text-[0.68rem] text-muted-foreground">
+                            {isMe ? `(${t.common.you}) · ` : ''}
+                            {t.deckBattle.rankingRecord(row.wins, row.losses)}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-sm font-extrabold text-[#A3FF12] shrink-0">
+                        {t.deckBattle.rankingPoints(row.points)}
+                      </span>
+                    </div>
+                  );
+                })
+              )
+            ) : loadingWeekly ? (
               <p className="text-xs text-muted-foreground py-4 text-center">
-                {t.deckBattle.rankingEmpty}
+                {t.deckBattle.loading}
+              </p>
+            ) : rankingSubTab === 'weekly-tricks' ? (
+              weeklyTricksRank.length === 0 ? (
+                <p className="text-xs text-muted-foreground py-4 text-center">
+                  {t.campaign.weeklyTricksEmpty}
+                </p>
+              ) : (
+                weeklyTricksRank.map((row, idx) => {
+                  const isMe = row.user_id === userId;
+                  return (
+                    <div
+                      key={row.user_id}
+                      className={`flex items-center justify-between gap-2 p-3 rounded-xl border ${
+                        isMe
+                          ? 'border-primary bg-primary/10'
+                          : 'border-border bg-surface2'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="text-sm font-extrabold text-primary w-7 shrink-0">
+                          #{idx + 1}
+                        </span>
+                        <SkaterIdentityBadge
+                          username={row.username}
+                          displayName={row.display_name}
+                          avatarUrl={row.avatar_url}
+                          instagramHandle={row.instagram_handle}
+                          isProfileComplete={row.is_profile_complete}
+                          beatTiago={row.beat_tiago}
+                          size="sm"
+                        />
+                      </div>
+                      <span className="text-sm font-extrabold text-[#A3FF12] shrink-0">
+                        {t.campaign.weeklyTricksCount(row.tricks_count)}
+                      </span>
+                    </div>
+                  );
+                })
+              )
+            ) : weeklyConsistencyRank.length === 0 ? (
+              <p className="text-xs text-muted-foreground py-4 text-center">
+                {t.campaign.weeklyConsistencyEmpty(WEEKLY_CONSISTENCY_MIN_TRICKS)}
               </p>
             ) : (
-              leaderboard.map((row, idx) => {
+              weeklyConsistencyRank.map((row, idx) => {
                 const isMe = row.user_id === userId;
                 return (
                   <div
@@ -1602,23 +1801,21 @@ export const DeckGameScreen: React.FC<DeckGameScreenProps> = ({
                       <span className="text-sm font-extrabold text-primary w-7 shrink-0">
                         #{idx + 1}
                       </span>
-                      <div className="flex flex-col min-w-0 gap-0.5">
-                        <SkaterIdentityBadge
-                          username={row.profile?.username}
-                          displayName={row.profile?.display_name}
-                          avatarUrl={row.profile?.avatar_url}
-                          instagramHandle={row.profile?.instagram_handle}
-                          isProfileComplete={row.profile?.is_profile_complete}
-                          size="sm"
-                        />
-                        <span className="text-[0.68rem] text-muted-foreground">
-                          {isMe ? `(${t.common.you}) · ` : ''}
-                          {t.deckBattle.rankingRecord(row.wins, row.losses)}
-                        </span>
-                      </div>
+                      <SkaterIdentityBadge
+                        username={row.username}
+                        displayName={row.display_name}
+                        avatarUrl={row.avatar_url}
+                        instagramHandle={row.instagram_handle}
+                        isProfileComplete={row.is_profile_complete}
+                        beatTiago={row.beat_tiago}
+                        size="sm"
+                      />
                     </div>
-                    <span className="text-sm font-extrabold text-[#A3FF12] shrink-0">
-                      {t.deckBattle.rankingPoints(row.points)}
+                    <span className="text-xs sm:text-sm font-extrabold text-[#A3FF12] shrink-0">
+                      {t.campaign.weeklyConsistencyAvg(
+                        Number(row.avg_pct),
+                        row.tricks_count
+                      )}
                     </span>
                   </div>
                 );

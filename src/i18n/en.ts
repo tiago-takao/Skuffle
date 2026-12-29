@@ -877,4 +877,44 @@ export const en: TranslationDict = {
       'Tip: YouTube Shorts or TikTok links autoplay smoothly in the feed.',
     newBadge: 'New',
   },
+  campaign: {
+    goalTitle: 'Road to the 1st Skuffle Championship',
+    goalProgressLine: (current, target, remaining) =>
+      `${current} of ${target} skaters ready to battle — ${remaining} to go until the first Skuffle championship`,
+    goalReachedTitle: 'Goal reached! 🏆',
+    goalReachedDesc: 'Goal reached! The first Skuffle championship is coming',
+    goalUserCounted: 'You already count toward the goal',
+    goalUserNeedTricks: (count, remaining) =>
+      `You have ${count}/10 proven tricks — ${remaining} more for you to count toward the goal`,
+    goalUserNeedProfile:
+      'Complete your photo and Instagram handle to count toward the goal',
+    goalSignInHint: 'Sign in and prove 10 tricks to count toward the goal',
+    tiagoCardTitle: 'Build your deck and try to beat Tiago',
+    tiagoCardDesc:
+      'Challenge Skuffle’s creator to a Deck Battle and earn the exclusive profile badge.',
+    tiagoDeckCount: (count) => `${count} tricks in deck`,
+    tiagoChallengeButton: 'Challenge Tiago',
+    tiagoChallengingButton: 'Creating challenge...',
+    beatTiagoBadge: 'Beat Tiago',
+    rankingTabOverall: 'Overall (Points)',
+    rankingTabWeeklyTricks: 'Tricks (Week)',
+    rankingTabWeeklyConsistency: 'Consistency (Week)',
+    weekCurrent: 'This week',
+    weekLast: 'Last week',
+    weeklyTricksEmpty: 'No proven tricks recorded this week yet.',
+    weeklyConsistencyEmpty: (minTricks) =>
+      `No skater reached the minimum of ${minTricks} consistency tricks this week.`,
+    weeklyConsistencyHint: (minTricks) =>
+      `Minimum of ${minTricks} approved consistency tricks in the week (Mon–Sun).`,
+    weeklyTricksCount: (count) => `${count} tricks`,
+    weeklyConsistencyAvg: (pct, count) => `${pct}% avg (${count} tricks)`,
+    shareDeckButton: 'Share my deck',
+    shareDeckTitle: 'My Deck Card',
+    shareDeckSubtitle: '9:16 Story image ready for Instagram or WhatsApp.',
+    shareDeckNative: 'Share image',
+    shareDeckDownload: 'Download image',
+    shareDeckProvenLabel: 'PROVEN TRICKS',
+    shareDeckBestConsistencyLabel: 'BEST CONSISTENCY',
+    shareDeckRankLabel: 'RANKING POSITION',
+  },
 };

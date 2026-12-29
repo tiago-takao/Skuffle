@@ -175,6 +175,7 @@ export const TrickVideoCard: React.FC<TrickVideoCardProps> = ({
             avatarUrl={authorProfile.avatar_url}
             instagramHandle={authorProfile.instagram_handle}
             isProfileComplete={authorProfile.is_profile_complete}
+            beatTiago={authorProfile.beat_tiago}
             size="sm"
             onClickUser={onOpenUserDeck ? () => onOpenUserDeck(authorProfile) : undefined}
           />

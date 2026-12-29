@@ -33,6 +33,7 @@ export interface VideoAuthorProfile {
   avatar_url: string | null;
   instagram_handle?: string | null;
   is_profile_complete?: boolean;
+  beat_tiago?: boolean;
 }
 
 export type VideoReportReasonCode =
@@ -435,7 +436,7 @@ async function enrichTrickVideos(
   if (userIds.length > 0) {
     const { data: profilesData } = await supabase
       .from('profiles')
-      .select('id, username, display_name, avatar_url, instagram_handle, is_profile_complete')
+      .select('id, username, display_name, avatar_url, instagram_handle, is_profile_complete, beat_tiago')
       .in('id', userIds);
 
     for (const p of (profilesData as VideoAuthorProfile[]) || []) {

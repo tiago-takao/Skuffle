@@ -36,6 +36,7 @@ interface DeckViewProps {
   onToggleTrick?: (trickId: number) => void;
   onOpenTrickDetail?: (trick: TrickItem) => void;
   onOpenBulkImport?: () => void;
+  onShareDeck?: () => void;
   onBack: () => void;
   isLoggedIn?: boolean;
   onOpenAuth?: () => void;
@@ -57,6 +58,7 @@ export const DeckView: React.FC<DeckViewProps> = ({
   onToggleTrick,
   onOpenTrickDetail,
   onOpenBulkImport,
+  onShareDeck,
   onBack,
   isLoggedIn = true,
   onOpenAuth = () => {},
@@ -155,15 +157,29 @@ export const DeckView: React.FC<DeckViewProps> = ({
           </div>
         )}
 
-        {!readOnly && onOpenBulkImport && (
-          <button
-            type="button"
-            onClick={onOpenBulkImport}
-            className="w-full py-3 px-4 rounded-2xl border-[1.5px] border-primary/50 bg-primary/10 text-primary text-sm font-bold hover:bg-primary/20 transition-all flex items-center justify-center gap-2"
-          >
-            <span>📥</span>
-            <span>{t.bulkImport.buttonLabel}</span>
-          </button>
+        {!readOnly && (onOpenBulkImport || onShareDeck) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {onOpenBulkImport && (
+              <button
+                type="button"
+                onClick={onOpenBulkImport}
+                className="w-full py-3 px-4 rounded-2xl border-[1.5px] border-primary/50 bg-primary/10 text-primary text-sm font-bold hover:bg-primary/20 transition-all flex items-center justify-center gap-2"
+              >
+                <span>📥</span>
+                <span>{t.bulkImport.buttonLabel}</span>
+              </button>
+            )}
+            {onShareDeck && (
+              <button
+                type="button"
+                onClick={onShareDeck}
+                className="w-full py-3 px-4 rounded-2xl border-[1.5px] border-[#A3FF12]/50 bg-[#A3FF12]/10 text-[#A3FF12] text-sm font-bold hover:bg-[#A3FF12]/20 transition-all flex items-center justify-center gap-2"
+              >
+                <span>🖼️</span>
+                <span>{t.campaign.shareDeckButton}</span>
+              </button>
+            )}
+          </div>
         )}
 
         {/* Total Summary */}

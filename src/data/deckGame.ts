@@ -77,7 +77,7 @@ async function attachProfiles(games: DeckGameRecord[]): Promise<DeckGameRecord[]
   const ids = Array.from(new Set(games.flatMap((g) => [g.host_id, g.guest_id])));
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, username, display_name, stance, avatar_url, instagram_handle, is_profile_complete')
+    .select('id, username, display_name, stance, avatar_url, instagram_handle, is_profile_complete, beat_tiago')
     .in('id', ids);
 
   if (error) throw error;
@@ -144,7 +144,7 @@ export async function fetchDeckGameLeaderboard(): Promise<DeckGameRatingRecord[]
   const ids = rows.map((r) => r.user_id);
   const { data: profiles } = await supabase
     .from('profiles')
-    .select('id, username, display_name, stance, avatar_url, instagram_handle, is_profile_complete')
+    .select('id, username, display_name, stance, avatar_url, instagram_handle, is_profile_complete, beat_tiago')
     .in('id', ids);
 
   const map = new Map<string, ProfileItem>();

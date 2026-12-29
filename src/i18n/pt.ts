@@ -878,4 +878,44 @@ export const pt: TranslationDict = {
       'Dica: links do YouTube Shorts ou TikTok tocam automaticamente no feed.',
     newBadge: 'Novo',
   },
+  campaign: {
+    goalTitle: 'Rumo ao 1º Campeonato do Skuffle',
+    goalProgressLine: (current, target, remaining) =>
+      `${current} de ${target} skatistas prontos para batalhar — faltam ${remaining} para o primeiro campeonato do Skuffle`,
+    goalReachedTitle: 'Meta batida! 🏆',
+    goalReachedDesc: 'Meta batida! O primeiro campeonato do Skuffle vem aí',
+    goalUserCounted: 'Você já conta para a meta',
+    goalUserNeedTricks: (count, remaining) =>
+      `Você tem ${count}/10 manobras comprovadas — faltam ${remaining} para você contar para a meta`,
+    goalUserNeedProfile:
+      'Complete sua foto e @ do Instagram para você contar para a meta',
+    goalSignInHint: 'Entre e registre 10 manobras para contar na meta',
+    tiagoCardTitle: 'Monte seu deck e tente vencer o Tiago',
+    tiagoCardDesc:
+      'Desafie o criador do Skuffle em uma Batalha de Deck e conquiste o selo exclusivo no perfil.',
+    tiagoDeckCount: (count) => `${count} manobras no deck`,
+    tiagoChallengeButton: 'Desafiar o Tiago',
+    tiagoChallengingButton: 'Criando desafio...',
+    beatTiagoBadge: 'Venceu o Tiago',
+    rankingTabOverall: 'Geral (Pontos)',
+    rankingTabWeeklyTricks: 'Manobras (Semana)',
+    rankingTabWeeklyConsistency: 'Consistência (Semana)',
+    weekCurrent: 'Esta semana',
+    weekLast: 'Semana passada',
+    weeklyTricksEmpty: 'Nenhuma manobra registrada nesta semana ainda.',
+    weeklyConsistencyEmpty: (minTricks) =>
+      `Ninguém atingiu o mínimo de ${minTricks} manobras de consistência nesta semana.`,
+    weeklyConsistencyHint: (minTricks) =>
+      `Mínimo de ${minTricks} manobras de consistência aprovadas na semana (seg a dom).`,
+    weeklyTricksCount: (count) => `${count} manobras`,
+    weeklyConsistencyAvg: (pct, count) => `${pct}% média (${count} manobras)`,
+    shareDeckButton: 'Compartilhar meu deck',
+    shareDeckTitle: 'Cartão do meu Deck',
+    shareDeckSubtitle: 'Story 9:16 pronto para postar no Instagram ou WhatsApp.',
+    shareDeckNative: 'Compartilhar imagem',
+    shareDeckDownload: 'Baixar imagem',
+    shareDeckProvenLabel: 'MANOBRAS COMPROVADAS',
+    shareDeckBestConsistencyLabel: 'MELHOR CONSISTÊNCIA',
+    shareDeckRankLabel: 'POSIÇÃO NO RANKING',
+  },
 };

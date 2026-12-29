@@ -8,6 +8,7 @@ interface SkaterIdentityBadgeProps {
   avatarUrl?: string | null;
   instagramHandle?: string | null;
   isProfileComplete?: boolean;
+  beatTiago?: boolean;
   size?: 'sm' | 'md';
   onClickUser?: () => void;
   showInstagram?: boolean;
@@ -19,6 +20,7 @@ export const SkaterIdentityBadge: React.FC<SkaterIdentityBadgeProps> = ({
   avatarUrl,
   instagramHandle,
   isProfileComplete,
+  beatTiago,
   size = 'md',
   onClickUser,
   showInstagram = true,
@@ -66,6 +68,14 @@ export const SkaterIdentityBadge: React.FC<SkaterIdentityBadgeProps> = ({
               className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-hit/20 border border-hit/50 text-hit text-[0.6rem] font-extrabold shrink-0"
             >
               ✓
+            </span>
+          )}
+          {beatTiago && (
+            <span
+              title={t.campaign.beatTiagoBadge}
+              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 text-[0.58rem] font-extrabold shrink-0"
+            >
+              🏆 {t.campaign.beatTiagoBadge}
             </span>
           )}
         </div>

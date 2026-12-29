@@ -38,7 +38,10 @@ import {
   screenToPath,
   type AppScreen,
 } from "./router";
-import { listMyDeckGames } from "./data/deckGame";
+import { listMyDeckGames, fetchDeckGameLeaderboard } from "./data/deckGame";
+import { TournamentGoalBanner } from "./components/TournamentGoalBanner";
+import { ChallengeTiagoCard } from "./components/ChallengeTiagoCard";
+import { ShareDeckCardModal } from "./components/ShareDeckCardModal";
 import { supabase } from "./supabase";
 import { fetchPendingValidationCount } from "./data/trickVideos";
 import {
@@ -1633,7 +1636,22 @@ export default function App() {
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
   const [myProfile, setMyProfile] = useState<ProfileItem | null>(null);
   const [showCompleteProfileModal, setShowCompleteProfileModal] = useState(false);
+  const [showShareDeckModal, setShowShareDeckModal] = useState(false);
+  const [myRankingPos, setMyRankingPos] = useState<number | null>(null);
   const [deckAttentionCount, setDeckAttentionCount] = useState(0);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setMyRankingPos(null);
+      return;
+    }
+    fetchDeckGameLeaderboard()
+      .then((rows) => {
+        const idx = rows.findIndex((r) => r.user_id === user.id);
+        setMyRankingPos(idx >= 0 ? idx + 1 : null);
+      })
+      .catch(() => {});
+  }, [user?.id, feedRevision]);
 
   const refreshDeckAttention = useCallback(async (uid: string) => {
     try {
@@ -1816,6 +1834,7 @@ export default function App() {
         <SettingsScreen
           onBack={() => setScreen("home")}
           onOpenDonate={() => setScreen("donate")}
+          onShareDeck={() => setShowShareDeckModal(true)}
           userId={user?.id ?? null}
           profile={myProfile}
           onProfileUpdated={(updated) => setMyProfile(updated)}
@@ -2104,6 +2123,7 @@ export default function App() {
           onToggleTrick={handleToggleTrick}
           onOpenTrickDetail={openTrickDetail}
           onOpenBulkImport={() => setScreen("deck-import")}
+          onShareDeck={() => setShowShareDeckModal(true)}
           onOpenCompleteProfile={() => setShowCompleteProfileModal(true)}
           onOpenAuth={() => setShowAuthModal(true)}
           onRegisterBackHandler={registerBackHandler}
@@ -2199,8 +2219,17 @@ export default function App() {
       </div>
 
       {/* Main */}
-      <div className="w-full max-w-[700px] px-5 pt-10 pb-[60px] flex flex-col gap-5">
-        <p className="text-center text-muted-foreground text-[0.95rem] mb-2.5">{t.home.chooseMode}</p>
+      <div className="w-full max-w-[700px] px-5 pt-6 pb-[60px] flex flex-col gap-5">
+        <TournamentGoalBanner
+          userId={user?.id ?? null}
+          landedCount={landedIds.size}
+          isProfileComplete={Boolean(myProfile?.is_profile_complete)}
+          onGoToDeck={() => setScreen("deck")}
+          onOpenCompleteProfile={() => setShowCompleteProfileModal(true)}
+          onOpenAuth={() => setShowAuthModal(true)}
+        />
+
+        <p className="text-center text-muted-foreground text-[0.95rem] mb-1">{t.home.chooseMode}</p>
 
         <div className="grid grid-cols-2 gap-4 max-[500px]:grid-cols-1">
           {/* Classic Card */}
@@ -2288,6 +2317,20 @@ export default function App() {
           );
         })()}
 
+        {/* Challenge Tiago Card */}
+        <ChallengeTiagoCard
+          userId={user?.id ?? null}
+          landedCount={landedIds.size}
+          isProfileComplete={Boolean(myProfile?.is_profile_complete)}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onGoToDeck={() => setScreen("deck")}
+          onOpenCompleteProfile={() => setShowCompleteProfileModal(true)}
+          onGameCreated={(game) => {
+            setInitialDeckGameId(game.id);
+            setScreen("deck-battle");
+          }}
+        />
+
         {/* Discreet Donate Link (full card also inside Settings) */}
         <div className="flex justify-center pt-2">
           <button
@@ -2355,25 +2398,39 @@ export default function App() {
       )}
       {renderTrickDetailModal()}
       {user?.id && (
-        <CompleteProfileModal
-          isOpen={showCompleteProfileModal}
-          userId={user.id}
-          profile={myProfile}
-          onClose={() => setShowCompleteProfileModal(false)}
-          onSkip={() => {
-            if (typeof window !== "undefined") {
-              window.localStorage.setItem(
-                `skuffle_profile_prompt_skipped_${user.id}`,
-                "1"
-              );
+        <>
+          <CompleteProfileModal
+            isOpen={showCompleteProfileModal}
+            userId={user.id}
+            profile={myProfile}
+            onClose={() => setShowCompleteProfileModal(false)}
+            onSkip={() => {
+              if (typeof window !== "undefined") {
+                window.localStorage.setItem(
+                  `skuffle_profile_prompt_skipped_${user.id}`,
+                  "1"
+                );
+              }
+              setShowCompleteProfileModal(false);
+            }}
+            onSaved={(updated) => {
+              setMyProfile(updated);
+              setShowCompleteProfileModal(false);
+            }}
+          />
+          <ShareDeckCardModal
+            isOpen={showShareDeckModal}
+            onClose={() => setShowShareDeckModal(false)}
+            profile={myProfile}
+            provenCount={landedIds.size}
+            bestConsistencyPct={
+              trickPercentages.size > 0
+                ? Math.max(...Array.from(trickPercentages.values()))
+                : 0
             }
-            setShowCompleteProfileModal(false);
-          }}
-          onSaved={(updated) => {
-            setMyProfile(updated);
-            setShowCompleteProfileModal(false);
-          }}
-        />
+            rankingPosition={myRankingPos}
+          />
+        </>
       )}
       {showBottomNav && (
         <BottomNav

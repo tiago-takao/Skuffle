@@ -777,4 +777,38 @@ export interface TranslationDict {
     bestPlatformTip: string;
     newBadge: string;
   };
+  campaign: {
+    goalTitle: string;
+    goalProgressLine: (current: number, target: number, remaining: number) => string;
+    goalReachedTitle: string;
+    goalReachedDesc: string;
+    goalUserCounted: string;
+    goalUserNeedTricks: (count: number, remaining: number) => string;
+    goalUserNeedProfile: string;
+    goalSignInHint: string;
+    tiagoCardTitle: string;
+    tiagoCardDesc: string;
+    tiagoDeckCount: (count: number) => string;
+    tiagoChallengeButton: string;
+    tiagoChallengingButton: string;
+    beatTiagoBadge: string;
+    rankingTabOverall: string;
+    rankingTabWeeklyTricks: string;
+    rankingTabWeeklyConsistency: string;
+    weekCurrent: string;
+    weekLast: string;
+    weeklyTricksEmpty: string;
+    weeklyConsistencyEmpty: (minTricks: number) => string;
+    weeklyConsistencyHint: (minTricks: number) => string;
+    weeklyTricksCount: (count: number) => string;
+    weeklyConsistencyAvg: (pct: number, count: number) => string;
+    shareDeckButton: string;
+    shareDeckTitle: string;
+    shareDeckSubtitle: string;
+    shareDeckNative: string;
+    shareDeckDownload: string;
+    shareDeckProvenLabel: string;
+    shareDeckBestConsistencyLabel: string;
+    shareDeckRankLabel: string;
+  };
 }

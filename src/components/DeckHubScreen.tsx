@@ -26,6 +26,7 @@ interface DeckHubScreenProps {
   onToggleTrick: (trickId: number) => void;
   onOpenTrickDetail: (trick: TrickItem) => void;
   onOpenBulkImport: () => void;
+  onShareDeck?: () => void;
   onOpenCompleteProfile: () => void;
   onOpenAuth: () => void;
   onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
@@ -52,6 +53,7 @@ export const DeckHubScreen: React.FC<DeckHubScreenProps> = ({
   onToggleTrick,
   onOpenTrickDetail,
   onOpenBulkImport,
+  onShareDeck,
   onOpenCompleteProfile,
   onOpenAuth,
   onRegisterBackHandler,
@@ -190,6 +192,7 @@ export const DeckHubScreen: React.FC<DeckHubScreenProps> = ({
                 onToggleTrick={onToggleTrick}
                 onOpenTrickDetail={onOpenTrickDetail}
                 onOpenBulkImport={onOpenBulkImport}
+                onShareDeck={onShareDeck}
                 onBack={onBack}
               />
             </>

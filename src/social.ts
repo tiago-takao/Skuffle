@@ -26,14 +26,15 @@ export interface ProfileItem {
   instagram_handle?: string | null;
   other_social_url?: string | null;
   is_profile_complete?: boolean;
+  beat_tiago?: boolean;
   fraud_removals_count?: number;
   auto_approve_revoked?: boolean;
 }
 
 const PROFILE_SELF_COLS =
-  'id, username, display_name, stance, avatar_url, instagram_handle, other_social_url, is_profile_complete, fraud_removals_count, auto_approve_revoked';
+  'id, username, display_name, stance, avatar_url, instagram_handle, other_social_url, is_profile_complete, beat_tiago, fraud_removals_count, auto_approve_revoked';
 const PROFILE_PUBLIC_COLS =
-  'id, username, display_name, stance, avatar_url, instagram_handle, other_social_url, is_profile_complete';
+  'id, username, display_name, stance, avatar_url, instagram_handle, other_social_url, is_profile_complete, beat_tiago';
 
 export function buildInstagramUrl(handle?: string | null): string | null {
   const clean = (handle || '').trim().replace(/^@+/, '');

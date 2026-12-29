@@ -10,10 +10,11 @@ import {
 export const SettingsScreen: React.FC<{
   onBack: () => void;
   onOpenDonate?: () => void;
+  onShareDeck?: () => void;
   userId?: string | null;
   profile?: ProfileItem | null;
   onProfileUpdated?: (updated: ProfileItem) => void;
-}> = ({ onBack, onOpenDonate, userId, profile, onProfileUpdated }) => {
+}> = ({ onBack, onOpenDonate, onShareDeck, userId, profile, onProfileUpdated }) => {
   const { lang, setLang, t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -109,18 +110,35 @@ export const SettingsScreen: React.FC<{
                   {t.identity.settingsSectionDesc}
                 </p>
               </div>
-              <span
-                className={`text-[0.7rem] font-bold px-2.5 py-1 rounded-full border ${
-                  profile?.is_profile_complete
-                    ? 'border-hit/40 bg-hit/15 text-hit'
-                    : 'border-amber-400/40 bg-amber-400/10 text-amber-300'
-                }`}
-              >
-                {profile?.is_profile_complete
-                  ? `✓ ${t.identity.completeBadge}`
-                  : t.identity.incompleteBadge}
-              </span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {profile?.beat_tiago && (
+                  <span className="text-[0.7rem] font-extrabold px-2.5 py-1 rounded-full border border-amber-400/50 bg-amber-400/15 text-amber-300">
+                    🏆 {t.campaign.beatTiagoBadge}
+                  </span>
+                )}
+                <span
+                  className={`text-[0.7rem] font-bold px-2.5 py-1 rounded-full border ${
+                    profile?.is_profile_complete
+                      ? 'border-hit/40 bg-hit/15 text-hit'
+                      : 'border-amber-400/40 bg-amber-400/10 text-amber-300'
+                  }`}
+                >
+                  {profile?.is_profile_complete
+                    ? `✓ ${t.identity.completeBadge}`
+                    : t.identity.incompleteBadge}
+                </span>
+              </div>
             </div>
+
+            {onShareDeck && (
+              <button
+                type="button"
+                onClick={onShareDeck}
+                className="w-full py-2.5 px-4 rounded-xl border border-[#A3FF12]/40 bg-[#A3FF12]/10 text-[#A3FF12] text-xs font-extrabold hover:bg-[#A3FF12]/20 transition-all"
+              >
+                🖼️ {t.campaign.shareDeckButton}
+              </button>
+            )}
 
             {profile?.auto_approve_revoked && (
               <div className="bg-miss/10 border border-miss/30 rounded-xl p-3 text-xs text-miss">
