@@ -35,6 +35,7 @@ interface DeckViewProps {
   busyTrickId?: number | null;
   onToggleTrick?: (trickId: number) => void;
   onOpenTrickDetail?: (trick: TrickItem) => void;
+  onOpenBulkImport?: () => void;
   onBack: () => void;
   isLoggedIn?: boolean;
   onOpenAuth?: () => void;
@@ -54,6 +55,7 @@ export const DeckView: React.FC<DeckViewProps> = ({
   busyTrickId = null,
   onToggleTrick,
   onOpenTrickDetail,
+  onOpenBulkImport,
   onBack,
   isLoggedIn = true,
   onOpenAuth = () => {},
@@ -147,6 +149,17 @@ export const DeckView: React.FC<DeckViewProps> = ({
           <div className="p-3.5 rounded-xl border border-miss/40 bg-miss/10 text-miss text-sm">
             <strong>{t.common.errorPrefix}</strong> {errorMsg}
           </div>
+        )}
+
+        {!readOnly && onOpenBulkImport && (
+          <button
+            type="button"
+            onClick={onOpenBulkImport}
+            className="w-full py-3 px-4 rounded-2xl border-[1.5px] border-primary/50 bg-primary/10 text-primary text-sm font-bold hover:bg-primary/20 transition-all flex items-center justify-center gap-2"
+          >
+            <span>📥</span>
+            <span>{t.bulkImport.buttonLabel}</span>
+          </button>
         )}
 
         {/* Total Summary */}

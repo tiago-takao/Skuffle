@@ -585,4 +585,30 @@ export interface TranslationDict {
     feed: string;
     list: string;
   };
+  bulkImport: {
+    buttonLabel: string;
+    title: string;
+    subtitle: string;
+    textareaPlaceholder: string;
+    analyzeButton: string;
+    analyzingProgress: (done: number, total: number) => string;
+    maxLinksError: (max: number) => string;
+    emptyLinksError: string;
+    summaryLine: (ready: number, choose: number, skipped: number) => string;
+    badgeDayN: string;
+    badgeName: string;
+    badgeConflict: string;
+    badgeChoose: string;
+    badgeDuplicate: string;
+    badgeRejected: string;
+    conflictHint: (dayName: string, titleName: string) => string;
+    searchTrickPlaceholder: string;
+    selectTrickPlaceholder: string;
+    removeRow: string;
+    confirmButton: (n: number) => string;
+    importingProgress: (done: number, total: number) => string;
+    resultSuccess: (added: number, failed: number) => string;
+    backToPaste: string;
+    signInDesc: string;
+  };
 }

@@ -28,6 +28,7 @@ import { TrickDetailModal } from "./components/TrickDetailModal";
 import { FeedScreen } from "./components/FeedScreen";
 import { AdminValidationQueue } from "./components/AdminValidationQueue";
 import { DeckGameScreen } from "./components/DeckGameScreen";
+import { BulkImportScreen } from "./components/BulkImportScreen";
 import { BottomNav, type BottomNavTab } from "./components/BottomNav";
 import {
   navigateToPath,
@@ -1512,6 +1513,7 @@ export default function App() {
     saveConsistencyVideo,
     removeProofVideo,
     markTricksLanded,
+    refreshDeck,
   } = useUserDeck();
 
   const [feedRevision, setFeedRevision] = useState(0);
@@ -1831,6 +1833,23 @@ export default function App() {
       </>
     );
   }
+  if (screen === "deck-import") {
+    return (
+      <>
+        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} onSuccess={() => {}} />
+        <BulkImportScreen
+          onBack={() => setScreen("deck")}
+          userId={user?.id ?? null}
+          proofVideos={proofVideos}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onImportComplete={async () => {
+            await refreshDeck();
+            setFeedRevision((r) => r + 1);
+          }}
+        />
+      </>
+    );
+  }
   if (screen === "deck") {
     if (!user) {
       return (
@@ -1877,6 +1896,7 @@ export default function App() {
           busyTrickId={busyTrickId}
           onToggleTrick={handleToggleTrick}
           onOpenTrickDetail={openTrickDetail}
+          onOpenBulkImport={() => setScreen("deck-import")}
           onBack={() => setScreen("home")}
         />
       </>

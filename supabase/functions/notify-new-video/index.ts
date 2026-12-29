@@ -7,6 +7,15 @@ const corsHeaders = {
 
 const DEFAULT_OWNER_EMAIL = 'tiago@uberlandia.com';
 
+interface BatchVideoItem {
+  trickName: string;
+  trickStance: string;
+  effectiveLevel: number;
+  videoUrl: string;
+  startSeconds?: number | null;
+  endSeconds?: number | null;
+}
+
 interface NewVideoPayload {
   videoId: string;
   trickId: number;
@@ -15,6 +24,7 @@ interface NewVideoPayload {
   effectiveLevel: number;
   videoType: 'proof' | 'consistency';
   videoUrl: string;
+  batchItems?: BatchVideoItem[];
 }
 
 Deno.serve(async (req) => {
@@ -65,8 +75,9 @@ Deno.serve(async (req) => {
 
     const payload = (await req.json()) as Partial<NewVideoPayload>;
     parsedVideoId = typeof payload?.videoId === 'string' ? payload.videoId : null;
+    const batchItems = Array.isArray(payload?.batchItems) ? payload.batchItems : null;
 
-    if (!payload || !payload.trickName || !payload.videoUrl) {
+    if (!batchItems && (!payload || !payload.trickName || !payload.videoUrl)) {
       const errMsg = 'Invalid payload: missing trickName or videoUrl';
       console.error('notify-new-video:', errMsg, { videoId: parsedVideoId });
       if (parsedVideoId && serviceClient) {
@@ -111,19 +122,39 @@ Deno.serve(async (req) => {
       );
     }
 
-    const subject = `[Skuffle] Novo vídeo para validar: ${payload.trickName} (${payload.trickStance ?? ''})`;
-    const textBody = [
-      `Novo vídeo enviado para validação no Skuffle`,
-      ``,
-      `Skatista: ${username}`,
-      `Manobra: ${payload.trickName}`,
-      `Base: ${payload.trickStance ?? '-'}`,
-      `Nível vigente: ${payload.effectiveLevel ?? '-'}`,
-      `Tipo: ${typeLabel}`,
-      `Link do vídeo: ${payload.videoUrl}`,
-      ``,
-      `Acesse a fila de validação no app para aprovar ou rejeitar.`,
-    ].join('\n');
+    const subject = batchItems
+      ? `[Skuffle] Importação em massa: ${batchItems.length} vídeos de ${username}`
+      : `[Skuffle] Novo vídeo para validar: ${payload.trickName} (${payload.trickStance ?? ''})`;
+
+    const textBody = batchItems
+      ? [
+          `Importação em massa de vídeos no Skuffle`,
+          ``,
+          `Skatista: ${username}`,
+          `Quantidade: ${batchItems.length} vídeos`,
+          ``,
+          ...batchItems.map((it, idx) => {
+            const ts =
+              typeof it.startSeconds === 'number' || typeof it.endSeconds === 'number'
+                ? ` [${it.startSeconds ?? 0}s - ${it.endSeconds ?? 'fim'}s]`
+                : '';
+            return `${idx + 1}. ${it.trickName} (${it.trickStance} · Nível ${it.effectiveLevel})${ts}\n   ${it.videoUrl}`;
+          }),
+          ``,
+          `Acesse a fila de validação no app para aprovar ou rejeitar.`,
+        ].join('\n')
+      : [
+          `Novo vídeo enviado para validação no Skuffle`,
+          ``,
+          `Skatista: ${username}`,
+          `Manobra: ${payload.trickName}`,
+          `Base: ${payload.trickStance ?? '-'}`,
+          `Nível vigente: ${payload.effectiveLevel ?? '-'}`,
+          `Tipo: ${typeLabel}`,
+          `Link do vídeo: ${payload.videoUrl}`,
+          ``,
+          `Acesse a fila de validação no app para aprovar ou rejeitar.`,
+        ].join('\n');
 
     const resendRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',

@@ -668,4 +668,37 @@ export const pt: TranslationDict = {
     feed: 'Feed',
     list: 'Lista',
   },
+  bulkImport: {
+    buttonLabel: 'Adicionar vídeos em massa',
+    title: 'Adicionar vídeos em massa',
+    subtitle:
+      'Cole vários links (YouTube Shorts/vídeos, Instagram ou TikTok). Títulos do YouTube com "Day N" ou nome da manobra são sugeridos automaticamente para você revisar.',
+    textareaPlaceholder:
+      'Cole aqui até 500 links (um por linha, ou separados por espaço/vírgula)...',
+    analyzeButton: 'Analisar links',
+    analyzingProgress: (done, total) => `Analisando links (${done}/${total})...`,
+    maxLinksError: (max) => `Limite de ${max} links por vez.`,
+    emptyLinksError: 'Cole pelo menos 1 link para analisar.',
+    summaryLine: (ready, choose, skipped) =>
+      `${ready} prontas · ${choose} para escolher · ${skipped} já existentes/recusadas`,
+    badgeDayN: 'Day N',
+    badgeName: 'Nome',
+    badgeConflict: 'Revisar (Day N ≠ Nome)',
+    badgeChoose: 'Escolher',
+    badgeDuplicate: 'Já existe',
+    badgeRejected: 'Recusada',
+    conflictHint: (dayName, titleName) =>
+      `Day N sugere "${dayName}", mas o título cita "${titleName}". Escolha a correta:`,
+    searchTrickPlaceholder: 'Buscar manobra para esta linha...',
+    selectTrickPlaceholder: 'Selecione a manobra...',
+    removeRow: 'Remover',
+    confirmButton: (n) => `Adicionar ${n} ${n === 1 ? 'vídeo' : 'vídeos'}`,
+    importingProgress: (done, total) => `Salvando vídeos (${done}/${total})...`,
+    resultSuccess: (added, failed) =>
+      failed > 0
+        ? `Importação concluída: ${added} adicionados (aguardando validação) e ${failed} falharam.`
+        : `Importação concluída! ${added} ${added === 1 ? 'vídeo adicionado' : 'vídeos adicionados'} e aguardando validação.`,
+    backToPaste: 'Colar outros links',
+    signInDesc: 'Entre na sua conta para importar vídeos de comprovação em massa.',
+  },
 };

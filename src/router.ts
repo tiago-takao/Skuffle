@@ -7,6 +7,7 @@ export type AppScreen =
   | 'gos-online'
   | 'gos-saved'
   | 'deck'
+  | 'deck-import'
   | 'deck-battle'
   | 'feed'
   | 'donate'
@@ -31,6 +32,7 @@ const SCREEN_TO_PATH: Record<AppScreen, string> = {
   'deck-battle': '/batalha',
   feed: '/feed',
   deck: '/deck',
+  'deck-import': '/deck/importar',
   friends: '/amigos',
   donate: '/apoie',
   settings: '/configuracoes',
@@ -48,6 +50,7 @@ const PATH_TO_SCREEN: Record<string, AppScreen> = {
   '/batalha': 'deck-battle',
   '/feed': 'feed',
   '/deck': 'deck',
+  '/deck/importar': 'deck-import',
   '/amigos': 'friends',
   '/apoie': 'donate',
   '/configuracoes': 'settings',

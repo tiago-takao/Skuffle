@@ -470,6 +470,7 @@ export async function submitTrickVideo(params: {
   videoType: VideoType;
   startSeconds?: number | null;
   endSeconds?: number | null;
+  skipNotification?: boolean;
 }): Promise<UserProofVideo> {
   const parsed = validateAndParseVideoUrl(params.rawUrl);
   let url = parsed.url;
@@ -551,20 +552,22 @@ export async function submitTrickVideo(params: {
   }
 
   // Notifica o dono por e-mail sem bloquear o cadastro caso falhe
-  try {
-    await supabase.functions.invoke('notify-new-video', {
-      body: {
-        videoId: saved.id,
-        trickId: params.trick.id,
-        trickName: params.trick.name,
-        trickStance: params.trick.stance,
-        effectiveLevel: params.effectiveLevel,
-        videoType: params.videoType,
-        videoUrl: saved.video_url,
-      },
-    });
-  } catch {
-    // Vídeo já está salvo como pending no Supabase.
+  if (!params.skipNotification) {
+    try {
+      await supabase.functions.invoke('notify-new-video', {
+        body: {
+          videoId: saved.id,
+          trickId: params.trick.id,
+          trickName: params.trick.name,
+          trickStance: params.trick.stance,
+          effectiveLevel: params.effectiveLevel,
+          videoType: params.videoType,
+          videoUrl: saved.video_url,
+        },
+      });
+    } catch {
+      // Vídeo já está salvo como pending no Supabase.
+    }
   }
 
   return saved;

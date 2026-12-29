@@ -668,4 +668,37 @@ export const en: TranslationDict = {
     feed: 'Feed',
     list: 'List',
   },
+  bulkImport: {
+    buttonLabel: 'Bulk import videos',
+    title: 'Bulk import videos',
+    subtitle:
+      'Paste multiple links (YouTube Shorts/videos, Instagram, or TikTok). YouTube titles with "Day N" or a trick name are auto-suggested for your review.',
+    textareaPlaceholder:
+      'Paste up to 500 links here (one per line, or separated by space/comma)...',
+    analyzeButton: 'Analyze links',
+    analyzingProgress: (done, total) => `Analyzing links (${done}/${total})...`,
+    maxLinksError: (max) => `Limit of ${max} links per batch.`,
+    emptyLinksError: 'Paste at least 1 link to analyze.',
+    summaryLine: (ready, choose, skipped) =>
+      `${ready} ready · ${choose} to choose · ${skipped} duplicate/rejected`,
+    badgeDayN: 'Day N',
+    badgeName: 'Name',
+    badgeConflict: 'Review (Day N ≠ Name)',
+    badgeChoose: 'Choose',
+    badgeDuplicate: 'Already exists',
+    badgeRejected: 'Rejected',
+    conflictHint: (dayName, titleName) =>
+      `Day N suggests "${dayName}", while title mentions "${titleName}". Pick the right one:`,
+    searchTrickPlaceholder: 'Search trick for this row...',
+    selectTrickPlaceholder: 'Select trick...',
+    removeRow: 'Remove',
+    confirmButton: (n) => `Add ${n} ${n === 1 ? 'video' : 'videos'}`,
+    importingProgress: (done, total) => `Saving videos (${done}/${total})...`,
+    resultSuccess: (added, failed) =>
+      failed > 0
+        ? `Import finished: ${added} added (awaiting review) and ${failed} failed.`
+        : `Import finished! ${added} ${added === 1 ? 'video added' : 'videos added'} and awaiting review.`,
+    backToPaste: 'Paste more links',
+    signInDesc: 'Sign in to bulk import proof videos.',
+  },
 };
